@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.32.6",
+    date: "2026-12-14",
+    notes: [
+      "Importing from Köket.se now reads the recipe straight from the page, so every ingredient and step comes through as written.",
+      "Recipes from BBC Good Food, Arla and other sites that were failing or importing with missing details now import cleanly.",
+      "Recipes whose method arrives as one long paragraph are now split into proper steps for cooking mode.",
+      "Recipes with unusual nutrition or diet data on the page no longer fall back to a slower, less accurate import.",
+      "Measurements import properly across languages — decimal commas (0,5), ranges (1–2), mixed fractions (1 1/2) and units like dl, msk, tsk, rkl and tl, plus recipes that list the amount after the ingredient.",
+    ],
+  },
+  {
     version: "0.32.5",
     date: "2026-11-19",
     notes: [

@@ -45,10 +45,29 @@ function parseDuration(iso: string | number | undefined): number {
   return 0;
 }
 
-function mapCuisine(values: string | string[] | undefined): string {
-  const raw = (Array.isArray(values) ? values[0] : values ?? "").trim();
-  if (!raw) return "any";
-  const s = raw.toLowerCase();
+// JSON-LD fields like recipeCuisine/recipeCategory/suitableForDiet can be a string, an array,
+// an empty array, or objects ({"@type":"DefinedTerm","name":"Dinner"}). Normalise to non-empty strings.
+function toStrings(v: unknown): string[] {
+  if (typeof v === "string") return v.trim() ? [v.trim()] : [];
+  if (Array.isArray(v)) return v.flatMap(toStrings);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return toStrings(o.name ?? o.text ?? o["@id"]);
+  }
+  return [];
+}
+
+function mapCuisine(values: unknown): string {
+  // Empty arrays are common (koket.se sends `recipeCuisine: []`). Use the first non-empty entry
+  // that we recognise, so `["", "Italian"]` still resolves.
+  for (const raw of toStrings(values)) {
+    const c = cuisineFromString(raw.toLowerCase());
+    if (c !== "any") return c;
+  }
+  return "any";
+}
+
+function cuisineFromString(s: string): string {
   if (s.includes("italian")) return "italian";
   if (s.includes("japanese") || s.includes("sushi")) return "japanese";
   if (s.includes("mexican") || s.includes("tex-mex")) return "mexican";
@@ -77,8 +96,8 @@ function mapCuisine(values: string | string[] | undefined): string {
   return "any";
 }
 
-function mapMealTimes(categories: string | string[] | undefined): MealTime[] {
-  const s = (Array.isArray(categories) ? categories.join(" ") : categories ?? "").toLowerCase();
+function mapMealTimes(categories: unknown): MealTime[] {
+  const s = toStrings(categories).join(" ").toLowerCase();
   const out: MealTime[] = [];
   if (s.includes("breakfast") || s.includes("brunch")) out.push("breakfast");
   if (s.includes("lunch")) out.push("lunch");
@@ -88,8 +107,8 @@ function mapMealTimes(categories: string | string[] | undefined): MealTime[] {
   return out.length > 0 ? out : ["dinner"];
 }
 
-function mapDietaryTags(diet: string | string[] | undefined): DietaryTag[] {
-  const values = Array.isArray(diet) ? diet : diet ? [diet] : [];
+function mapDietaryTags(diet: unknown): DietaryTag[] {
+  const values = toStrings(diet);
   const tags: DietaryTag[] = [];
   for (const v of values) {
     const s = v.toLowerCase();
@@ -108,6 +127,11 @@ const UNIT_WORDS = new Set([
   "lb", "lbs", "pound", "pounds", "clove", "cloves", "slice", "slices", "piece",
   "pieces", "bunch", "bunches", "can", "cans", "package", "packages", "pinch", "dash",
   "sprig", "sprigs", "head", "heads", "stalk", "stalks",
+  // Swedish (koket.se, ica.se, …): volume/weight, spoons, counts
+  "dl", "cl", "hg", "msk", "tsk", "krm", "förp", "burk", "burkar", "klyfta", "klyftor",
+  "nypa", "knippe", "kvist", "kvistar", "skiva", "skivor", "näve",
+  // Finnish / Norwegian / Danish / German / Dutch spoons & packs (valio.fi, matprat.no, chefkoch.de, …)
+  "rkl", "tl", "ripaus", "prk", "ss", "ts", "fedd", "el", "prise", "bund", "pck", "päckchen",
 ]);
 
 // Normalise verbose/non-standard units to canonical abbreviations
@@ -115,7 +139,37 @@ const UNIT_NORMALISE: Record<string, string> = {
   gr: "g",
   tablespoon: "tbsp", tablespoons: "tbsp",
   teaspoon: "tsp",   teaspoons: "tsp",
+  msk: "tbsp", tsk: "tsp", // Swedish matskedar / teskedar — same measures
+  rkl: "tbsp", ss: "tbsp", el: "tbsp", // Finnish ruokalusikka, Norwegian/Danish spiseskje, German/Dutch Esslöffel
+  tl: "tsp", ts: "tsp",                // Teelöffel / teskje / teelepel
 };
+
+// "st" (styck) is a count word, not a measure: "2 st ägg" → 2 × "ägg".
+const COUNT_WORDS = new Set(["st", "stycken", "styck", "kpl", "stk", "stück"]);
+
+// Number token for an ingredient line: fractions, decimals with "." or "," (Swedish "0,5"),
+// slash fractions, and ranges ("1-2", "1–2") — a range keeps its lower bound.
+// Comma followed by exactly three digits after a non-zero integer is a thousands
+// separator only for small units ("1,000 g", "1,500 ml"). For kg/l/dl/spoons/no unit it is a
+// decimal ("1,250 kg" = 1.25 kg) — 1000+ of those is implausible.
+const QTY_TOKEN = String.raw`[½¼¾⅓⅔⅛\d]+(?:[.,/]\d+)?`;
+const INGREDIENT_RE = new RegExp(
+  String.raw`^(${QTY_TOKEN})(?:\s?[-–]\s?${QTY_TOKEN})?\s*(?:([\p{L}]+)\.?)?(?:\s+(.+))?$`,
+  "u",
+);
+
+const THOUSANDS_UNITS = new Set(["g", "gr", "mg", "ml"]);
+
+const TRAILING_QTY_RE = new RegExp(
+  String.raw`^(.+?[\p{L})])\s+(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|cl|dl|l)?\.?\s*$`,
+  "iu",
+);
+
+function parseQuantityToken(raw: string, unit: string): number {
+  const thousands = raw.match(/^([1-9]\d*),(\d{3})$/);
+  if (thousands && THOUSANDS_UNITS.has(unit)) return parseInt(thousands[1] + thousands[2]);
+  return parseMixedNumber(raw.replace(",", "."));
+}
 
 const FRACTION_MAP: Record<string, number> = {
   "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 0.3333, "⅔": 0.6667, "⅛": 0.125,
@@ -134,26 +188,68 @@ function stripDualUnit(s: string): string {
 function parseIngredients(strs: string[]): Ingredient[] {
   return strs.map((str, i) => {
     // Normalise space-separated mixed numbers before regex: "1 ½ cups" → "1½ cups"
-    const s = stripDualUnit(cleanText(str)).replace(/(\d)\s+([½¼¾⅓⅔⅛])/g, "$1$2");
+    const s = stripDualUnit(cleanText(str))
+      .replace(/(\d)\s+([½¼¾⅓⅔⅛])/g, "$1$2")
+      // Leading mixed number with a slash fraction: "1 1/2 cups" → "1.5 cups" (was qty 1, name "1/2 cups …")
+      .replace(/^(\d+)\s+(\d+)\/(\d+)\b/, (whole, w, n, d) =>
+        Number(d) ? String(Math.round((Number(w) + Number(n) / Number(d)) * 1000) / 1000) : whole);
     let quantity = 0;
     let unit = "";
     let name = s;
 
-    const m = s.match(/^([½¼¾⅓⅔⅛\d]+(?:[./][\d]+)?)\s*(\w+)?(?:\s+(.+))?$/);
+    const m = s.match(INGREDIENT_RE);
     if (m) {
-      const rawQty = m[1];
-      quantity = parseMixedNumber(rawQty);
       const potentialUnit = (m[2] ?? "").toLowerCase().replace(/[.,]$/, "");
       if (UNIT_WORDS.has(potentialUnit)) {
         unit = UNIT_NORMALISE[potentialUnit] ?? potentialUnit;
         name = m[3] ?? potentialUnit;
+      } else if (COUNT_WORDS.has(potentialUnit) && m[3]) {
+        name = m[3];
       } else {
         name = [m[2], m[3]].filter(Boolean).join(" ") || s;
       }
     }
 
+    if (m) quantity = parseQuantityToken(m[1], unit);
+
+    // Quantity AFTER the name (giallozafferano.it: "Spaghetti 320 g", "Tuorli (di uova medie) 6").
+    // Only when there is no leading quantity.
+    if (!m) {
+      const t = s.match(TRAILING_QTY_RE);
+      if (t) {
+        const tu = (t[3] ?? "").toLowerCase();
+        unit = UNIT_NORMALISE[tu] ?? tu;
+        quantity = parseQuantityToken(t[2], unit);
+        name = t[1];
+      }
+    }
+
+    // "¾ tsp. (4 g) baking soda" → name "baking soda (4 g)": keep the metric weight, off the front.
+    const lead = name.match(/^\(([^)]*)\)\s+(.+)$/);
+    if (lead) name = `${lead[2]} (${lead[1]})`;
+
     return { id: `ing-${i}`, name: name.trim() || s, quantity, unit };
   });
+}
+
+// Some sites (e.g. Food Network) give the whole method as ONE long paragraph. Cooking mode needs
+// steps, so split on sentence boundaries — but only in that exact case (a single step over
+// ~300 chars), so well-formed recipes are never touched. Sentences are grouped to ~2 per step
+// when the paragraph is very long so a step never becomes a one-liner "Season with salt."
+const SENTENCE_BOUNDARY = new RegExp(String.raw`(?<=[.!?])\s+(?=[\p{Lu}\d])`, "u");
+const SINGLE_PARAGRAPH_MIN = 300;
+
+function splitSingleParagraph(texts: string[]): string[] {
+  if (texts.length !== 1 || texts[0].length < SINGLE_PARAGRAPH_MIN) return texts;
+  const sentences = texts[0].split(SENTENCE_BOUNDARY).map(t => t.trim()).filter(Boolean);
+  if (sentences.length < 3) return texts;
+  const steps: string[] = [];
+  for (const sentence of sentences) {
+    // Merge a very short sentence into the previous step ("Season with salt and pepper.").
+    if (steps.length > 0 && sentence.length < 40) steps[steps.length - 1] += " " + sentence;
+    else steps.push(sentence);
+  }
+  return steps;
 }
 
 function parseSteps(instructions: unknown[]): CookingStep[] {
@@ -177,8 +273,7 @@ function parseSteps(instructions: unknown[]): CookingStep[] {
   }
   extract(instructions);
 
-  return texts
-    .filter(t => t.trim().length > 0)
+  return splitSingleParagraph(texts.filter(t => t.trim().length > 0))
     .map((instruction, i) => ({
       id: `step-${i}`,
       order: i + 1,
@@ -268,10 +363,13 @@ function splitInstructionString(raw: string): unknown[] {
   return [cleanText(withBreaks)].filter(t => t.trim());
 }
 
-function parseNutrient(v: string | undefined): number | undefined {
-  if (!v) return undefined;
-  const n = parseFloat(v.replace(/[^\d.]/g, ""));
-  return isNaN(n) || n === 0 ? undefined : Math.round(n);
+function parseNutrient(v: unknown): number | undefined {
+  // JSON-LD nutrition values are often bare numbers ("calories": 250), not strings.
+  if (typeof v !== "string" && typeof v !== "number") return undefined;
+  // "1,5 g" (decimal comma) → 1.5, not 15
+  const n = typeof v === "number" ? v : parseFloat(v.replace(/(\d),(\d)/g, "$1.$2").replace(/[^\d.]/g, ""));
+  const rounded = Math.round(n);
+  return isNaN(n) || rounded === 0 ? undefined : rounded;
 }
 
 export interface RecipeDraft extends Recipe {
@@ -285,7 +383,7 @@ export function buildRecipeFromSchema(
   sourceUrl: string,
   id: string,
 ): RecipeDraft {
-  const title = (schema.name as string | undefined) ?? "Imported Recipe";
+  const title = typeof schema.name === "string" && schema.name.trim() ? schema.name : "Imported Recipe";
   const prepTimeMinutes = parseDuration(schema.prepTime as string | undefined);
   const cookTimeMinutes = parseDuration(schema.cookTime as string | undefined);
   const totalFromSchema  = parseDuration(schema.totalTime as string | undefined);
@@ -354,19 +452,50 @@ export function buildRecipeFromSchema(
   };
 }
 
+// The "+" in application/ld+json is sometimes HTML-entity encoded (arla.se: `ld&#x2B;json`).
+const LD_JSON_OPEN = String.raw`<script[^>]+type=["']application\/ld(?:\+|&#x2B;|&#43;)json["'][^>]*>`;
+const RECIPE_TYPE_RE = /"@type"\s*:\s*(?:\[[^\]]*)?"(?:https?:\/\/schema\.org\/)?Recipe"/;
+
+/**
+ * Streaming helper: scan the HTML received so far for a COMPLETE JSON-LD block that declares a
+ * Recipe. Exiting on the first complete JSON-LD block of any kind is wrong — many pages put a
+ * VideoObject/Organization/Breadcrumb block before the Recipe (bbcgoodfood.com: Recipe at byte
+ * 178K, VideoObject at 60K). Returns where to resume scanning on the next chunk.
+ */
+export function scanForRecipeJsonLd(html: string, from: number): { found: boolean; next: number } {
+  const re = new RegExp(LD_JSON_OPEN, "gi");
+  re.lastIndex = from;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const bodyStart = m.index + m[0].length;
+    const close = html.indexOf("</script>", bodyStart);
+    if (close === -1) return { found: false, next: m.index }; // block still streaming in
+    if (RECIPE_TYPE_RE.test(html.slice(bodyStart, close))) return { found: true, next: close };
+    re.lastIndex = close;
+  }
+  // Back up a little so an opening tag split across chunks is still matched next time.
+  return { found: false, next: Math.max(from, html.length - 300) };
+}
+
 export function parseRecipeFromHtml(html: string, sourceUrl: string, id: string): RecipeDraft | null {
   const jsonLdBlocks: string[] = [];
-  const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  const re = new RegExp(`${LD_JSON_OPEN}([\\s\\S]*?)<\\/script>`, "gi");
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) jsonLdBlocks.push(match[1]);
 
+  let lastError: string | null = null;
   for (const block of jsonLdBlocks) {
     try {
       const parsed = JSON.parse(block);
       const schema = findRecipeSchema(parsed);
       if (schema) return buildRecipeFromSchema(schema, sourceUrl, id);
-    } catch {}
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : "unknown";
+    }
   }
+  // Don't fail silently: no recipe out of the JSON-LD sends the import to the (lossy) Claude
+  // fallback. Warn only if a block actually threw; log the message only, never recipe content.
+  if (lastError) console.warn("[import] JSON-LD block threw, no recipe parsed:", lastError);
   return null;
 }
 

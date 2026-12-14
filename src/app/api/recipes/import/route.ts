@@ -1,4 +1,4 @@
-import { parseRecipeFromHtml, stripHtmlToText } from "@/lib/parseJsonLd";
+import { parseRecipeFromHtml, scanForRecipeJsonLd, stripHtmlToText } from "@/lib/parseJsonLd";
 import { extractWithClaude, buildImportResponse, RECIPE_SIGNAL_WORDS } from "@/lib/recipeImport";
 import { isYouTubeUrl, extractVideoId, fetchYouTubeVideoData } from "@/lib/youtubeImport";
 import { isNotionUrl, extractNotionPageId, fetchNotionPageData } from "@/lib/notionImport";
@@ -38,19 +38,19 @@ async function streamFetch(url: string, headers: Record<string, string>): Promis
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let html = "";
+  let scanPos = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       html += dec.decode(value, { stream: true });
-      // Exit as soon as a complete JSON-LD block is present — the closing
-      // </script> appears after the type attribute. This handles both
-      // <head>-embedded JSON-LD (e.g. Waitrose) and <body>-embedded JSON-LD
-      // (e.g. The Modern Proper where JSON-LD is at byte 200K+).
-      if (html.includes("application/ld+json")) {
-        const ldPos = html.indexOf("application/ld+json");
-        if (html.indexOf("</script>", ldPos) !== -1) break;
-      }
+      // Exit as soon as a complete JSON-LD block that declares a Recipe is present — not just any
+      // JSON-LD block (a VideoObject/Organization block often precedes the Recipe; see
+      // scanForRecipeJsonLd). Handles <head>-embedded (Waitrose) and late <body>-embedded
+      // (The Modern Proper, byte 200K+) JSON-LD.
+      const scan = scanForRecipeJsonLd(html, scanPos);
+      if (scan.found) break;
+      scanPos = scan.next;
       if (html.length > 600_000) break; // absolute safety cap
     }
   } finally {

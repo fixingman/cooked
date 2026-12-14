@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { buildRecipeFromSchema, parseRecipeFromHtml } from "@/lib/parseJsonLd";
+import { buildRecipeFromSchema, parseRecipeFromHtml, scanForRecipeJsonLd } from "@/lib/parseJsonLd";
 import { isYouTubeUrl, extractVideoId } from "@/lib/youtubeImport";
 
 // ---------------------------------------------------------------------------
@@ -216,5 +216,195 @@ describe("extractVideoId", () => {
 
   it("returns null for playlist URL with no v param", () => {
     expect(extractVideoId(new URL("https://www.youtube.com/playlist?list=PL123"))).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// koket.se — empty recipeCuisine/recipeCategory arrays crashed mapCuisine, the
+// swallowed catch in parseRecipeFromHtml returned null, and the import fell
+// through to the Claude full-page fallback (wrong ingredients, steps drifting).
+// ---------------------------------------------------------------------------
+
+describe("koket.se gräddsås — JSON-LD fast path", () => {
+  const html = `<script type="application/ld+json">${JSON.stringify([
+    { "@type": "Corporation", name: "Köket" },
+    {
+      "@type": "Recipe",
+      name: "Gräddsås",
+      recipeYield: "2.5 dl",
+      recipeCategory: [],
+      recipeCuisine: [],
+      recipeIngredient: [
+        "0,5 gul lök, skivad", "2 dl kalvfond", "1 msk svartvinbärsgelé",
+        "1-2 tsk majsstärkelse", "smör, till stekning", "salt",
+      ],
+      recipeInstructions: [{ "@type": "HowToStep", text: "Stek lök i smör." }],
+    },
+  ])}</script>`;
+
+  it("does not return null for empty cuisine/category arrays", () => {
+    const r = parseRecipeFromHtml(html, "https://www.koket.se/graddsas", "id");
+    expect(r).not.toBeNull();
+    expect(r!.cuisine).toBe("any");
+    expect(r!.mealTimes).toEqual(["dinner"]);
+  });
+
+  it("parses Swedish quantities, units and ranges", () => {
+    const ing = parseRecipeFromHtml(html, "https://www.koket.se/graddsas", "id")!.ingredients;
+    expect(ing[0]).toMatchObject({ quantity: 0.5, unit: "", name: "gul lök, skivad" });
+    expect(ing[1]).toMatchObject({ quantity: 2, unit: "dl", name: "kalvfond" });
+    expect(ing[2]).toMatchObject({ quantity: 1, unit: "tbsp", name: "svartvinbärsgelé" });
+    expect(ing[3]).toMatchObject({ quantity: 1, unit: "tsp", name: "majsstärkelse" });
+    expect(ing[4]).toMatchObject({ quantity: 0, name: "smör, till stekning" });
+    expect(ing[5]).toMatchObject({ quantity: 0, name: "salt" });
+  });
+});
+
+describe("ingredient number parsing", () => {
+  const first = (line: string) => build({ recipeIngredient: [line] }).ingredients[0];
+
+  it("treats a comma followed by 3 digits as a thousands separator", () => {
+    expect(first("1,000 g flour")).toMatchObject({ quantity: 1000, unit: "g", name: "flour" });
+  });
+
+  it("drops the 'st' count word: '2 st ägg' → 2 × ägg", () => {
+    expect(first("2 st ägg")).toMatchObject({ quantity: 2, unit: "", name: "ägg" });
+  });
+
+  it("handles non-ASCII unit words: '1 förp tomater'", () => {
+    expect(first("1 förp tomater")).toMatchObject({ quantity: 1, unit: "förp", name: "tomater" });
+  });
+
+  it("keeps English parsing intact", () => {
+    expect(first("1.5 cups milk")).toMatchObject({ quantity: 1.5, unit: "cups", name: "milk" });
+    expect(first("2 tablespoons olive oil")).toMatchObject({ quantity: 2, unit: "tbsp", name: "olive oil" });
+  });
+});
+
+// Same bug class as koket: any throw inside buildRecipeFromSchema is swallowed and silently
+// downgrades the import to the Claude fallback. Odd-but-valid JSON-LD shapes must not throw.
+describe("buildRecipeFromSchema — tolerates unusual JSON-LD shapes", () => {
+  it("accepts numeric nutrition values", () => {
+    const r = build({ nutrition: { calories: 250, proteinContent: 12.4 } });
+    expect(r.calories).toBe(250);
+    expect(r.protein).toBe(12);
+  });
+
+  it("ignores non-string suitableForDiet entries", () => {
+    expect(() => build({ suitableForDiet: [{ "@id": "x" }, "https://schema.org/VegetarianDiet"] })).not.toThrow();
+    expect(build({ suitableForDiet: [{ "@id": "x" }, "https://schema.org/VegetarianDiet"] }).dietaryTags).toContain("vegetarian");
+  });
+
+  it("falls back to a default title when name is not a string", () => {
+    expect(build({ name: { text: "x" } }).title).toBe("Imported Recipe");
+  });
+});
+
+describe("scraper audit regressions", () => {
+  const first = (line: string) => build({ recipeIngredient: [line] }).ingredients[0];
+
+  it("parses space-separated slash mixed numbers: '1 1/2 cups flour'", () => {
+    expect(first("1 1/2 cups flour")).toMatchObject({ quantity: 1.5, unit: "cups", name: "flour" });
+    expect(first("2 1/4 tsp salt")).toMatchObject({ quantity: 2.25, unit: "tsp", name: "salt" });
+  });
+
+  it("thousands separator only for small units; otherwise a decimal comma", () => {
+    expect(first("1,000 g flour").quantity).toBe(1000);
+    expect(first("1,250 kg potatis").quantity).toBe(1.25);
+    expect(first("2,500 dl mjölk").quantity).toBe(2.5);
+  });
+
+  it("recipeCategory as an object does not throw", () => {
+    const r = build({ recipeCategory: { "@type": "DefinedTerm", name: "Dessert" } });
+    expect(r.mealTimes).toContain("dessert");
+  });
+
+  it("cuisine picks the first recognised non-empty entry", () => {
+    expect(build({ recipeCuisine: ["", "Italian"] }).cuisine).toBe("italian");
+  });
+
+  it("nutrient: decimal comma and sub-1 values", () => {
+    expect(build({ nutrition: { fatContent: "1,5 g" } }).fat).toBe(2);
+    expect(build({ nutrition: { fatContent: 0.4 } }).fat).toBeUndefined();
+  });
+});
+
+describe("scanForRecipeJsonLd — streaming early-exit", () => {
+  const block = (o: unknown, type = "application/ld+json") => `<script type="${type}">${JSON.stringify(o)}</script>`;
+
+  it("does not stop at a non-recipe JSON-LD block (bbcgoodfood: VideoObject before Recipe)", () => {
+    const html = "<html>" + block({ "@type": "VideoObject" }) + "<div>…</div>";
+    const first = scanForRecipeJsonLd(html, 0);
+    expect(first.found).toBe(false);
+    const later = html + block({ "@type": "Recipe", name: "x" });
+    expect(scanForRecipeJsonLd(later, first.next).found).toBe(true);
+  });
+
+  it("waits for a block that is still streaming in", () => {
+    const partial = '<script type="application/ld+json">{"@type":"Recipe","name":"x"';
+    const r = scanForRecipeJsonLd(partial, 0);
+    expect(r.found).toBe(false);
+    expect(scanForRecipeJsonLd(partial + "}</script>", r.next).found).toBe(true);
+  });
+
+  it("finds Recipe inside a typed array and an entity-encoded ld+json (arla.se)", () => {
+    expect(scanForRecipeJsonLd(block({ "@type": ["Recipe", "Article"] }), 0).found).toBe(true);
+    expect(scanForRecipeJsonLd(block({ "@type": "Recipe" }, "application/ld&#x2B;json"), 0).found).toBe(true);
+  });
+});
+
+describe("parseRecipeFromHtml — entity-encoded ld+json", () => {
+  it("parses arla.se style `application/ld&#x2B;json` blocks", () => {
+    const html = `<script type="application/ld&#x2B;json">${JSON.stringify([
+      { "@type": "Organization", name: "Arla" },
+      { "@type": "Recipe", name: "Pannkakor", recipeIngredient: ["3 dl vetemjöl"], recipeInstructions: [{ "@type": "HowToStep", text: "Vispa." }] },
+    ])}</script>`;
+    expect(parseRecipeFromHtml(html, "https://www.arla.se/recept/pannkakor/", "id")?.ingredients[0]).toMatchObject({ quantity: 3, unit: "dl", name: "vetemjöl" });
+  });
+});
+
+describe("ingredient formats seen in the wild", () => {
+  const first = (line: string) => build({ recipeIngredient: [line] }).ingredients[0];
+
+  it("units with a trailing period + leading metric weight (bonappetit: '¾ tsp. (4 g) baking soda')", () => {
+    expect(first("¾ tsp. (4 g) baking soda")).toMatchObject({ quantity: 0.75, unit: "tsp", name: "baking soda (4 g)" });
+    expect(first("1 Tbsp. olive oil")).toMatchObject({ quantity: 1, unit: "tbsp", name: "olive oil" });
+  });
+
+  it("Finnish spoons (valio.fi)", () => {
+    expect(first("1 tl suolaa")).toMatchObject({ quantity: 1, unit: "tsp", name: "suolaa" });
+    expect(first("1-2 rkl sokeria")).toMatchObject({ quantity: 1, unit: "tbsp", name: "sokeria" });
+  });
+
+  it("quantity after the name (giallozafferano.it)", () => {
+    expect(first("Spaghetti 320 g")).toMatchObject({ quantity: 320, unit: "g", name: "Spaghetti" });
+    expect(first("Tuorli (di uova medie) 6")).toMatchObject({ quantity: 6, unit: "", name: "Tuorli (di uova medie)" });
+    expect(first("Pepe nero q.b.")).toMatchObject({ quantity: 0, name: "Pepe nero q.b." });
+  });
+});
+
+describe("single-paragraph method (foodnetwork.com)", () => {
+  const para =
+    "Preheat oven to 170 C. In a large pot of boiling, salted water cook the pasta to al dente. " +
+    "While the pasta is cooking, in a separate pot, melt the butter. Whisk in the flour and mustard and keep it moving for about five minutes. " +
+    "Make sure it's free of lumps. Stir in the milk, onion, bay leaf, and paprika. Simmer for ten minutes and remove the bay leaf. " +
+    "Temper in the egg. Stir in 3/4 of the cheese. Season with salt and pepper. Fold the macaroni into the mix and pour into a casserole dish.";
+
+  it("splits one long paragraph into sentence-based steps", () => {
+    const steps = build({ recipeInstructions: [{ "@type": "HowToStep", text: para }] }).steps;
+    expect(steps.length).toBeGreaterThanOrEqual(6);
+    expect(steps.every(s => s.instruction.length > 0)).toBe(true);
+    expect(steps[0].instruction).toBe("Preheat oven to 170 C.");
+    expect(steps.map(s => s.instruction).join(" ").replace(/\s+/g, " ")).toBe(para);
+  });
+
+  it("merges very short sentences into the previous step", () => {
+    const steps = build({ recipeInstructions: [{ "@type": "HowToStep", text: para }] }).steps;
+    expect(steps.some(s => s.instruction === "Temper in the egg.")).toBe(false);
+  });
+
+  it("leaves multi-step and short single-step recipes untouched", () => {
+    expect(build({ recipeInstructions: [{ text: para }, { text: "Serve." }] }).steps.length).toBe(2);
+    expect(build({ recipeInstructions: [{ text: "Mix. Bake. Serve." }] }).steps.length).toBe(1);
   });
 });
