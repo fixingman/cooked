@@ -27,10 +27,10 @@ Pipeline details → `CLAUDE.md` § "Recipe import pipeline".
 | Bon Appétit | bonappetit.com | JSON-LD | ✅ | `tsp.` / `Tbsp.` with trailing period and `(200 g)` metric weight after the unit; leading parenthetical moves to end of name. |
 | Valio | valio.fi | JSON-LD | ✅ | Finnish units `rkl`/`tl` → tbsp/tsp. |
 | Giallo Zafferano | giallozafferano.it | JSON-LD | ⚠️ | Quantity AFTER the name (`Spaghetti 320 g`) — trailing-quantity parse; `q.b.` ("as needed") stays qty 0. |
-| Food Network | foodnetwork.com | JSON-LD | ⚠️ | Whole method is one paragraph in JSON-LD — `splitSingleParagraph` splits it into sentence steps (v0.32.6). 403 to plain curl; works via the import route's browser headers. |
+| Food Network | foodnetwork.com | JSON-LD | ⚠️ | Whole method is one paragraph in JSON-LD — `splitSingleParagraph` splits it into sentence steps (v0.32.6). 403 to plain curl; works via the import route locally but **blocked (403) from Netlify's network in prod (Dec 2026) → use Paste**; originally worked via the import route's browser headers. |
 | Allrecipes / Serious Eats / Simply Recipes / The Spruce | Dotdash Meredith | — | ❌ (from dev network, Dec 2026) | HTTP 402 (Googlebot UA: 460) — bot wall, not a parser issue. Unverified from Netlify's network. Fallback: paste import. |
 | Cookie and Kate / Chefkoch | cookieandkate.com, chefkoch.de | — | ❌ | 403 bot block. Fallback: paste import. |
-| Tasteline | tasteline.com | none | ❌ | JSON-LD block present but no Recipe; needs Claude fallback (untested without API key). |
+| Tasteline | tasteline.com | Claude | ❌ | No recipe JSON-LD and no recipe text for the Claude fallback (content looks JS-rendered): Claude returned an empty recipe. Now a clean 422 pointing to Paste (v0.32.7). |
 | Cookidoo | cookidoo.* | Paste | ⚠️ | Auth-gated. Paste text has inline TM notation (`5 min \| Varoma \| Speed 1`); `sourceHint` injected into Claude prompt preserves it. Deferred TM enrichment reads accurate params instead of regenerating. |
 | NYT Cooking | cooking.nytimes.com | Paste | ⚠️ | Auth-gated. Paste text has "Step N" prefix labels and bullet-char ingredients; `sourceHint` tells Claude to strip them and ignore the trailing nutrition section. |
 | YouTube | youtube.com · youtu.be | YouTube | ✅ | Custom path — fetches watch page, extracts `shortDescription` from `ytInitialPlayerResponse`. Thumbnail: `maxresdefault.jpg` → `hqdefault.jpg` fallback. Supports `/watch?v=`, `/shorts/`, `youtu.be/` formats. |

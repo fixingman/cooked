@@ -1,4 +1,4 @@
-import type { CookingStep, DietaryTag, MealTime } from "@/types/recipe";
+import type { CookingStep, DietaryTag, MealTime, ThermomixStep } from "@/types/recipe";
 
 const TYPE_TAGS = ["soup", "pasta", "bake", "salad", "freezable"] as const;
 
@@ -11,8 +11,18 @@ const HEADERS = (key: string) => ({
 
 // Detects non-English content by checking for diacritics common in European languages
 // but rare in English. Free, instant — only fires the translation call when needed.
+//
+// Accented words that are normal in ENGLISH recipes (jalapeño, crème fraîche, sauté, purée…) are
+// stripped first — otherwise "Jalapeño Poppers" would trigger a paid translation call that can
+// reword the user's English recipe and eats into the 30s function budget.
+const ENGLISH_ACCENTED_WORDS = new RegExp(
+  String.raw`(?<![\p{L}])(?:jalape[ñn]os?|cr[èe]me|fra[îi]che|saut[ée](?:ed|s|ing)?|pur[ée]e(?:d|s)?|caf[ée]s?|p[âa]t[ée]s?|flamb[ée](?:ed)?|souffl[ée]s?|ros[ée]|entr[ée]es?|br[ûu]l[ée]e|gruy[èe]re|ch[èe]vre|proven[çc]al(?:e)?|fa[çc]on|pi[ñn]a|a[çc]a[íi]|cr[êe]pes?|m[ée]lange|d[ée]j[àa]|touch[ée]|fianc[ée]|r[ée]moulade|roul[ée]|ni[çc]oise|bearnaise|b[ée]chamel|vol-au-vent|[àa] la|au gratin|ma[îi]tre d|pi[ñn]ata)(?![\p{L}])`,
+  "giu",
+);
+
 export function looksNonEnglish(recipe: { title: string; ingredients: { name: string }[] }): boolean {
-  const sample = recipe.title + " " + recipe.ingredients.slice(0, 6).map(i => i.name).join(" ");
+  const sample = (recipe.title + " " + recipe.ingredients.slice(0, 6).map(i => i.name).join(" "))
+    .replace(ENGLISH_ACCENTED_WORDS, " ");
   return /[åäöéèêëàâùûôîïçüßñøæœğşı]/i.test(sample);
 }
 
@@ -255,26 +265,65 @@ Return [] only if truly no steps involve the Thermomix.`;
   const data = await res.json();
   const text = (data?.content?.[0]?.text as string | undefined) ?? "";
   const raw = text.match(/\[[\s\S]*\]/)?.[0] ?? text.trim();
-  const items = JSON.parse(raw) as { stepNumber: number; speed: number; tempC: number | "Varoma"; timeSeconds: number; instruction: string; label?: string }[];
+  const items: unknown = JSON.parse(raw);
   if (!Array.isArray(items) || items.length === 0) return null;
 
-  const byIndex = new Map(items.map(t => [t.stepNumber - 1, t]));
+  // Never trust model output: validate every field so a bad value (speed 15, "100C", "2 min",
+  // a null element) is dropped here instead of reaching the cook-mode panel and timer.
+  const byIndex = new Map<number, ThermomixStep>();
+  for (const raw of items as unknown[]) {
+    const tm = sanitizeThermomixItem(raw, steps.length);
+    if (tm && !byIndex.has(tm.index)) byIndex.set(tm.index, tm.step);
+  }
   const updated = steps.map((s, i) => {
     const tm = byIndex.get(i);
     if (!tm) return s;
-    return {
-      ...s,
-      thermomix: {
-        speed: tm.speed,
-        tempC: tm.tempC,
-        timeSeconds: tm.timeSeconds,
-        instruction: tm.instruction,
-        label: tm.label,
-      },
-    };
+    return { ...s, thermomix: { ...tm, instruction: tm.instruction || s.instruction } };
   });
   if (!updated.some(s => s.thermomix)) return null;
   return updated;
+}
+
+/** Thermomix TM6 limits: speed 0–10, 37–120°C (or Varoma), up to 3 h. Returns null for anything else. */
+export function sanitizeThermomixItem(
+  raw: unknown,
+  stepCount: number,
+): { index: number; step: ThermomixStep } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const num = (v: unknown): number => {
+    if (typeof v === "number") return v;
+    if (typeof v === "string" && /^\s*\d+(?:[.,]\d+)?\s*(?:°?\s*c)?\s*$/i.test(v)) return parseFloat(v.replace(",", "."));
+    return NaN;
+  };
+
+  const stepNumber = num(o.stepNumber);
+  if (!Number.isInteger(stepNumber) || stepNumber < 1 || stepNumber > stepCount) return null;
+
+  const speed = num(o.speed);
+  if (!Number.isFinite(speed) || speed < 0 || speed > 10) return null;
+
+  let tempC: number | "Varoma";
+  if (typeof o.tempC === "string" && /^\s*varoma\s*$/i.test(o.tempC)) tempC = "Varoma";
+  else {
+    const t = num(o.tempC);
+    if (!Number.isFinite(t) || !(t === 0 || (t >= 37 && t <= 120))) return null;
+    tempC = t;
+  }
+
+  const timeSeconds = num(o.timeSeconds);
+  if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > 10_800) return null;
+
+  return {
+    index: stepNumber - 1,
+    step: {
+      speed,
+      tempC,
+      timeSeconds: Math.round(timeSeconds),
+      instruction: typeof o.instruction === "string" ? o.instruction.trim() : "",
+      ...(typeof o.label === "string" && o.label.trim() ? { label: o.label.trim().slice(0, 24) } : {}),
+    },
+  };
 }
 
 export async function classifyRecipe(

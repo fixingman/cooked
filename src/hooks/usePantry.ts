@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useDropboxSync } from "@/hooks/useDropboxSync";
 import { inferCategory, CATEGORY_ORDER } from "@/data/ingredientCategories";
@@ -28,10 +28,9 @@ export function usePantry() {
   // 1. Removed category keys (e.g. old "produce") → re-infer
   // 2. Catch-all "other"/"pantry" where inference now gives something specific → re-infer
   // 3. Fresh herbs stored as "spices" (pre-vegetables split) → re-infer
-  const migratedRef = useRef(false);
+  // Runs whenever items change (not once): after a first Dropbox download on another device the
+  // merged list can contain legacy categories. needsMigration is idempotent, so this converges.
   useEffect(() => {
-    if (migratedRef.current) return;
-    migratedRef.current = true;
     function needsMigration(i: PantryItem): boolean {
       if (i.category && !VALID_CATS.has(i.category)) return true;
       if (i.category === "other" || i.category === "pantry") {

@@ -68,15 +68,20 @@ ${pageText.slice(0, 40_000)}`;
   const text = data?.content?.[0]?.text as string | undefined;
   if (!text) return null;
 
+  // A model that finds no recipe on the page (JS-rendered content, wrong page) can still return a
+  // titled-but-empty object. That is a failed extraction — never hand the user a blank recipe
+  // (seen live: tasteline.com → "Classic Swedish Pancakes", 0 ingredients, 0 steps).
+  const nonEmpty = (r: Recipe) => (r.ingredients.length > 0 || r.steps.length > 0 ? r : null);
+
   try {
     const schema = JSON.parse(text.trim());
-    return buildRecipeFromSchema(schema, sourceUrl, id);
+    return nonEmpty(buildRecipeFromSchema(schema, sourceUrl, id));
   } catch {
     const jsonMatch = text.match(/\{[\s\S]+\}/);
     if (!jsonMatch) return null;
     try {
       const schema = JSON.parse(jsonMatch[0]);
-      return buildRecipeFromSchema(schema, sourceUrl, id);
+      return nonEmpty(buildRecipeFromSchema(schema, sourceUrl, id));
     } catch { return null; }
   }
 }

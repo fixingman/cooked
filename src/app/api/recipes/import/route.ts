@@ -266,7 +266,7 @@ export async function POST(req: Request) {
   }
 
   return Response.json(
-    { error: "No recipe data found on this page. Try a URL from a dedicated recipe site." },
+    { error: "Couldn't find a recipe on this page — it may load its content with JavaScript. Try the Paste tab: copy the recipe text from the page and paste it in." },
     { status: 422 }
   );
 }

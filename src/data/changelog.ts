@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.32.7",
+    date: "2026-12-14",
+    notes: [
+      "If a page can't be read, import now tells you and points you to the Paste tab, instead of handing you a blank recipe.",
+      "Thermomix steps are checked before they're saved, so a stray AI value can't put a nonsense speed or temperature into cooking mode.",
+      "English recipes with accented words like jalapeño or crème fraîche are no longer sent for translation.",
+      "Pantry categories now tidy themselves up after your first sync on a new device.",
+      "Ingredient lists from French and German recipes come through tidier — spoon measures are understood and leftover words like \"of\" and \"de\" are dropped.",
+    ],
+  },
+  {
     version: "0.32.6",
     date: "2026-12-14",
     notes: [

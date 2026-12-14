@@ -83,6 +83,17 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 ---
 
+## Audit findings — open (Dec 2026, need a decision)
+
+Found by the Dec 2026 scraper/Thermomix/list audit; verified in code, not yet fixed.
+
+- **Deletes resurrect across devices.** Every merge is a union without tombstones (`mergeRecipes`, `mergeItems` in pantry/shopping). Delete a recipe or tick off a shopping item on device A; device B still holds it locally, so the next sync on B adds it back and pushes it to A. Fix = `deletedAt` markers / deleted-id list applied in `merge` (data-model change → minor/major bump).
+- **Notion import truncates.** `fetchNotionPageData` requests one `loadPageChunk` (limit 100) and ignores the returned cursor; `table_row` blocks render as nothing (ingredients kept in a Notion table are lost); nested blocks reset the numbered-list counter. Needs a long public Notion page to test against.
+- **`PREP_WORDS` strips identity-bearing words** (`ground`, `roasted`, `toasted`, `melted`) so "ground beef" matches a pantry "Beef". Trade-off: `freshly ground black pepper` should still match `black pepper`. Option: strip these only after a comma or when preceded by `freshly`.
+- **Recipe search**: not diacritic-insensitive (`gradde` ≠ `Gräddsås`) and does not search ingredients. Both are small, user-visible wins.
+- **Range quantities** (`1-2 tsk`) keep only the lower bound; showing the range needs a model change (`quantityMax`).
+- **Sites that bot-wall Netlify's IPs** (Food Network 403; Dotdash 402) — only workaround is Paste import.
+
 ## Not Implementing
 
 Explicit rejections — recorded so we don't relitigate them. Reopen only with a new reason.
@@ -171,3 +182,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Cooking-mode ingredient quantities follow adjusted servings (standard + Thermomix), survive refresh, safe fallbacks for invalid values / unknown yields | 0.32.4 |
 | Netlify badge blocked via path-scoped CSP (`script-src-elem`) in `next.config.mjs`, Netlify builds only | 0.32.5 |
 | koket.se import fixed — empty cuisine/category arrays no longer crash the JSON-LD path; Swedish decimal commas, units (dl/msk/tsk) and ranges parsed | 0.32.6 |
+| Import: empty AI extractions rejected with a paste hint; French/German spoon phrases + link-particle stripping; Thermomix output validated (speed/temp/time ranges); translation no longer fires on English accented words; YouTube description unescape; pantry category migration re-runs after sync | 0.32.7 |

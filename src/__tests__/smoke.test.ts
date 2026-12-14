@@ -408,3 +408,23 @@ describe("single-paragraph method (foodnetwork.com)", () => {
     expect(build({ recipeInstructions: [{ text: "Mix. Bake. Serve." }] }).steps.length).toBe(1);
   });
 });
+
+describe("translated/European ingredient phrasing (marmiton.org)", () => {
+  const first = (line: string) => build({ recipeIngredient: [line] }).ingredients[0];
+
+  it("drops the linking particle after a unit: '300 g de farine', '2 cups of flour'", () => {
+    expect(first("300 g de farine")).toMatchObject({ quantity: 300, unit: "g", name: "farine" });
+    expect(first("2 cups of flour")).toMatchObject({ quantity: 2, unit: "cups", name: "flour" });
+    expect(first("1 dl d'huile")).toMatchObject({ quantity: 1, unit: "dl", name: "huile" });
+  });
+
+  it("parses spelled-out spoons: '3 cuillères à soupe de sucre', '2 cuillères à café de sel'", () => {
+    expect(first("3 cuillères à soupe de sucre")).toMatchObject({ quantity: 3, unit: "tbsp", name: "sucre" });
+    expect(first("2 cuillères à café de sel")).toMatchObject({ quantity: 2, unit: "tsp", name: "sel" });
+    expect(first("2 EL Zucker")).toMatchObject({ quantity: 2, unit: "tbsp", name: "Zucker" });
+  });
+
+  it("does not eat names that merely start with those letters: '2 g deep-fried onions'", () => {
+    expect(first("2 g deep-fried onions")).toMatchObject({ unit: "g", name: "deep-fried onions" });
+  });
+});

@@ -145,6 +145,16 @@ const UNIT_NORMALISE: Record<string, string> = {
 };
 
 // "st" (styck) is a count word, not a measure: "2 st ägg" → 2 × "ägg".
+// Spelled-out spoon measures (French/German) → abbreviations the unit parser knows.
+const SPOON_PHRASES: [RegExp, string][] = [
+  [/(\d)\s*(?:cuill[èe]res?|c\.?)\s*à\s*(?:soupe|s\.?)(?=\s|$)/i, "$1 tbsp"],
+  [/(\d)\s*(?:cuill[èe]res?|c\.?)\s*à\s*(?:café|c\.?)(?=\s|$)/i, "$1 tsp"],
+  [/(\d)\s*(?:Esslöffel|EL)(?=\s|$)/, "$1 tbsp"],
+  [/(\d)\s*(?:Teelöffel|TL)(?=\s|$)/, "$1 tsp"],
+];
+// "300 g de farine", "2 cups of flour" — the linking particle is not part of the ingredient name.
+const LINK_PARTICLE_RE = /^(?:(?:of|de|du|des|van|af|av|von)\s+|d['’])/i;
+
 const COUNT_WORDS = new Set(["st", "stycken", "styck", "kpl", "stk", "stück"]);
 
 // Number token for an ingredient line: fractions, decimals with "." or "," (Swedish "0,5"),
@@ -188,11 +198,12 @@ function stripDualUnit(s: string): string {
 function parseIngredients(strs: string[]): Ingredient[] {
   return strs.map((str, i) => {
     // Normalise space-separated mixed numbers before regex: "1 ½ cups" → "1½ cups"
-    const s = stripDualUnit(cleanText(str))
+    let s = stripDualUnit(cleanText(str))
       .replace(/(\d)\s+([½¼¾⅓⅔⅛])/g, "$1$2")
       // Leading mixed number with a slash fraction: "1 1/2 cups" → "1.5 cups" (was qty 1, name "1/2 cups …")
       .replace(/^(\d+)\s+(\d+)\/(\d+)\b/, (whole, w, n, d) =>
         Number(d) ? String(Math.round((Number(w) + Number(n) / Number(d)) * 1000) / 1000) : whole);
+    s = SPOON_PHRASES.reduce((acc, [re, to]) => acc.replace(re, to), s);
     let quantity = 0;
     let unit = "";
     let name = s;
@@ -202,7 +213,7 @@ function parseIngredients(strs: string[]): Ingredient[] {
       const potentialUnit = (m[2] ?? "").toLowerCase().replace(/[.,]$/, "");
       if (UNIT_WORDS.has(potentialUnit)) {
         unit = UNIT_NORMALISE[potentialUnit] ?? potentialUnit;
-        name = m[3] ?? potentialUnit;
+        name = m[3] ? m[3].replace(LINK_PARTICLE_RE, "") || m[3] : potentialUnit;
       } else if (COUNT_WORDS.has(potentialUnit) && m[3]) {
         name = m[3];
       } else {

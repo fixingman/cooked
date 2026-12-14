@@ -17,16 +17,15 @@ export interface YouTubeVideoData {
   thumbnailUrl: string;
 }
 
-function unescapeJsonString(s: string): string {
-  return s
-    .replace(/\\n/g, "\n")
-    .replace(/\\t/g, "\t")
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, "\\")
-    .replace(/\\u0026/g, "&")
-    .replace(/\\u003c/g, "<")
-    .replace(/\\u003e/g, ">")
-    .replace(/\\u0027/g, "'");
+// `s` is the raw body of a JSON string literal lifted out of ytInitialPlayerResponse. Let the JSON
+// parser decode it (all escapes, \uXXXX incl. surrogate pairs, in the right order) — the previous
+// hand-rolled replace chain mis-ordered `\\n` vs `\n` and left `\/`, `\r` and other \u escapes raw.
+export function unescapeJsonString(s: string): string {
+  try {
+    return JSON.parse(`"${s}"`) as string;
+  } catch {
+    return s; // malformed/truncated literal — return as-is rather than lose the description
+  }
 }
 
 async function resolveYouTubeThumbnail(videoId: string): Promise<string> {
