@@ -55,6 +55,8 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/pantry.json` | `usePantry` | `cooked-pantry` |
 | `/shopping-list.json` | `useShoppingList` | `cooked-shopping-list` |
 
+**Item collections** (`/recipes/index.json`, `/pantry.json`, `/shopping-list.json`) use `useSyncedCollection` → `lib/syncMerge`: each item has optional `updatedAt`; deletes are tombstones (`deletedAt`, 30-day TTL); merge is last-write-wins per `id`. Hooks expose live items only and mutate via `commit(fn)`. Anything reading these localStorage keys directly must skip `deletedAt` items. Favourites / history / recipe states / settings still use the older union / remote-wins merges.
+
 ## Data Model
 ```ts
 type RecipeSource = "builtin" | "url" | "image" | "authored"

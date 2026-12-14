@@ -25,7 +25,7 @@ export default function CookingPage({ params }: PageProps) {
     try {
       const stored = localStorage.getItem("cooked-user-recipes");
       const found = stored
-        ? (JSON.parse(stored) as Recipe[]).find(r => r.slug === slug) ?? null
+        ? (JSON.parse(stored) as Recipe[]).find(r => r.slug === slug && !r.deletedAt) ?? null
         : null;
       setUserRecipe(found);
     } catch {

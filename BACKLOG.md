@@ -33,15 +33,15 @@
 
 ## Open features
 
-### 🔴 F-15 — Full Offline Mode
-**What:** The app is already offline-first for reading (localStorage + PWA service worker cache), but several flows break without a connection: import, AI generation, image refresh, Dropbox sync. True offline mode means the cook can use every saved recipe — including cook mode, pantry, and shopping list — with zero network, and queued writes sync when connectivity returns.
-**Why it matters for PWA:** PWA users add Cooked to their home screen and expect native-app behaviour. A "No connection" failure mid-cook is a trust-breaker. The Dropbox sync layer already has a `pendingRef` flush-on-reconnect pattern; extend it to all mutations.
-**Scope decisions needed:**
-- Service worker strategy: cache-first for all app routes + API responses that can be stale (recipe data, pantry, shopping list) — currently only static assets are cached.
-- Import / AI routes: these genuinely require a server; offline should show a clear "saved for when you're back online" queue rather than a silent failure or spinner.
-- Dropbox: already resilient (network errors keep tokens, `window.online` flushes pending). Check: does it queue multiple pending writes or only the last one?
-- Manifest `display: standalone` is already set; confirm `offline_enabled` behaviour in Chromium PWA.
-**Dependencies:** None blocking. Builds on existing `useDropboxSync` pendingRef pattern.
+### 🟡 F-15 — Full Offline Mode
+**Verification completed 2026-12-14:** see [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). Implementation remains open.
+
+- **Works in tested Chromium production build:** warmed recipe/cook routes, foreground timer, local pantry/shopping edits, and complete browser restart with local data intact. Warm-session reconnect uploaded the final snapshots.
+- **Blockers:** a saved-but-unvisited recipe cannot open offline; after an offline restart, reconnect resurrects checked-off shopping items and reverts existing pantry flags. New additions survive.
+- **Configuration finding:** top-level `runtimeCaching` is ignored by the installed plugin; emitted service worker uses default route caches. Move/design rules under `workboxOptions` and inspect generated output.
+- **Priority:** durable sync intent and deletion/conflict semantics, offline document coverage, asset cache-key consistency, then real iOS standalone tests. Cooking step/timer progress currently resets on reload.
+- **Deferred:** import/AI queues until this saved-recipe and local-data foundation passes. No queue implementation added during verification.
+- **Limits:** synthetic Dropbox transport, desktop Chromium; live Dropbox, actual installed iOS PWA, OS suspension/eviction and remote recipe image availability remain unverified.
 
 ### 🔴 U-31 — Unified Import Input
 **What:** Collapse the three-tab import modal (URL / Paste / Photo) into a single input field — "Paste a recipe, a link, or drop a photo" — that auto-detects the mode. Small mode pills below (Link · Text · Photo) appear as indicators of what was detected, not as tabs to switch between. Photo mode still needs an explicit button/drop target since there's no text to detect.
@@ -87,7 +87,7 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 Found by the Dec 2026 scraper/Thermomix/list audit; verified in code, not yet fixed.
 
-- **Deletes resurrect across devices.** Every merge is a union without tombstones (`mergeRecipes`, `mergeItems` in pantry/shopping). Delete a recipe or tick off a shopping item on device A; device B still holds it locally, so the next sync on B adds it back and pushes it to A. Fix = `deletedAt` markers / deleted-id list applied in `merge` (data-model change → minor/major bump).
+- **Deletes resurrect — remaining hooks.** Pantry, shopping and recipes now use last-write-wins + tombstones (v0.32.8, BUG-015). Still union/remote-wins: `useFavourites` (unfavourite resurrects; plain `string[]` — needs a format change), `useCookingHistory` (`deleteLastEntry`), `useRecipeStates` (`unmarkCooked`), `useSettings` (an offline settings change is overwritten by remote on reconnect).
 - **Notion import truncates.** `fetchNotionPageData` requests one `loadPageChunk` (limit 100) and ignores the returned cursor; `table_row` blocks render as nothing (ingredients kept in a Notion table are lost); nested blocks reset the numbered-list counter. Needs a long public Notion page to test against.
 - **`PREP_WORDS` strips identity-bearing words** (`ground`, `roasted`, `toasted`, `melted`) so "ground beef" matches a pantry "Beef". Trade-off: `freshly ground black pepper` should still match `black pepper`. Option: strip these only after a comma or when preceded by `freshly`.
 - **Recipe search**: not diacritic-insensitive (`gradde` ≠ `Gräddsås`) and does not search ingredients. Both are small, user-visible wins.
@@ -183,3 +183,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Netlify badge blocked via path-scoped CSP (`script-src-elem`) in `next.config.mjs`, Netlify builds only | 0.32.5 |
 | koket.se import fixed — empty cuisine/category arrays no longer crash the JSON-LD path; Swedish decimal commas, units (dl/msk/tsk) and ranges parsed | 0.32.6 |
 | Import: empty AI extractions rejected with a paste hint; French/German spoon phrases + link-particle stripping; Thermomix output validated (speed/temp/time ranges); translation no longer fires on English accented words; YouTube description unescape; pantry category migration re-runs after sync | 0.32.7 |
+| Offline-safe sync for pantry, shopping list and recipes — edits and deletions survive offline restart + reconnect (last-write-wins + delete markers) | 0.32.8 |

@@ -1,27 +1,21 @@
 "use client";
 import { useCallback, useEffect } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
-import { useDropboxSync } from "@/hooks/useDropboxSync";
+import { useSyncedCollection } from "@/hooks/useSyncedCollection";
 import { inferCategory, CATEGORY_ORDER } from "@/data/ingredientCategories";
 import type { PantryItem } from "@/types/pantry";
-
-function mergeItems(local: PantryItem[], remote: PantryItem[]): PantryItem[] {
-  const byId = new Map(remote.map(i => [i.id, i]));
-  for (const l of local) if (!byId.has(l.id)) byId.set(l.id, l);
-  return Array.from(byId.values());
-}
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
 const FRESH_PREFIX = /^(fresh|baby|young)\s+/i;
 
 export function usePantry() {
   const { getValidAccessToken } = useDropboxAuth();
-  const { value: items, setValue } = useDropboxSync<PantryItem[]>({
+  // Last-write-wins + delete markers (lib/syncMerge): removals and edits survive an offline
+  // restart and multi-device merges. `items` is live-only; mutate through `commit`.
+  const { items, commit: setValue } = useSyncedCollection<PantryItem>({
     dropboxPath:     "/pantry.json",
     localStorageKey: "cooked-pantry",
-    defaultValue:    [],
     getValidAccessToken,
-    merge: mergeItems,
   });
 
   // Migrate stale categories on load:

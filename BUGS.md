@@ -19,6 +19,8 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-011 | AI-generated recipe not saved, navigates to 404 | ✅ Resolved | v0.19.7 |
 | BUG-012 | Some recipes appear doubled in the library | 🔴 Open | — |
 | BUG-013 | Homepage carousel thumbnails appear blurry / low-res on load | ✅ Resolved | v0.27.2 |
+| BUG-015 | Offline restart/reconnect restores removed shopping items and old pantry flags | ✅ Resolved | v0.32.8 |
+| BUG-016 | Locally saved but unvisited recipe fails to open offline | 🔴 Open | — |
 | BUG-014 | Homepage greeting hydration mismatch (server time ≠ client time) | ✅ Resolved | v0.29.1 |
 
 ---
@@ -66,3 +68,17 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 **Local evidence (gitignored):** `.context/reproduce-bug-012.mjs`, `.context/bug-012-results.json`, `.context/bug-012-two-device.png`.
 
 **Rerun:** After `npm run build`, start `npm run start -- --hostname 127.0.0.1 -p 3099`, then run `node .context/reproduce-bug-012.mjs`. The reproducer asserts the current broken behaviour; it is investigative evidence, not a passing regression test for a fix.
+
+### BUG-015 — Offline restart/reconnect loses kitchen edit intent
+
+**Status:** Resolved in v0.32.8 (last-write-wins merge + delete markers, `lib/syncMerge.ts`); re-verified 2026-12-14 with `.context/f15/audit.mjs` — Milk/Rice stay removed/cleared after offline restart + reconnect, additions from both sides survive. Originally reproduced 2026-12-14 with production Chromium and mocked Dropbox.
+**Repro:** Sync baseline pantry/shopping; go offline; check Milk off shopping and clear Rice's low flag; terminate browser; reopen offline (edits still intact); reconnect. Milk/Rice reappear in shopping and Rice becomes low again. New additions survive.
+**Cause:** Pending snapshot exists only in hook memory; no deletion tombstones; remote-first ID merges overwrite local changes and restore absent local IDs.
+**Verification/fix criteria:** Preserve removals and flags across restart/reconnect, while retaining independent additions on both devices. See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). Fix applied (v0.32.8); regression test: `src/__tests__/syncMerge.test.ts` → "BUG-015 regression". Favourites / history / recipe states / settings still use the old merge.
+
+### BUG-016 — Saved recipe without cached document fails offline
+
+**Status:** Open; reproduced 2026-12-14.
+**Repro:** Save two local recipes, open only one online, stop server/go offline, directly open the other. Request fails even though its recipe record is present. Previously visited detail/cook documents reopen successfully, including after a browser restart.
+**Finding:** Generated SW uses default route caching; configured top-level runtimeCaching is ignored (installed plugin expects workboxOptions.runtimeCaching). Fixing placement alone is not proof of offline coverage; define and test document fallback for saved recipes/cook routes.
+**Verification/fix criteria:** Every saved recipe opens and starts cooking after offline restart without requiring earlier visits. See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). No fix applied.

@@ -83,3 +83,19 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 - Parser/pure-function behaviour → add to `src/__tests__/` (vitest), name the test after the bug/behaviour.
 - Boot / render regressions → `scripts/smoke-boot.mjs` already guards homepage + recipes grid; add routes there.
 - Sync + multi-device → currently manual; the two-device race is the most valuable thing to automate next.
+
+## F-15 offline baseline — 2026-12-14
+
+Production Chromium with active service worker, synthetic Dropbox, server stopped during offline checks. Full details and rerun instructions: [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md).
+
+| Scenario | Status | Observed result |
+|---|---|---|
+| Warmed recipe/cook routes offline | ✅ | Ingredients, scaling, step navigation and foreground timer work |
+| Saved but unopened recipe offline | ❌ | Document request fails despite local recipe data |
+| Pantry/shopping UI edits offline | ✅ | Adds, check-off, pantry low toggle stored locally |
+| Full browser restart offline | ✅ | Warmed routes open; local JSON preserved exactly |
+| Warm-session reconnect | ✅ | Final snapshots reached mock cloud in tested run |
+| Reconnect following offline restart | ❌ | Checked-off Milk returns; Rice low flag reverts; new additions survive |
+| Cook progress after reload | ❌ | Step and timer reset; quantities retained |
+| Versioned pantry SVG first opened offline | ❌ | Jar missing despite unversioned SVG precache |
+| Installed iOS PWA / live Dropbox / OS suspension | ⚠️ | Not exercised by this desktop characterization |

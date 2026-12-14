@@ -50,7 +50,7 @@ export default function RecipeDetailPage({ params }: PageProps) {
     try {
       const stored = localStorage.getItem("cooked-user-recipes");
       const found = stored
-        ? (JSON.parse(stored) as Recipe[]).find(r => r.slug === slug) ?? null
+        ? (JSON.parse(stored) as Recipe[]).find(r => r.slug === slug && !r.deletedAt) ?? null
         : null;
       setUserRecipe(found);
     } catch {
@@ -120,7 +120,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
     function applyEnrichment(id: string) {
       try {
         const stored = localStorage.getItem("cooked-user-recipes");
-        const updated = stored ? (JSON.parse(stored) as Recipe[]).find(r => r.id === id) : null;
+        const updated = stored ? (JSON.parse(stored) as Recipe[]).find(r => r.id === id && !r.deletedAt) : null;
         if (!updated) return;
         setRecipe(updated);
         const nutritionDone = !!(updated.calories || updated.protein);

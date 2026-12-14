@@ -13,6 +13,8 @@ export interface ShoppingItem {
   name: string;        // display name (sentence-case core ingredient)
   checked: boolean;
   addedAt: string;
+  updatedAt?: string;  // last-write-wins stamp (see lib/syncMerge)
+  deletedAt?: string;  // tombstone: item was removed; kept so the removal syncs
   sources: ShoppingSource[];  // deduped by recipe; summed by unit for display
   manual?: boolean;           // added by hand, not from a recipe
   fromPantry?: boolean;       // auto-added because the pantry item ran low

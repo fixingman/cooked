@@ -1,55 +1,60 @@
 "use client";
 import { useCallback } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
-import { useDropboxSync } from "@/hooks/useDropboxSync";
+import { useSyncedCollection } from "@/hooks/useSyncedCollection";
 import { usePantry } from "@/hooks/usePantry";
 import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { ShoppingItem, ShoppingSource } from "@/types/shoppingList";
 import type { Ingredient } from "@/types/recipe";
 
-function mergeItems(local: ShoppingItem[], remote: ShoppingItem[]): ShoppingItem[] {
-  // Step 1: union by id — offline additions on any device survive a remote overwrite.
-  const byId = new Map(remote.map(i => [i.id, i]));
-  for (const l of local) if (!byId.has(l.id)) byId.set(l.id, l);
+// After the id-level last-write-wins merge, collapse lines for the same ingredient added on two
+// devices (two UUIDs). The survivor combines sources/flags; the loser is tombstoned so it can't
+// come back from another copy. Lines whose name normalises to "" are never grouped.
+export function dedupeShoppingItems(merged: ShoppingItem[]): ShoppingItem[] {
+  const winners = new Map<string, ShoppingItem>();
+  const out: ShoppingItem[] = [];
+  const replaceAt = new Map<string, number>();
 
-  // Step 2: dedupe by normalised name — same ingredient added on two devices gets
-  // two UUIDs and both survive step 1, producing visible duplicates. Merge them:
-  // combine sources (deduped by recipeId+unit), OR boolean flags, prefer unchecked,
-  // keep whichever has a category, take the newer addedAt.
-  const byName = new Map<string, ShoppingItem>();
-  for (const item of Array.from(byId.values())) {
+  for (const item of merged) {
+    if (item.deletedAt) { out.push(item); continue; }
     const key = normalizeForMatch(item.name);
-    const existing = byName.get(key);
-    if (!existing) {
-      byName.set(key, item);
-    } else {
-      const sources = [...existing.sources];
-      for (const s of item.sources) {
-        if (!sources.some(e => e.recipeId === s.recipeId && e.unit === s.unit)) sources.push(s);
-      }
-      byName.set(key, {
-        ...existing,
-        sources,
-        checked:    existing.checked && item.checked,
-        fromPantry: existing.fromPantry || item.fromPantry,
-        manual:     existing.manual     || item.manual,
-        category:   existing.category   ?? item.category,
-        addedAt:    existing.addedAt > item.addedAt ? existing.addedAt : item.addedAt,
-      });
+    const existing = key ? winners.get(key) : undefined;
+    if (!key || !existing) {
+      if (key) { winners.set(key, item); replaceAt.set(key, out.length); }
+      out.push(item);
+      continue;
     }
+    const sources = [...existing.sources];
+    for (const s of item.sources) {
+      if (!sources.some(e => e.recipeId === s.recipeId && e.unit === s.unit)) sources.push(s);
+    }
+    const stamp = [existing.updatedAt, item.updatedAt, existing.addedAt, item.addedAt]
+      .filter((x): x is string => !!x).sort().pop();
+    const survivor: ShoppingItem = {
+      ...existing,
+      sources,
+      checked:    existing.checked && item.checked,
+      fromPantry: existing.fromPantry || item.fromPantry,
+      manual:     existing.manual     || item.manual,
+      category:   existing.category   ?? item.category,
+      addedAt:    existing.addedAt > item.addedAt ? existing.addedAt : item.addedAt,
+      updatedAt:  stamp,
+    };
+    winners.set(key, survivor);
+    out[replaceAt.get(key)!] = survivor;
+    out.push({ ...item, deletedAt: stamp, updatedAt: stamp });
   }
-  return Array.from(byName.values());
+  return out;
 }
 
 export function useShoppingList() {
   const { getValidAccessToken } = useDropboxAuth();
   const { addItem: addToPantry, addItemLow: addToPantryLow } = usePantry();
-  const { value: list, setValue } = useDropboxSync<ShoppingItem[]>({
+  const { items: list, commit: setValue } = useSyncedCollection<ShoppingItem>({
     dropboxPath:     "/shopping-list.json",
     localStorageKey: "cooked-shopping-list",
-    defaultValue:    [],
     getValidAccessToken,
-    merge: mergeItems,
+    postMerge:       dedupeShoppingItems,
   });
 
   // Add a single item by hand (no recipe source).
@@ -181,7 +186,7 @@ export function useShoppingList() {
   }, [setValue]);
 
   const clearAll = useCallback(() => {
-    setValue([]);
+    setValue(() => []);
   }, [setValue]);
 
   return { list, addManual, addFromRecipe, addFromPantry, removeFromPantry, toggleChecked, removeItem, clearChecked, clearAll, updateCategory };

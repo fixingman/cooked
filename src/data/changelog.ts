@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.32.8",
+    date: "2026-12-14",
+    notes: [
+      "Things you remove or change while offline now stay that way when you reconnect — a shopping item you ticked off won't come back, and a pantry item you stopped flagging as low stays cleared.",
+      "The same protection covers your recipes, so an edit or delete made offline isn't overwritten by an older copy from your other devices.",
+    ],
+  },
+  {
     version: "0.32.7",
     date: "2026-12-14",
     notes: [

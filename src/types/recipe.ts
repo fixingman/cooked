@@ -42,6 +42,8 @@ export interface CookingStep {
 
 export interface Recipe {
   id: string;
+  updatedAt?: string;  // last-write-wins stamp (see lib/syncMerge)
+  deletedAt?: string;  // tombstone: item was removed; kept so the removal syncs
   slug: string;
   title: string;
   subtitle?: string;

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback } from "react";
 import { useDropboxAuth } from "./useDropboxAuth";
-import { useDropboxSync } from "./useDropboxSync";
+import { useSyncedCollection } from "./useSyncedCollection";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
 import type { Recipe } from "@/types/recipe";
 
@@ -21,22 +21,14 @@ if (typeof window !== "undefined" && !localStorage.getItem("cooked-seeded")) {
   localStorage.setItem("cooked-seeded", "1");
 }
 
-// Remote wins for recipes that exist in both (remote may have edits from another device).
-// Local-only recipes (added while offline / disconnected) are prepended.
-function mergeRecipes(local: Recipe[], remote: Recipe[]): Recipe[] {
-  const remoteIds = new Set(remote.map(r => r.id));
-  const localOnly = local.filter(r => !remoteIds.has(r.id));
-  return [...localOnly, ...remote];
-}
-
 export function useUserRecipes() {
   const { getValidAccessToken } = useDropboxAuth();
-  const { value: recipes, setValue, syncing } = useDropboxSync<Recipe[]>({
+  // Last-write-wins + delete markers: an offline edit or delete is no longer overwritten by the
+  // older remote copy on reconnect. `recipes` is live-only; mutate through `commit`.
+  const { items: recipes, commit: setValue, syncing } = useSyncedCollection<Recipe>({
     dropboxPath: "/recipes/index.json",
     localStorageKey: "cooked-user-recipes",
-    defaultValue: [],
     getValidAccessToken,
-    merge: mergeRecipes,
   });
 
   const addRecipe = useCallback((recipe: Recipe) => {
