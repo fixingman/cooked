@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.32.9",
+    date: "2026-12-14",
+    notes: [
+      "Every recipe you've saved now opens and cooks without a connection — even ones you've never opened on this device. Cooked quietly saves them in the background while you're online.",
+      "Recipes you opened days ago stay available offline for much longer, and scaling the servings works offline too.",
+      "If you land on a page that isn't saved yet while offline, you now get a friendly note instead of a browser error.",
+    ],
+  },
+  {
     version: "0.32.8",
     date: "2026-12-14",
     notes: [

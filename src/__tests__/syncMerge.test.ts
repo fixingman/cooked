@@ -158,3 +158,30 @@ describe("dedupeShoppingItems", () => {
     expect(out.find(i => i.id === "d")).toBe(dead);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Offline warm-up planning (BUG-016)
+// ---------------------------------------------------------------------------
+import { pendingWarmRoutes, pruneWarmed, recipeRoutes, STATIC_ROUTES } from "@/lib/offlineWarmup";
+
+describe("offline warm-up planning", () => {
+  it("plans the app routes plus detail + cook for every saved recipe", () => {
+    const all = pendingWarmRoutes(["user-a", "user-b"], {}, "1.0.0");
+    expect(all).toEqual([...STATIC_ROUTES, "/recipes/user-a", "/recipes/user-a/cook", "/recipes/user-b", "/recipes/user-b/cook"]);
+  });
+
+  it("skips routes already warmed at this version, re-plans everything after a release", () => {
+    const warmed = Object.fromEntries([...STATIC_ROUTES, ...recipeRoutes("user-a")].map(p => [p, "1.0.0"]));
+    expect(pendingWarmRoutes(["user-a", "user-b"], warmed, "1.0.0")).toEqual(recipeRoutes("user-b"));
+    expect(pendingWarmRoutes(["user-a"], warmed, "1.0.1")).toHaveLength(STATIC_ROUTES.length + 2);
+  });
+
+  it("prunes entries for deleted recipes and unknown paths", () => {
+    const warmed = { "/": "1", "/recipes/user-a": "1", "/recipes/user-gone": "1", "/recipes/user-gone/cook": "1", "/other": "1" };
+    expect(Object.keys(pruneWarmed(["user-a"], warmed)).sort()).toEqual(["/", "/recipes/user-a"]);
+  });
+
+  it("encodes slugs safely", () => {
+    expect(recipeRoutes("user-crème brûlée")[0]).toBe("/recipes/user-cr%C3%A8me%20br%C3%BBl%C3%A9e");
+  });
+});

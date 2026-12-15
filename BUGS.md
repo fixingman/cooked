@@ -20,7 +20,7 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-012 | Some recipes appear doubled in the library | 🔴 Open | — |
 | BUG-013 | Homepage carousel thumbnails appear blurry / low-res on load | ✅ Resolved | v0.27.2 |
 | BUG-015 | Offline restart/reconnect restores removed shopping items and old pantry flags | ✅ Resolved | v0.32.8 |
-| BUG-016 | Locally saved but unvisited recipe fails to open offline | 🔴 Open | — |
+| BUG-016 | Locally saved but unvisited recipe fails to open offline | ✅ Resolved | v0.32.9 |
 | BUG-014 | Homepage greeting hydration mismatch (server time ≠ client time) | ✅ Resolved | v0.29.1 |
 
 ---
@@ -78,7 +78,7 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 
 ### BUG-016 — Saved recipe without cached document fails offline
 
-**Status:** Open; reproduced 2026-12-14.
+**Status:** Resolved in v0.32.9 — `useOfflineWarmup` caches every saved recipe's documents while online; PWA `runtimeCaching` moved to `workboxOptions` (and widened: 600 entries / 60 days); `~offline` fallback page. Re-verified in headless Chromium with the server stopped. Originally reproduced 2026-12-14.
 **Repro:** Save two local recipes, open only one online, stop server/go offline, directly open the other. Request fails even though its recipe record is present. Previously visited detail/cook documents reopen successfully, including after a browser restart.
 **Finding:** Generated SW uses default route caching; configured top-level runtimeCaching is ignored (installed plugin expects workboxOptions.runtimeCaching). Fixing placement alone is not proof of offline coverage; define and test document fallback for saved recipes/cook routes.
-**Verification/fix criteria:** Every saved recipe opens and starts cooking after offline restart without requiring earlier visits. See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). No fix applied.
+**Verification/fix criteria:** Every saved recipe opens and starts cooking after offline restart without requiring earlier visits. See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). Fix applied (v0.32.9). Not covered: recipes saved but never warmed because the user was never online with the SW active after saving (warm-up needs one online session); installed iOS PWA untested.

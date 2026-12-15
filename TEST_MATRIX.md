@@ -91,11 +91,11 @@ Production Chromium with active service worker, synthetic Dropbox, server stoppe
 | Scenario | Status | Observed result |
 |---|---|---|
 | Warmed recipe/cook routes offline | ✅ | Ingredients, scaling, step navigation and foreground timer work |
-| Saved but unopened recipe offline | ❌ | Document request fails despite local recipe data |
+| Saved but unopened recipe offline | ✅ (v0.32.9) | Was ❌. Warm-up caches every saved recipe's detail + cook documents; verified detail, cook with unseen `?servings`/`tm` queries, and offline fallback page |
 | Pantry/shopping UI edits offline | ✅ | Adds, check-off, pantry low toggle stored locally |
 | Full browser restart offline | ✅ | Warmed routes open; local JSON preserved exactly |
 | Warm-session reconnect | ✅ | Final snapshots reached mock cloud in tested run |
-| Reconnect following offline restart | ❌ | Checked-off Milk returns; Rice low flag reverts; new additions survive |
+| Reconnect following offline restart | ✅ (v0.32.8) | Was ❌. Last-write-wins + tombstones: Milk/Rice stay removed/cleared, additions from both sides survive |
 | Cook progress after reload | ❌ | Step and timer reset; quantities retained |
-| Versioned pantry SVG first opened offline | ❌ | Jar missing despite unversioned SVG precache |
+| Versioned pantry SVG first opened offline | ✅ (v0.32.9) | Was ❌. `ignoreURLParametersMatching` now ignores `v` |
 | Installed iOS PWA / live Dropbox / OS suspension | ⚠️ | Not exercised by this desktop characterization |

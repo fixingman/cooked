@@ -31,42 +31,80 @@ const nextConfig = {
   },
 };
 
+// ── PWA / offline caching ────────────────────────────────────────────────────────────────────
+// IMPORTANT: @ducanh2912/next-pwa reads `runtimeCaching` from `workboxOptions` (a top-level
+// `runtimeCaching` is silently ignored). With extendDefaultRuntimeCaching,
+// entries sharing a cacheName with a default REPLACE it; custom entries are registered BEFORE
+// the defaults, so each matcher here must be narrow (a broad one would shadow the static-asset
+// rules). Matchers are serialised into sw.js — keep them self-contained (no closures/imports).
+//
+// What changed vs the plugin defaults for page documents ("pages" / "pages-rsc*"):
+//  - 32 entries / 24 h  →  600 entries / 60 days: a saved recipe opened yesterday still opens
+//    offline, and a library of dozens of recipes (2 documents each) fits.
+//  - 3 s network timeout: on a flaky connection fall back to the cached copy instead of hanging.
+//  - "pages" cache key ignores the query string, so /recipes/x/cook?servings=3&tm=1 is served by
+//    the cached /recipes/x/cook document (the page reads its params client-side).
+const PAGE_CACHE = {
+  networkTimeoutSeconds: 3,
+  expiration: { maxEntries: 600, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true },
+};
+
+const pwaRuntimeCaching = [
+  {
+    urlPattern: ({ request, url: { pathname }, sameOrigin }) =>
+      request.headers.get("RSC") === "1" && request.headers.get("Next-Router-Prefetch") === "1" &&
+      sameOrigin && !pathname.startsWith("/api/"),
+    handler: "NetworkFirst",
+    options: { cacheName: "pages-rsc-prefetch", ...PAGE_CACHE },
+  },
+  {
+    urlPattern: ({ request, url: { pathname }, sameOrigin }) =>
+      request.headers.get("RSC") === "1" && sameOrigin && !pathname.startsWith("/api/"),
+    handler: "NetworkFirst",
+    options: { cacheName: "pages-rsc", ...PAGE_CACHE },
+  },
+  {
+    // Documents only: same-origin, no file extension, not /api or /_next (those have their own rules).
+    urlPattern: ({ url: { pathname }, sameOrigin }) =>
+      sameOrigin && !pathname.startsWith("/api/") && !pathname.startsWith("/_next/") &&
+      !/\.[a-z0-9]{2,5}$/i.test(pathname),
+    handler: "NetworkFirst",
+    options: {
+      cacheName: "pages",
+      ...PAGE_CACHE,
+      plugins: [
+        {
+          cacheKeyWillBeUsed: async ({ request }) => {
+            const u = new URL(request.url);
+            u.search = "";
+            return u.href;
+          },
+        },
+      ],
+    },
+  },
+  {
+    // Recipe photos (served through /_next/image): keep far more, for far longer, than the default 64 / 24 h.
+    urlPattern: /\/_next\/image\?url=.+$/i,
+    handler: "StaleWhileRevalidate",
+    options: {
+      cacheName: "next-image",
+      expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+    },
+  },
+];
+
 export default withPWA({
   dest: "public",
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
   reloadOnOnline: true,
   disable: process.env.NODE_ENV === "development",
-  runtimeCaching: [
-    // App shell pages — NetworkFirst so users get fresh data when online,
-    // cached copy when offline
-    {
-      urlPattern: /^https?:\/\/[^/]+\/(|recipes|settings)\/?$/i,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "cooked-pages",
-        expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
-        networkTimeoutSeconds: 3,
-      },
-    },
-    // Recipe detail pages
-    {
-      urlPattern: /^https?:\/\/[^/]+\/recipes\/[^/]+\/?$/i,
-      handler: "NetworkFirst",
-      options: {
-        cacheName: "cooked-recipe-pages",
-        expiration: { maxEntries: 200, maxAgeSeconds: 7 * 24 * 60 * 60 },
-        networkTimeoutSeconds: 3,
-      },
-    },
-    // All remote images (replaces the old Unsplash-only rule)
-    {
-      urlPattern: /^https:\/\/.+\.(jpe?g|png|webp|avif|gif|svg)(\?.*)?$/i,
-      handler: "CacheFirst",
-      options: {
-        cacheName: "cooked-images",
-        expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 },
-      },
-    },
-  ],
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: pwaRuntimeCaching,
+    // Illustrations are requested as /illustrations/jar.svg?v=2 (cache-busting) but precached
+    // without the query — ignore `v` so the precached copy is found offline.
+    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
+  },
 })(nextConfig);

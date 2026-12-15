@@ -53,3 +53,9 @@ Verified 2026-12-14 against the v0.32.7 production working build (build ID `_dK6
 - `.context/f15-build.log`: successful production build.
 
 These are characterization results, not a passing test suite for a repaired implementation. No version bump, commit or push accompanies this audit.
+
+## Resolution log
+
+- **v0.32.8 — BUG-015 fixed.** Last-write-wins merge with delete markers (`src/lib/syncMerge.ts`, `useSyncedCollection`) for pantry, shopping list and user recipes. Re-ran `.context/f15/audit.mjs`: after the offline restart + reconnect, Milk/Rice/Carrot stay removed, Rice stays un-flagged, additions from both sides survive, stable after reload. Regression test: `src/__tests__/syncMerge.test.ts`.
+- **v0.32.9 — BUG-016 + PWA config fixed.** `runtimeCaching` moved under `workboxOptions`; page documents 600 entries / 60 days / 3 s timeout / query-less key; `useOfflineWarmup` caches every saved recipe\'s detail + cook document online; `app/~offline` fallback; `?v` ignored for precache. Verified with a server-stopped + offline Chromium script: never-opened recipes open, cook scales correctly for unseen query strings, unknown route shows the fallback, `jar.svg?v=2` served. Note: the page-text capture in `audit.mjs` returns `""` for several client-rendered routes on this machine (also in runs before these changes) — read text after a longer wait.
+- **Still open:** cooking step/timer persistence, real iOS standalone testing, offline recipe photographs, favourites/history/states/settings merge semantics.

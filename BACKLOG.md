@@ -34,12 +34,12 @@
 ## Open features
 
 ### 🟡 F-15 — Full Offline Mode
-**Verification completed 2026-12-14:** see [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). Implementation remains open.
+**Verification completed 2026-12-14:** see [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). **Slice 1 shipped (v0.32.8 sync durability, v0.32.9 offline document coverage); remaining work below.**
 
 - **Works in tested Chromium production build:** warmed recipe/cook routes, foreground timer, local pantry/shopping edits, and complete browser restart with local data intact. Warm-session reconnect uploaded the final snapshots.
-- **Blockers:** a saved-but-unvisited recipe cannot open offline; after an offline restart, reconnect resurrects checked-off shopping items and reverts existing pantry flags. New additions survive.
-- **Configuration finding:** top-level `runtimeCaching` is ignored by the installed plugin; emitted service worker uses default route caches. Move/design rules under `workboxOptions` and inspect generated output.
-- **Priority:** durable sync intent and deletion/conflict semantics, offline document coverage, asset cache-key consistency, then real iOS standalone tests. Cooking step/timer progress currently resets on reload.
+- **Blockers (both fixed):** ~~saved-but-unvisited recipe cannot open offline~~ (v0.32.9, warm-up + PWA cache config); ~~offline restart + reconnect resurrects checked-off items / reverts pantry flags~~ (v0.32.8, last-write-wins + tombstones).
+- **Configuration finding (fixed v0.32.9):** `runtimeCaching` now under `workboxOptions`; emitted `sw.js` verified.
+- **Still open:** real iOS standalone test; offline recipe photos (cache raised to 300 / 30 d, untested); cooking step/timer progress resets on reload; favourites/history/states/settings sync still union/remote-wins.
 - **Deferred:** import/AI queues until this saved-recipe and local-data foundation passes. No queue implementation added during verification.
 - **Limits:** synthetic Dropbox transport, desktop Chromium; live Dropbox, actual installed iOS PWA, OS suspension/eviction and remote recipe image availability remain unverified.
 
@@ -184,3 +184,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | koket.se import fixed — empty cuisine/category arrays no longer crash the JSON-LD path; Swedish decimal commas, units (dl/msk/tsk) and ranges parsed | 0.32.6 |
 | Import: empty AI extractions rejected with a paste hint; French/German spoon phrases + link-particle stripping; Thermomix output validated (speed/temp/time ranges); translation no longer fires on English accented words; YouTube description unescape; pantry category migration re-runs after sync | 0.32.7 |
 | Offline-safe sync for pantry, shopping list and recipes — edits and deletions survive offline restart + reconnect (last-write-wins + delete markers) | 0.32.8 |
+| Saved recipes open + cook offline without a prior visit (background warm-up), 60-day page cache, offline fallback page, versioned-SVG precache fix | 0.32.9 |

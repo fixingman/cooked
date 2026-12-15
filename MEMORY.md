@@ -113,4 +113,4 @@ Split layout (md+): left = food image + timer, right = step instruction. Stacked
 ## PWA
 Manifest: `public/manifest.json` · standalone · theme `#FAF7F2`
 Icons: `public/icons/` 192px, 512px (maskable), 180px apple-touch
-SW disabled in dev · CacheFirst Unsplash images (30d, max 60)
+SW disabled in dev. **Caching rules live in `next.config.mjs` → `workboxOptions.runtimeCaching`** (a top-level `runtimeCaching` is ignored by the plugin). Page documents: NetworkFirst, 600 entries / 60 d, 3 s timeout, query-less cache key; `next-image` 300 / 30 d; offline fallback `app/~offline/page.tsx`. `useOfflineWarmup` (AppShell) pre-fetches every saved recipe's documents once per release. Custom runtimeCaching entries are registered *before* the plugin defaults — keep matchers narrow.
