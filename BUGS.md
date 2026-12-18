@@ -90,7 +90,7 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 **Symptom:** Online-loaded `/recipes`, then offline: tapping a recipe card or nav link did nothing, though a direct load of the same URL worked from the cache.
 **Root cause:** the App Router can't fetch the RSC payload offline (prefetches fail with "Falling back to browser navigation"); the resulting hard navigation was cancelled by the router's own `history.replaceState` to the *current* URL, so the page stayed put.
 **Fix:** `hooks/useOfflineLinks` (mounted in `AppShell`): while `navigator.onLine` is false, a capture-phase click handler turns plain same-origin link taps into `location.assign` (served from the SW document cache), freezing `history.pushState/replaceState` first so the router can't cancel it. Online behaviour untouched. Verified headless Chromium offline: card → never-opened recipe opens.
-**Not covered:** "lie-fi" (`navigator.onLine` true but no connectivity) — the 3 s NetworkFirst timeout still applies; installed iOS PWA untested. Back/forward offline verified (client-side history entries and entries crossing an offline hard navigation) — no extra handling needed.
+**Lie-fi (v0.36.1):** `useOfflineLinks` also arms a 4.5 s stuck-timer on online taps and hard-navigates if the URL hasn't changed. **Not covered:** installed iOS PWA untested. Back/forward offline verified (client-side history entries and entries crossing an offline hard navigation) — no extra handling needed.
 
 ### BUG-017 — `/settings` hydration errors in production
 **Status:** Resolved in v0.34.0 (found 2026-12-18 while testing F-17; not caused by it).

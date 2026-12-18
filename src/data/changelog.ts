@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.1",
+    date: "2026-12-18",
+    notes: [
+      "On a bad connection — Wi-Fi that says it's connected but nothing loads — tapping a recipe or menu link now opens the saved copy after a few seconds instead of leaving you waiting.",
+    ],
+  },
+  {
     version: "0.36.0",
     date: "2026-12-18",
     notes: [

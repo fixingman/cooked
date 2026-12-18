@@ -105,7 +105,7 @@ Production Chromium with active service worker, synthetic Dropbox, server stoppe
 | Scenario | Status | Observed result |
 |---|---|---|
 | Warmed recipe/cook routes offline | ✅ | Ingredients, scaling, step navigation and foreground timer work |
-| In-app link tap offline (card → never-opened recipe) | ✅ (v0.36.0) | BUG-018: `useOfflineLinks` turns taps into page loads from the SW cache. Back/forward across online client navs and offline hard navs ✅ (headless Chromium); lie-fi untested |
+| In-app link tap offline (card → never-opened recipe) | ✅ (v0.36.0) | BUG-018: `useOfflineLinks` turns taps into page loads from the SW cache. Back/forward across online client navs and offline hard navs ✅ (headless Chromium); lie-fi ✅ (v0.36.1: dead server and hanging network both open the cached page) |
 | Saved but unopened recipe offline | ✅ (v0.32.9, constant-cost shells v0.36.0) | Was ❌. Two static shells `/recipe`, `/recipe/cook` (query ignored by cache key) serve every recipe; verified detail, cook with unseen `?servings`/`tm` queries, and offline fallback page |
 | Pantry/shopping UI edits offline | ✅ | Adds, check-off, pantry low toggle stored locally |
 | Full browser restart offline | ✅ | Warmed routes open; local JSON preserved exactly |
