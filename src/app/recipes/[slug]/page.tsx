@@ -373,7 +373,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
         {/* Method */}
         <div className="py-5">
           <h2 className="font-serif text-lg font-semibold text-ink-900 mb-5">Method</h2>
-          <InstructionSteps steps={recipe.steps} />
+          <InstructionSteps steps={recipe.steps} units={settings.units} />
         </div>
 
         {/* Thermomix enrichment pending */}
@@ -394,7 +394,9 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
         <CookedStatus recipeId={recipe.id} />
 
-        <StartCookingButton slug={recipe.slug} thermomixAvailable={recipe.thermomixAvailable} servings={servings} />
+        {recipe.steps.length > 0 && (
+          <StartCookingButton slug={recipe.slug} thermomixAvailable={recipe.thermomixAvailable} servings={servings} />
+        )}
       </div>
 
       {showEdit && (

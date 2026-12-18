@@ -160,28 +160,155 @@ describe("dedupeShoppingItems", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Offline warm-up planning (BUG-016)
+// Offline warm-up planning (BUG-016, constant cost since v0.36.0)
 // ---------------------------------------------------------------------------
-import { pendingWarmRoutes, pruneWarmed, recipeRoutes, STATIC_ROUTES } from "@/lib/offlineWarmup";
-
-describe("offline warm-up planning", () => {
-  it("plans the app routes plus detail + cook for every saved recipe", () => {
-    const all = pendingWarmRoutes(["user-a", "user-b"], {}, "1.0.0");
-    expect(all).toEqual([...STATIC_ROUTES, "/recipes/user-a", "/recipes/user-a/cook", "/recipes/user-b", "/recipes/user-b/cook"]);
+describe("offline warm-up planning (constant cost)", () => {
+  it("warms a fixed set of static documents, independent of library size", async () => {
+    const { pendingWarmRoutes, STATIC_ROUTES } = await import("@/lib/offlineWarmup");
+    expect(STATIC_ROUTES).toContain("/recipe");
+    expect(STATIC_ROUTES).toContain("/recipe/cook");
+    expect(pendingWarmRoutes({}, "1")).toEqual(STATIC_ROUTES);
+    expect(STATIC_ROUTES.length).toBeLessThanOrEqual(8);
   });
 
-  it("skips routes already warmed at this version, re-plans everything after a release", () => {
-    const warmed = Object.fromEntries([...STATIC_ROUTES, ...recipeRoutes("user-a")].map(p => [p, "1.0.0"]));
-    expect(pendingWarmRoutes(["user-a", "user-b"], warmed, "1.0.0")).toEqual(recipeRoutes("user-b"));
-    expect(pendingWarmRoutes(["user-a"], warmed, "1.0.1")).toHaveLength(STATIC_ROUTES.length + 2);
+  it("re-warms everything after a release, nothing within one", async () => {
+    const { pendingWarmRoutes, STATIC_ROUTES } = await import("@/lib/offlineWarmup");
+    const warmed = Object.fromEntries(STATIC_ROUTES.map((p) => [p, "1"]));
+    expect(pendingWarmRoutes(warmed, "1")).toEqual([]);
+    expect(pendingWarmRoutes(warmed, "2")).toEqual(STATIC_ROUTES);
+    expect(pendingWarmRoutes({ ...warmed, "/recipe": "0" }, "1")).toEqual(["/recipe"]);
   });
 
-  it("prunes entries for deleted recipes and unknown paths", () => {
-    const warmed = { "/": "1", "/recipes/user-a": "1", "/recipes/user-gone": "1", "/recipes/user-gone/cook": "1", "/other": "1" };
-    expect(Object.keys(pruneWarmed(["user-a"], warmed)).sort()).toEqual(["/", "/recipes/user-a"]);
+  it("forgets the old per-recipe paths", async () => {
+    const { pruneWarmed } = await import("@/lib/offlineWarmup");
+    expect(pruneWarmed({ "/": "1", "/recipes/user-a": "1", "/recipes/user-a/cook": "1", "/recipe": "1" })).toEqual({ "/": "1", "/recipe": "1" });
   });
 
-  it("encodes slugs safely", () => {
-    expect(recipeRoutes("user-crème brûlée")[0]).toBe("/recipes/user-cr%C3%A8me%20br%C3%BBl%C3%A9e");
+  it("skips Data Saver, cellular and slow connections", async () => {
+    const { connectionAllowsWarmup } = await import("@/lib/offlineWarmup");
+    expect(connectionAllowsWarmup(undefined)).toBe(true);
+    expect(connectionAllowsWarmup({ effectiveType: "4g" })).toBe(true);
+    expect(connectionAllowsWarmup({ saveData: true })).toBe(false);
+    expect(connectionAllowsWarmup({ type: "cellular" })).toBe(false);
+    expect(connectionAllowsWarmup({ effectiveType: "3g" })).toBe(false);
+  });
+});
+
+describe("recipe links", () => {
+  it("builds query-string URLs for the static shells", async () => {
+    const { recipeHref, cookHref } = await import("@/lib/recipeLinks");
+    expect(recipeHref("user-a")).toBe("/recipe?slug=user-a");
+    expect(recipeHref("weird slug/é")).toBe("/recipe?slug=weird%20slug%2F%C3%A9");
+    expect(cookHref("user-a")).toBe("/recipe/cook?slug=user-a");
+    expect(cookHref("user-a", { tm: "1", servings: "6" })).toBe("/recipe/cook?slug=user-a&tm=1&servings=6");
+  });
+});
+
+describe("favourites / history / recipe states / settings sync (v0.35)", () => {
+  it("lifts legacy string[] favourites and tolerates mixed arrays", async () => {
+    const { normalizeFavourites } = await import("@/lib/syncNormalize");
+    expect(normalizeFavourites(["a", "b", "a"])).toEqual([{ id: "a" }, { id: "b" }]);
+    expect(normalizeFavourites(["a", { id: "b", updatedAt: "2026-01-01T00:00:00.000Z" }, 5, null])).toEqual([
+      { id: "a" }, { id: "b", updatedAt: "2026-01-01T00:00:00.000Z" },
+    ]);
+  });
+
+  it("un-favouriting is not undone by a stale copy (the resurrection bug)", async () => {
+    const { normalizeFavourites } = await import("@/lib/syncNormalize");
+    const t0 = Date.parse("2026-12-01T10:00:00Z");
+    const stored = normalizeFavourites(["a", "b"]);
+    // device 1 un-favourites "a"
+    const after = reconcile(stored, stored.filter((f) => f.id !== "a"), t0);
+    // device 2 still has the old list — merge in both directions
+    const m1 = mergeLww(after, stored, t0 + 1000);
+    const m2 = mergeLww(stored, after, t0 + 1000);
+    for (const m of [m1, m2]) expect(liveOnly(m).map((f) => f.id)).toEqual(["b"]);
+  });
+
+  it("history: ids default to cookedAt; an undone cook stays undone", async () => {
+    const { normalizeHistory } = await import("@/lib/syncNormalize");
+    const raw = [
+      { recipeId: "r", cookedAt: "2026-12-01T18:00:00Z", rating: 5 },
+      { recipeId: "r", cookedAt: "2026-12-02T18:00:00Z" },
+      { nope: true },
+    ];
+    const items = normalizeHistory(raw);
+    expect(items.map((i) => i.id)).toEqual(["2026-12-01T18:00:00Z", "2026-12-02T18:00:00Z"]);
+    const t0 = Date.parse("2026-12-03T10:00:00Z");
+    const afterUndo = reconcile(items, items.filter((i) => i.cookedAt !== "2026-12-02T18:00:00Z"), t0);
+    expect(liveOnly(mergeLww(items, afterUndo, t0 + 1)).map((i) => i.cookedAt)).toEqual(["2026-12-01T18:00:00Z"]);
+  });
+
+  it("history: a rating edit on the same entry is a normal update, not a duplicate", async () => {
+    const { normalizeHistory } = await import("@/lib/syncNormalize");
+    const items = normalizeHistory([{ recipeId: "r", cookedAt: "2026-12-01T18:00:00Z" }]);
+    const t0 = Date.parse("2026-12-03T10:00:00Z");
+    const next = reconcile(items, [{ ...items[0], rating: 4 }], t0);
+    expect(next).toHaveLength(1);
+    expect(next[0].rating).toBe(4);
+    expect(mergeLww(items, next, t0 + 1)[0].rating).toBe(4);
+  });
+
+  it("recipe states: un-wanting / un-cooking survives a merge with the older copy", async () => {
+    const { normalizeStates } = await import("@/lib/syncNormalize");
+    const old = normalizeStates([{ recipeId: "r", wantToCook: true, cookedAt: ["2026-12-01T18:00:00Z"], rating: 5 }]);
+    const t0 = Date.parse("2026-12-03T10:00:00Z");
+    const edited = reconcile(old, [{ ...old[0], wantToCook: false, cookedAt: [], rating: undefined }], t0);
+    const merged = mergeLww(old, edited, t0 + 1);
+    expect(merged[0].wantToCook).toBe(false);
+    expect(merged[0].cookedAt).toEqual([]);
+    expect(merged[0].rating).toBeUndefined();
+  });
+
+  it("settings: newest edit wins; legacy copies fall back to remote", async () => {
+    const { mergeSettings } = await import("@/lib/syncMerge");
+    type S = { units: string; updatedAt?: string };
+    const local: S = { units: "imperial", updatedAt: "2026-12-03T10:00:00.000Z" };
+    const remote: S = { units: "metric", updatedAt: "2026-12-01T10:00:00.000Z" };
+    expect(mergeSettings(local, remote).units).toBe("imperial");  // offline change no longer overwritten
+    expect(mergeSettings(remote, local).units).toBe("imperial");  // and the other way round
+    expect(mergeSettings<S>({ units: "imperial" }, { units: "metric" }).units).toBe("metric"); // both legacy → remote
+    expect(mergeSettings<S>({ units: "imperial" }, { units: "metric", updatedAt: "2026-01-01T00:00:00.000Z" }).units).toBe("metric");
+    expect(mergeSettings<S>(local, { units: "metric" }).units).toBe("imperial");
+  });
+});
+
+describe("recipe state merge keeps both devices' cooks (v0.36)", () => {
+  type S = { id: string; recipeId: string; wantToCook: boolean; cookedAt?: string[]; uncookedAt?: string[]; rating?: number; updatedAt?: string };
+  const base: S = { id: "r", recipeId: "r", wantToCook: false, cookedAt: ["2026-12-01T18:00:00Z"], updatedAt: "2026-12-01T18:00:00.000Z" };
+
+  it("two offline cooks on different devices both survive", async () => {
+    const { mergeLww, resolveRecipeState } = await import("@/lib/syncMerge");
+    const phone = { ...base, cookedAt: [...base.cookedAt!, "2026-12-05T18:00:00Z"], updatedAt: "2026-12-05T18:00:00.000Z" };
+    const laptop = { ...base, cookedAt: [...base.cookedAt!, "2026-12-06T12:00:00Z"], updatedAt: "2026-12-06T12:00:00.000Z" };
+    for (const [a, b] of [[phone, laptop], [laptop, phone]]) {
+      const [m] = mergeLww<S>([a], [b], Date.now(), resolveRecipeState);
+      expect(m.cookedAt).toEqual(["2026-12-01T18:00:00Z", "2026-12-05T18:00:00Z", "2026-12-06T12:00:00Z"]);
+    }
+  });
+
+  it("an undone cook is not resurrected by the stale copy, from either side", async () => {
+    const { mergeLww, resolveRecipeState } = await import("@/lib/syncMerge");
+    const undone = { ...base, cookedAt: [], uncookedAt: ["2026-12-01T18:00:00Z"], updatedAt: "2026-12-03T10:00:00.000Z" };
+    for (const [a, b] of [[undone, base], [base, undone]]) {
+      const [m] = mergeLww<S>([a], [b], Date.now(), resolveRecipeState);
+      expect(m.cookedAt).toEqual([]);
+      expect(m.uncookedAt).toEqual(["2026-12-01T18:00:00Z"]);
+    }
+  });
+
+  it("rating / wantToCook still follow the newer record", async () => {
+    const { mergeLww, resolveRecipeState } = await import("@/lib/syncMerge");
+    const newer = { ...base, wantToCook: true, rating: 4, updatedAt: "2026-12-09T00:00:00.000Z" };
+    const [m] = mergeLww<S>([base], [newer], Date.now(), resolveRecipeState);
+    expect(m.wantToCook).toBe(true);
+    expect(m.rating).toBe(4);
+  });
+
+  it("a deleted state stays deleted (tombstone wins, no resolver)", async () => {
+    const { mergeLww, resolveRecipeState } = await import("@/lib/syncMerge");
+    const dead = { ...base, deletedAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" } as S & { deletedAt: string };
+    const [m] = mergeLww<S>([base], [dead], Date.now(), resolveRecipeState);
+    expect((m as typeof dead).deletedAt).toBeTruthy();
   });
 });

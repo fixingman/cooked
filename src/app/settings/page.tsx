@@ -10,6 +10,7 @@ import { AIIntegrationToggle } from "@/components/settings/AIIntegrationToggle";
 import { ThermomixToggle } from "@/components/settings/ThermomixToggle";
 import { ThermomixEnrichSection } from "@/components/settings/ThermomixEnrichSection";
 import { DropboxConnect } from "@/components/settings/DropboxConnect";
+import { RefreshImportsSection } from "@/components/settings/RefreshImportsSection";
 import { ImageRefreshSection } from "@/components/settings/ImageRefreshSection";
 import { PantryModal } from "@/components/pantry/PantryModal";
 import { WhatsNew } from "@/components/settings/WhatsNew";
@@ -127,6 +128,9 @@ export default function SettingsPage() {
         <DropboxConnect />
         <div className="border-t border-parchment-300">
           <ImageRefreshSection />
+        </div>
+        <div className="border-t border-parchment-300 empty:hidden">
+          <RefreshImportsSection />
         </div>
       </Section>
 

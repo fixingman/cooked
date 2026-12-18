@@ -35,11 +35,33 @@ function TmIcon() {
   );
 }
 
+const MODE_LABEL: Record<string, string> = {
+  "slow-cook": "Slow cook",
+  "sous-vide": "Sous vide",
+  "thermo-serve": "Thermo-serve",
+};
+
+const ACCESSORY_LABEL: Record<string, string> = {
+  "simmering-basket": "Simmering basket",
+  "varoma-tray": "Varoma tray",
+  "butterfly": "Butterfly whisk",
+};
+
 function TmSettingsPanel({ tm }: { tm: ThermomixStep }) {
   const tempDisplay = tm.tempC === "Varoma" ? "Varoma" : tm.tempC === 0 ? "—" : `${tm.tempC}°C`;
-  const mins = Math.floor(tm.timeSeconds / 60);
+  const hrs = Math.floor(tm.timeSeconds / 3600);
+  const mins = Math.floor((tm.timeSeconds % 3600) / 60);
   const secs = tm.timeSeconds % 60;
-  const timeDisplay = tm.timeSeconds === 0 ? "—" : secs > 0 ? `${mins}:${String(secs).padStart(2, "0")}` : `${mins} min`;
+  const timeDisplay =
+    tm.timeSeconds === 0 ? "—" :
+    hrs > 0 ? `${hrs} h${mins > 0 ? ` ${mins} min` : ""}` :
+    secs > 0 ? `${mins}:${String(secs).padStart(2, "0")}` : `${mins} min`;
+  const extras = [
+    tm.mode ? MODE_LABEL[tm.mode] : null,
+    tm.reverse ? "↺ Reverse" : null,
+    ...(tm.accessories ?? []).map((a) => ACCESSORY_LABEL[a]),
+    tm.noCup ? "Measuring cup off" : null,
+  ].filter((x): x is string => !!x);
 
   return (
     <div className="flex flex-col items-center gap-3 pb-1">
@@ -54,8 +76,22 @@ function TmSettingsPanel({ tm }: { tm: ThermomixStep }) {
       <div className="flex items-center gap-2">
         <StatBadge label="Time"  value={timeDisplay} />
         <StatBadge label="Temp"  value={tempDisplay} />
-        <StatBadge label="Speed" value={`${tm.speed}`} />
+        <StatBadge label="Speed" value={tm.turbo ? "Turbo" : tm.dough ? "Dough" : tm.speed === 0.5 ? "½ · spoon" : `${tm.speed}`} />
       </div>
+      {extras.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {extras.map((e) => (
+            <span key={e} className="text-xs font-medium text-sage-700 bg-sage-50 border border-sage-200 rounded-full px-2.5 py-1">
+              {e}
+            </span>
+          ))}
+        </div>
+      )}
+      {tm.inferred && (
+        <p className="text-[11px] text-ink-400 text-center max-w-[260px] leading-snug">
+          Settings suggested by AI — the recipe didn&apos;t state them. Check against your own judgement.
+        </p>
+      )}
     </div>
   );
 }

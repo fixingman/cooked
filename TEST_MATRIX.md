@@ -14,7 +14,21 @@
 | Paste-text import | manual | ⚠️ | Auth-gated sites (Cookidoo, NYT) |
 | Photo import (Claude vision) | manual | ⚠️ | |
 | YouTube import | unit (`isYouTubeUrl`, `extractVideoId`) | ✅ | Route itself manual |
-| Cook mode — step nav, timer, swipe | manual | ⚠️ | |
+| Cook mode — step nav, timer, swipe | unit + browser | ✅ (v0.33.0) | `src/__tests__/cookMode.test.ts` + headless Chromium script (resume after reload, timer persisted with absolute end time, other-step timer strip + alert, finish clears session). Swipe + audible chime/vibration still manual. |
+| Cook mode — ingredient matching / units / groups / optional | unit + browser | ✅ (v0.33.0) | Ambiguous "oil" → no chip; imperial 454 g → 1 lb; All-ingredients sheet |
+| Cook mode — recipe with no steps | browser | ✅ (v0.33.0) | Explanation page; Start bar hidden |
+| Step timers/temperatures from text (EN/sv/de, °F, ranges) | unit + browser | ✅ (v0.35.0) | Old recipes get them at runtime |
+| Thermomix notation parsing + reconcile + sanitize | unit | ✅ (v0.35.0) | Real Cookidoo pastes not exercised |
+| Thermomix cook mode — chips, inferred note, bowl heading | browser | ✅ (v0.35.0) | |
+| Favourites/states/history/settings last-write-wins | unit + browser (single device) | ⚠️ (v0.35.0) | Two-device convergence verified at merge-function level only |
+| Notion tables / numbering / pagination | unit (mocked API) | ⚠️ (v0.35.0) | Needs a real long public Notion page |
+| Blocked-site import → Paste tab | manual | ⚠️ (v0.35.0) | |
+| Recipe search — accents + ingredients | unit | ✅ (v0.33.0) | |
+| Refresh imported recipes — plan/merge rules | unit | ✅ (v0.34.0) | Edited fields preserved, Thermomix carry-over, nutrition fill-only, non-English skip |
+| Boot smoke — `/`, `/recipes`, `/settings`, hydration warnings fatal | script | ✅ (v0.34.0) | `npm run smoke` |
+| Refresh — opt-in translate (confirm, one call/recipe, failure leaves recipe unchanged) | unit + browser (translate endpoint intercepted) | ⚠️ (v0.34.0) | Live Claude translation not exercised — check on deployed dev |
+| translateRecipe — length/type validation, token scaling | unit | ✅ (v0.34.0) | |
+| Refresh imported recipes — Settings flow | browser (local fixture page) | ✅ (v0.34.0) | Check → review → Apply; unreachable page left unstamped; photo import ignored. Real third-party sites not exercised (bot walls). |
 | Cook mode — adjusted servings | unit + browser verification | ✅ | v0.32.4: standard and Thermomix entry links, refresh, fractional/doubled amounts, invalid URL fallback, 20→1 reduction, unknown yield. Browser check: `.context/check-cooking-servings.mjs` (local, gitignored). |
 | Mark as cooked + rating + notes | manual | ⚠️ | |
 | Undo mark as cooked | manual | ⚠️ | |
@@ -91,11 +105,12 @@ Production Chromium with active service worker, synthetic Dropbox, server stoppe
 | Scenario | Status | Observed result |
 |---|---|---|
 | Warmed recipe/cook routes offline | ✅ | Ingredients, scaling, step navigation and foreground timer work |
-| Saved but unopened recipe offline | ✅ (v0.32.9) | Was ❌. Warm-up caches every saved recipe's detail + cook documents; verified detail, cook with unseen `?servings`/`tm` queries, and offline fallback page |
+| In-app link tap offline (card → never-opened recipe) | ✅ (v0.36.0) | BUG-018: `useOfflineLinks` turns taps into page loads from the SW cache. Back/forward across online client navs and offline hard navs ✅ (headless Chromium); lie-fi untested |
+| Saved but unopened recipe offline | ✅ (v0.32.9, constant-cost shells v0.36.0) | Was ❌. Two static shells `/recipe`, `/recipe/cook` (query ignored by cache key) serve every recipe; verified detail, cook with unseen `?servings`/`tm` queries, and offline fallback page |
 | Pantry/shopping UI edits offline | ✅ | Adds, check-off, pantry low toggle stored locally |
 | Full browser restart offline | ✅ | Warmed routes open; local JSON preserved exactly |
 | Warm-session reconnect | ✅ | Final snapshots reached mock cloud in tested run |
 | Reconnect following offline restart | ✅ (v0.32.8) | Was ❌. Last-write-wins + tombstones: Milk/Rice stay removed/cleared, additions from both sides survive |
-| Cook progress after reload | ❌ | Step and timer reset; quantities retained |
+| Cook progress after reload | ✅ (v0.33.0) | Was ❌. Step + timers resume (`cooked-cook-sessions`) |
 | Versioned pantry SVG first opened offline | ✅ (v0.32.9) | Was ❌. `ignoreURLParametersMatching` now ignores `v` |
 | Installed iOS PWA / live Dropbox / OS suspension | ⚠️ | Not exercised by this desktop characterization |

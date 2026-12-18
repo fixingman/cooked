@@ -6,6 +6,7 @@ import {
   looksNonEnglish,
 } from "@/lib/recipeEnrichment";
 import { resolveRecipeImage } from "@/lib/imageUtils";
+import { withStepsSignals } from "@/lib/stepSignals";
 import type { Recipe, DietaryTag, MealTime } from "@/types/recipe";
 
 export async function extractWithClaude(
@@ -168,9 +169,13 @@ export async function buildImportResponse(
   };
 
   return {
-    recipe: enriched,
+    // Timers + oven temperatures read from the (possibly just-translated) step text.
+    recipe: { ...enriched, steps: withStepsSignals(enriched.steps) },
     ...(heroImageBase64 ? { heroImageBase64 } : {}),
     enrichments: {
+      // true when the recipe is in another language and the AI translation did not come back —
+      // the review screen tells the user instead of silently saving untranslated text.
+      translationFailed: needsTranslation && !translation,
       nutritionSource,
       thermomix: false,
       thermomixSuitable: classification.thermomixSuitable,

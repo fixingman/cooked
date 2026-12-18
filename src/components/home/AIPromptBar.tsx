@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import { useState, useRef, useEffect } from "react";
 import { Sparkles, X, Loader2, Archive, ChevronRight, WandSparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -271,7 +272,7 @@ export function AIPromptBar() {
                 const recipe = recipes.find(r => r.id === result.id);
                 if (!recipe) return null;
                 return (
-                  <Link key={result.id} href={`/recipes/${recipe.slug}`} className="flex items-center gap-3 bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3 hover:bg-parchment-300 transition-colors group">
+                  <Link key={result.id} href={recipeHref(recipe.slug)} className="flex items-center gap-3 bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3 hover:bg-parchment-300 transition-colors group">
                     {recipe.heroImageUrl && (
                       <Image src={recipe.heroImageUrl} alt="" width={44} height={44} className="rounded-lg object-cover shrink-0" />
                     )}
@@ -371,7 +372,7 @@ export function AIPromptBar() {
           <GeneratedRecipeModal
             draft={generatedRecipe}
             onClose={() => { setGeneratedRecipe(null); setPrompt(""); }}
-            onSave={saved => { setGeneratedRecipe(null); setPrompt(""); router.push(`/recipes/${saved.slug}`); }}
+            onSave={saved => { setGeneratedRecipe(null); setPrompt(""); router.push(recipeHref(saved.slug)); }}
             onRegenerate={() => {
               setGeneratedRecipe(null);
               handleGenerateConcepts(prompt);

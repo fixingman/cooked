@@ -1,4 +1,5 @@
 "use client";
+import { matchesQuery } from "@/lib/recipeSearch";
 import { useMemo, Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChefHat, Plus, ArrowUpDown } from "lucide-react";
@@ -89,14 +90,7 @@ function RecipesContent() {
       result = result.filter((r) => categories.every((cat) => matchesCategory(r, cat, wantToCookIds, cookedIds)));
     }
     if (query.trim()) {
-      const q = query.toLowerCase();
-      result = result.filter(
-        (r) =>
-          r.title.toLowerCase().includes(q) ||
-          r.description.toLowerCase().includes(q) ||
-          r.tags.some((t) => t.toLowerCase().includes(q)) ||
-          r.cuisine.toLowerCase().includes(q)
-      );
+      result = result.filter((r) => matchesQuery(r, query));
     }
 
     if (sort === "rating") result = [...result].sort((a, b) => b.rating - a.rating);

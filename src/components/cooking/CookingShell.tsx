@@ -1,16 +1,23 @@
 "use client";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+import { X, ListChecks } from "lucide-react";
 import type { Recipe } from "@/types/recipe";
-import { useCookingTimer } from "@/hooks/useCookingTimer";
+import { useCookSession } from "@/hooks/useCookSession";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
+import { useSettings } from "@/hooks/useSettings";
+import { buildStepMatcher, ingredientsForStep } from "@/lib/stepIngredients";
+import { isRunning, stepTimerSeconds, timerRemaining } from "@/lib/cookSession";
+import { withStepsSignals, formatTemperature } from "@/lib/stepSignals";
+import { Thermometer } from "lucide-react";
 import { TimerBlock } from "./TimerBlock";
 import { StepDisplay } from "./StepDisplay";
 import { StepIngredients } from "./StepIngredients";
 import { StepNavControls } from "./StepNavControls";
 import { CompletionScreen } from "./CompletionScreen";
+import { AllIngredientsSheet } from "./AllIngredientsSheet";
+import { RunningTimersStrip, TimerDoneBanner } from "./TimerBanners";
 
 interface CookingShellProps {
   recipe: Recipe;
@@ -18,57 +25,114 @@ interface CookingShellProps {
   scale?: number;
 }
 
-export function CookingShell({ recipe, thermomixMode = false, scale = 1 }: CookingShellProps) {
+export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale = 1 }: CookingShellProps) {
   const router = useRouter();
-  const [stepIndex, setStepIndex] = useState(0);
+  // Recipes saved before step signals existed get timers/temperatures derived from the text here.
+  const recipe = useMemo(() => ({ ...rawRecipe, steps: withStepsSignals(rawRecipe.steps) }), [rawRecipe]);
+  const { settings } = useSettings();
+  const units = settings.units;
+  const session = useCookSession(recipe.id, recipe.steps.length);
+  const { stepIndex } = session;
   const [direction, setDirection] = useState(1);
   const [completed, setCompleted] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const step = recipe.steps[stepIndex];
   const hasTmStep = thermomixMode && !!step.thermomix;
-  const timer = useCookingTimer(step.durationSeconds ?? 0);
+  const timerTotal = stepTimerSeconds(step, thermomixMode);
+  const hasTimer = timerTotal > 0;
+  const remaining = session.remainingFor(step.id, timerTotal);
+  const running = session.isTimerRunning(step.id);
+
+  const matcher = useMemo(() => buildStepMatcher(recipe.ingredients), [recipe.ingredients]);
+  const stepIngredients = useMemo(
+    () => ingredientsForStep(step, recipe.ingredients, matcher, step.thermomix?.instruction ?? ""),
+    [step, recipe.ingredients, matcher]
+  );
 
   const goNext = useCallback(() => {
     if (stepIndex < recipe.steps.length - 1) {
       setDirection(1);
-      setStepIndex((i) => i + 1);
-      timer.reset(recipe.steps[stepIndex + 1].durationSeconds ?? 0);
-    } else {
-      setCompleted(true);
+      session.goTo(stepIndex + 1);
     }
-  }, [stepIndex, recipe.steps, timer]);
+  }, [stepIndex, recipe.steps.length, session]);
 
   const goPrev = useCallback(() => {
     if (stepIndex > 0) {
       setDirection(-1);
-      setStepIndex((i) => i - 1);
-      timer.reset(recipe.steps[stepIndex - 1].durationSeconds ?? 0);
+      session.goTo(stepIndex - 1);
     }
-  }, [stepIndex, recipe.steps, timer]);
+  }, [stepIndex, session]);
+
+  const jumpTo = useCallback((i: number) => {
+    setDirection(i >= stepIndex ? 1 : -1);
+    session.goTo(i);
+  }, [stepIndex, session]);
+
+  // Finishing the cook (marks it cooked) takes a deliberate tap — a stray
+  // swipe or arrow key on the last step must not log a cook.
+  const finish = useCallback(() => {
+    session.finish();
+    setCompleted(true);
+  }, [session]);
+  const onNextButton = stepIndex < recipe.steps.length - 1 ? goNext : finish;
 
   const swipe = useSwipeGesture({ onSwipeLeft: goNext, onSwipeRight: goPrev });
 
+  const toggleStepTimer = useCallback(
+    () => session.toggleTimer(step.id, timerTotal),
+    [session, step.id, timerTotal]
+  );
+
+  // Wake lock — re-acquired when the tab becomes visible again (browsers drop it on hide).
+  const lockRef = useRef<WakeLockSentinel | null>(null);
   useEffect(() => {
     if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    (navigator as Navigator & { wakeLock: { request(type: "screen"): Promise<WakeLockSentinel> } })
-      .wakeLock.request("screen").then(l => { lock = l; }).catch(() => {});
-    return () => { lock?.release(); };
+    const wl = (navigator as Navigator & { wakeLock: { request(type: "screen"): Promise<WakeLockSentinel> } }).wakeLock;
+    let cancelled = false;
+    const acquire = () => {
+      wl.request("screen").then((l) => {
+        if (cancelled) { void l.release(); return; }
+        lockRef.current = l;
+      }).catch(() => {});
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") acquire(); };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void lockRef.current?.release();
+      lockRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === "Escape" && showAll) { setShowAll(false); return; }
       if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
-      else if (e.key === " ") {
+      else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
-        if (step.durationSeconds && step.durationSeconds > 0) timer.toggle();
+        if (hasTimer) toggleStepTimer();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goNext, goPrev, timer, step]);
+  }, [goNext, goPrev, hasTimer, toggleStepTimer, showAll]);
+
+  // Timers running on other steps (current step's timer is shown big).
+  const otherRunning = Object.entries(session.timers)
+    .filter(([id, t]) => isRunning(t) && id !== step.id)
+    .map(([id, t]) => ({
+      stepIndex: recipe.steps.findIndex((s) => s.id === id),
+      remaining: timerRemaining(t, Date.now()),
+    }))
+    .filter((c) => c.stepIndex >= 0);
+
+  const alert = session.alerts[0];
+  const alertStepIndex = alert ? recipe.steps.findIndex((s) => s.id === alert.stepId) : -1;
 
   return (
     <motion.div
@@ -80,7 +144,7 @@ export function CookingShell({ recipe, thermomixMode = false, scale = 1 }: Cooki
     >
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-safe-top py-4 border-b border-parchment-300">
-        <button onClick={() => router.back()}>
+        <button onClick={() => router.back()} aria-label="Close cook mode">
           <motion.div
             whileTap={{ scale: 0.92 }}
             className="flex items-center gap-2 text-ink-500 hover:text-ink-900 transition-colors"
@@ -94,7 +158,13 @@ export function CookingShell({ recipe, thermomixMode = false, scale = 1 }: Cooki
             {thermomixMode && <span className="ml-1.5 text-sage-500 font-sans text-xs">· TM</span>}
           </p>
         </div>
-        <div className="w-8" />
+        <button
+          onClick={() => setShowAll(true)}
+          aria-label="All ingredients"
+          className="w-8 flex justify-end text-ink-500 hover:text-ink-900 transition-colors"
+        >
+          <ListChecks size={20} />
+        </button>
       </div>
 
       {/* Progress bar */}
@@ -106,20 +176,50 @@ export function CookingShell({ recipe, thermomixMode = false, scale = 1 }: Cooki
         />
       </div>
 
+      <RunningTimersStrip chips={otherRunning} onGo={jumpTo} />
+
+      {/* Resume notice */}
+      <AnimatePresence>
+        {session.resumed && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden border-b border-parchment-300 bg-parchment-200"
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-2 text-xs text-ink-600">
+              <span>Picked up where you left off — step {stepIndex + 1}</span>
+              <span className="flex gap-3 shrink-0">
+                <button className="font-medium underline underline-offset-2" onClick={() => { session.startOver(); setDirection(-1); }}>
+                  Start over
+                </button>
+                <button className="opacity-70" onClick={session.dismissResumed}>OK</button>
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Main content — splits into 2 columns on iPad landscape */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Left panel: ingredients + optional timer */}
         <div className="md:w-1/2 flex flex-col items-center justify-center p-6 gap-6 border-b md:border-b-0 md:border-r border-parchment-300">
           <StepIngredients
-            allIngredients={recipe.ingredients}
-            stepIngredientIds={step.ingredients}
-            stepInstruction={step.instruction}
+            ingredients={stepIngredients}
             stepId={step.id}
             direction={direction}
             scale={scale}
+            units={units}
+            heading={hasTmStep ? "Add to the bowl" : undefined}
           />
-          {!hasTmStep && step.durationSeconds && step.durationSeconds > 0 && (
-            <TimerBlock remaining={timer.remaining} label={step.timerLabel} />
+          {!hasTmStep && step.temperature && (
+            <p className="flex items-center gap-1.5 text-sm font-medium text-saffron-600 bg-saffron-300/30 px-3 py-1.5 rounded-full">
+              <Thermometer size={14} />
+              {formatTemperature(step.temperature, units)}
+            </p>
+          )}
+          {hasTimer && (
+            <TimerBlock remaining={remaining} label={hasTmStep ? undefined : step.timerLabel} /* the Thermomix panel already names the step */ />
           )}
         </div>
 
@@ -140,14 +240,34 @@ export function CookingShell({ recipe, thermomixMode = false, scale = 1 }: Cooki
         <StepNavControls
           currentStep={stepIndex + 1}
           totalSteps={recipe.steps.length}
-          isRunning={timer.isRunning}
-          hasTimer={!hasTmStep && !!step.durationSeconds && step.durationSeconds > 0}
+          isRunning={running}
+          hasTimer={hasTimer}
           onPrev={goPrev}
-          onNext={goNext}
-          onToggleTimer={timer.toggle}
+          onNext={onNextButton}
+          onToggleTimer={toggleStepTimer}
         />
         <div className="pb-safe-bottom" />
       </div>
+
+      <AnimatePresence>
+        {alert && !completed && (
+          <TimerDoneBanner
+            key={alert.stepId}
+            stepNumber={alertStepIndex + 1}
+            silent={alert.silent}
+            onGo={() => { if (alertStepIndex >= 0) jumpTo(alertStepIndex); session.dismissAlert(alert.stepId); }}
+            onDismiss={() => session.dismissAlert(alert.stepId)}
+          />
+        )}
+        {showAll && (
+          <AllIngredientsSheet
+            ingredients={recipe.ingredients}
+            scale={scale}
+            units={units}
+            onClose={() => setShowAll(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Completion overlay */}
       <AnimatePresence>

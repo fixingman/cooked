@@ -1,3 +1,4 @@
+import { withStepSignals } from "@/lib/stepSignals";
 import type { Recipe, Ingredient, CookingStep, MealTime, DietaryTag, Difficulty, RecipeSource } from "@/types/recipe";
 
 function cleanText(s: string): string {
@@ -285,7 +286,7 @@ function parseSteps(instructions: unknown[]): CookingStep[] {
   extract(instructions);
 
   return splitSingleParagraph(texts.filter(t => t.trim().length > 0))
-    .map((instruction, i) => ({
+    .map((instruction, i) => withStepSignals({
       id: `step-${i}`,
       order: i + 1,
       instruction: instruction.trim(),
@@ -337,12 +338,29 @@ function findRecipeSchema(data: any): any | null {
   return null;
 }
 
+const SERVING_WORD_RE = new RegExp(
+  "(\\d+)\\s*(?:servings?|portions?|portioner|portion|personer|persons?|people|pers\\b|pax|porzioni|personnes|portionen|annosta)" +
+  "|(?:serves|makes|feeds|yields?|f\\u00f6r|pour|f\\u00fcr)\\s*(\\d+)", "i");
+// A yield that is a quantity of liquid/weight ("2.5 dl", "1 litre") is not a serving count.
+const MEASURE_RE = /^\s*[\d.,/½¼¾⅓⅔⅛\s-]+\s*(?:ml|cl|dl|l|litres?|liters?|g|kg|oz|lbs?|pounds?|cups?|quarts?|pints?|gallons?)\b/i;
+
+// recipeYield is a string, a number, or an array mixing both (["4", "4 servings"], ["2.5 dl", "10 portioner"]).
 function parseServings(raw: unknown): number {
-  const s = String(Array.isArray(raw) ? raw[0] : raw ?? "");
-  // parseInt stops at the first non-digit, so "8 servings" → 8.
-  // For descriptive strings like "Makes 20" or "Cuts into 10 slices", scan for the first number.
-  const m = s.match(/\d+/);
-  return m ? parseInt(m[0]) : 0;
+  const candidates = (Array.isArray(raw) ? raw : [raw])
+    .map((v) => (v == null ? "" : String(v)))
+    .filter((v) => v.trim() !== "");
+
+  for (const c of candidates) {
+    const m = c.match(SERVING_WORD_RE);
+    if (m) return parseInt(m[1] ?? m[2]);
+  }
+  for (const c of candidates) {
+    if (MEASURE_RE.test(c)) continue;
+    // Descriptive strings like "Makes 20" / "Cuts into 10 slices": first number wins.
+    const m = c.match(/\d+/);
+    if (m) return parseInt(m[0]);
+  }
+  return 0;
 }
 
 // Handles plain fractions ("½"), mixed numbers ("1½"), slash fractions ("1/2"), and plain numbers.

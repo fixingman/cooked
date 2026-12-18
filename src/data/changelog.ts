@@ -17,6 +17,56 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.0",
+    date: "2026-12-18",
+    notes: [
+      "Tapping a recipe or a menu link with no signal now works — before, nothing happened until you reloaded.",
+      "Your recipes are ready offline without Cooked quietly downloading each one. However big your library gets, the phone stores just a handful of pages and opens any saved recipe — and its cooking mode — with no signal.",
+      "Pantry matching knows that \"ground beef\" is not the same as \"beef\" (or roasted peppers versus pepper), while \"ground cinnamon\" still counts as cinnamon.",
+      "If you cook the same recipe on two devices before they sync, both cooked dates are kept. Undoing one still sticks.",
+      "Thermomix recipes can now use Slow cook, Sous-vide and Thermo-serve, with the long times those need.",
+      "Refreshing an imported recipe keeps its Thermomix settings even when the website rewords or reorders the steps a little.",
+    ],
+  },
+  {
+    version: "0.35.0",
+    date: "2026-12-18",
+    notes: [
+      "Timers appear on their own. Cooked now reads \"bake 20 minutes\" or \"simmer 10 min\" out of your steps, so imported recipes get cooking timers too — including the ones you saved long ago.",
+      "Oven and pan temperatures show up in cooking mode (and follow your °C / °F setting).",
+      "Thermomix steps understand more: reverse, Turbo, Dough mode, the simmering basket, Varoma tray, butterfly whisk and measuring-cup-off. Settings written in the recipe itself are used exactly as written; settings Cooked had to guess are labelled as AI-suggested. Ingredients for a Thermomix step are listed as what to add to the bowl.",
+      "Un-favouriting, un-bookmarking, undoing a \"cooked\" and changing a setting now stick across your devices instead of coming back after a sync.",
+      "Long Notion recipe pages are read in full, and ingredient tables in Notion now come through.",
+      "When a website blocks automatic import, you're told plainly and offered the Paste tab in one tap.",
+    ],
+  },
+  {
+    version: "0.34.0",
+    date: "2026-12-18",
+    notes: [
+      "Recipes you imported earlier can now catch up with every improvement we've made to reading recipes. Settings → Sync → \"Refresh imported recipes\" re-reads each page once, shows you what would change (\"Ingredients 5 → 9\"), and only updates what you approve.",
+      "Anything you edited by hand stays exactly as you left it, and your notes, ratings and photos are never touched. No AI is used, so it costs nothing.",
+      "Recipes from non-English sites are offered a \"Translate & refresh\" step. It tells you up front it uses AI (one call per recipe) and does nothing until you confirm.",
+      "If a foreign-language recipe can't be translated while importing, you're now told instead of it silently saving in the original language. Longer recipes translate reliably too.",
+      "The Settings page now loads cleanly, without a flash of re-rendering.",
+    ],
+  },
+  {
+    version: "0.33.0",
+    date: "2026-12-18",
+    notes: [
+      "Cooking mode remembers where you are. Reload the page or lock your phone and you'll land back on the same step, with any running timers still counting.",
+      "Timers now ring: a chime, a buzz and a banner when one finishes — even if it belongs to a step you've already moved past. Timers on other steps keep running, and Thermomix steps get a timer too.",
+      "Cooking mode follows your metric/imperial setting, shows \"(optional)\" ingredients and groups, and has an \"All ingredients\" list one tap away.",
+      "\"You'll need\" is smarter: it matches the exact ingredient a step talks about instead of guessing from one shared word.",
+      "Finishing a recipe now takes a tap on the finish button — a stray swipe on the last step no longer marks it cooked.",
+      "Search finds recipes by ingredient and ignores accents (\"gradde\" finds Gräddsås).",
+      "A recipe with no steps now explains itself instead of failing to open. Quantities that are almost a whole number show as the whole number (1 lb, not 1.0 lb).",
+      "Imports no longer read a liquid amount like \"2.5 dl\" as the number of servings.",
+      "Saved recipes are only pre-downloaded for offline use on Wi-Fi-like connections, in small batches while the app is idle.",
+    ],
+  },
+  {
     version: "0.32.9",
     date: "2026-12-14",
     notes: [

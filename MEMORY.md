@@ -23,6 +23,8 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 |-------|------|-------|
 | `/` | Server | Homepage: greeting, featured hero, meal rails, history |
 | `/recipes` | Client | Grid/list, search, filter chips, sort |
+| `/recipe?slug=…` | Client (static shell) | Same page as `/recipes/[slug]`, served as one static document for every recipe (F-18). **All app links use `recipeHref()`** (`lib/recipeLinks.ts`) |
+| `/recipe/cook?slug=…` | Client (static shell) | Same as `/recipes/[slug]/cook`; use `cookHref()` |
 | `/recipes/[slug]` | Client | Hero, meta, servings adjuster, ingredients, steps, attribution |
 | `/recipes/[slug]/cook` | Client | Full-screen cooking mode — no nav shell; `?servings=N` persists ingredient scaling on refresh, alongside `tm=1`. Invalid overrides/unknown yields use original quantities via `getServingScale`. |
 | `/shopping` | Client | Shopping list — add from recipe, dedupe + sum qty, check→pantry |
@@ -37,6 +39,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/recipes/enrich-thermomix` | Route | Post-save Thermomix step generation |
 | `/api/recipes/estimate-nutrition` | Route | Deferred macro estimation (Haiku) |
 | `/api/recipes/estimate-times` | Route | Deferred prep/cook time split (Haiku) |
+| `/api/recipes/refresh` | Route | Settings "Refresh imported recipes": fetch + JSON-LD parse only (no AI); see `lib/recipeRefresh.ts`, `lib/parserVersion.ts` (bump on parser changes), `lib/fetchPage.ts` (shared fetch layer) |
 | `/api/recipes/ingredient-substitutes` | Route | AI substitution suggestions (Haiku) |
 | `/api/recipes/refresh-image` | Route | Manual image refresh — HF upscale + Unsplash fallback |
 | `/api/recipes/search-images` | Route | Unsplash search for image picker |
@@ -55,7 +58,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/pantry.json` | `usePantry` | `cooked-pantry` |
 | `/shopping-list.json` | `useShoppingList` | `cooked-shopping-list` |
 
-**Item collections** (`/recipes/index.json`, `/pantry.json`, `/shopping-list.json`) use `useSyncedCollection` → `lib/syncMerge`: each item has optional `updatedAt`; deletes are tombstones (`deletedAt`, 30-day TTL); merge is last-write-wins per `id`. Hooks expose live items only and mutate via `commit(fn)`. Anything reading these localStorage keys directly must skip `deletedAt` items. Favourites / history / recipe states / settings still use the older union / remote-wins merges.
+**Item collections** (`/recipes/index.json`, `/pantry.json`, `/shopping-list.json`) use `useSyncedCollection` → `lib/syncMerge`: each item has optional `updatedAt`; deletes are tombstones (`deletedAt`, 30-day TTL); merge is last-write-wins per `id`. Hooks expose live items only and mutate via `commit(fn)`. Anything reading these localStorage keys directly must skip `deletedAt` items. Favourites / history / recipe states / settings use the same LWW + tombstones via `normalize`; recipe states add a field resolver (`resolveRecipeState`: `cookedAt` set-union minus `uncookedAt`).
 
 ## Data Model
 ```ts
@@ -95,8 +98,12 @@ Custom: `text-display` 3.5rem · `text-label` 0.75rem 600 uppercase · `text-tim
 
 ## Cooking Mode
 Split layout (md+): left = food image + timer, right = step instruction. Stacked on mobile.
-`StepNavControls`: prev · progress ring · next (last step → ChefHat → CompletionScreen)
-`useCookingTimer`: start/pause/reset, auto-resets on step change. `useSwipeGesture`: 50px threshold.
+`StepNavControls`: prev · progress ring · next (last step → ChefHat → CompletionScreen; **finishing needs the button** — swipe/arrow stop at the last step).
+`useCookSession(recipeId, stepCount)` + `lib/cookSession.ts`: step index + one timer per step, persisted device-locally in `cooked-cook-sessions` (12 h TTL, cleared on finish). Timers = absolute `endsAt`; ticker (`public/timer-worker.js`) runs only while a timer runs; finish → chime/vibrate (`lib/timerAlert.ts`) + `TimerDoneBanner`; other steps' timers in `RunningTimersStrip`. `useSwipeGesture`: 50px threshold.
+Ingredients: `lib/ingredientDisplay.ts` is the single formatter for recipe page + cook mode (units setting, optional, groups); `lib/stepIngredients.ts` picks a step's ingredients (explicit ids → whole-word match; bare shared words are ambiguous → no match); `AllIngredientsSheet` is the escape hatch.
+Search: `lib/recipeSearch.ts` (accent-folded, multi-word, ingredient names).
+Step signals: `lib/stepSignals.ts` fills `durationSeconds`/`temperature` from step text (import + runtime fallback). Thermomix: `lib/thermomixNotation.ts` (explicit settings in text beat the AI; `inferred` flag → "AI-suggested" note).
+Sync: favourites/history/recipe-states/settings are last-write-wins too (`useSyncedCollection` + `lib/syncNormalize.ts`, `mergeSettings`).
 
 ## Key Hooks
 `useDropboxSync<T>` — generic sync primitive used by all data hooks
@@ -113,4 +120,4 @@ Split layout (md+): left = food image + timer, right = step instruction. Stacked
 ## PWA
 Manifest: `public/manifest.json` · standalone · theme `#FAF7F2`
 Icons: `public/icons/` 192px, 512px (maskable), 180px apple-touch
-SW disabled in dev. **Caching rules live in `next.config.mjs` → `workboxOptions.runtimeCaching`** (a top-level `runtimeCaching` is ignored by the plugin). Page documents: NetworkFirst, 600 entries / 60 d, 3 s timeout, query-less cache key; `next-image` 300 / 30 d; offline fallback `app/~offline/page.tsx`. `useOfflineWarmup` (AppShell) pre-fetches every saved recipe's documents once per release. Custom runtimeCaching entries are registered *before* the plugin defaults — keep matchers narrow.
+SW disabled in dev. **Caching rules live in `next.config.mjs` → `workboxOptions.runtimeCaching`** (a top-level `runtimeCaching` is ignored by the plugin). Page documents: NetworkFirst, 600 entries / 60 d, 3 s timeout, query-less cache key; `next-image` 300 / 30 d; offline fallback `app/~offline/page.tsx`. `useOfflineWarmup` (AppShell) pre-fetches six static documents once per release (`/`, `/recipes`, `/shopping`, `/settings`, `/recipe`, `/recipe/cook`) — constant cost regardless of library size; the query string is ignored by the cache key so `/recipe?slug=X` is served by the one cached `/recipe`. `useOfflineLinks` (AppShell) converts link taps to hard navigations while `navigator.onLine` is false (the router can't fetch RSC payloads offline — BUG-018). Custom runtimeCaching entries are registered *before* the plugin defaults — keep matchers narrow.

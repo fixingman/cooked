@@ -1,12 +1,16 @@
 import type { CookingStep } from "@/types/recipe";
 import { Clock, Thermometer } from "lucide-react";
 import { formatMinutes } from "@/lib/formatTime";
+import { formatTemperature, withStepsSignals } from "@/lib/stepSignals";
+import type { UnitSystem } from "@/lib/ingredientDisplay";
 
 interface InstructionStepsProps {
   steps: CookingStep[];
+  units?: UnitSystem;
 }
 
-export function InstructionSteps({ steps }: InstructionStepsProps) {
+export function InstructionSteps({ steps: rawSteps, units = "metric" }: InstructionStepsProps) {
+  const steps = withStepsSignals(rawSteps);
   return (
     <ol className="space-y-4">
       {steps.map((step) => (
@@ -33,7 +37,7 @@ export function InstructionSteps({ steps }: InstructionStepsProps) {
                 {step.temperature && (
                   <span className="flex items-center gap-1.5 text-xs text-saffron-600 bg-saffron-300/30 px-2.5 py-1 rounded-full">
                     <Thermometer size={11} />
-                    {step.temperature}°C
+                    {formatTemperature(step.temperature, units)}
                   </span>
                 )}
               </div>

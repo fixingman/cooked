@@ -4,6 +4,7 @@ import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useSettings } from "@/hooks/useSettings";
+import { useMounted } from "@/hooks/useMounted";
 import type { Recipe } from "@/types/recipe";
 
 const TmIcon = () => (
@@ -21,6 +22,7 @@ function needsEnrichment(r: Recipe): boolean {
 export function ThermomixEnrichSection() {
   const { recipes, addRecipe } = useUserRecipes();
   const { settings } = useSettings();
+  const mounted = useMounted();
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<{ updated: number; noSteps: number; failed: number } | null>(null);
@@ -61,7 +63,7 @@ export function ThermomixEnrichSection() {
     setResult({ updated, noSteps, failed });
   }, [recipes, running, addRecipe]);
 
-  if (!settings.thermomixEnabled || recipes.length === 0) return null;
+  if (!mounted || !settings.thermomixEnabled || recipes.length === 0) return null;
 
   return (
     <div className="py-4">

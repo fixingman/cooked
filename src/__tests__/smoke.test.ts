@@ -53,6 +53,18 @@ describe("parseServings", () => {
   it("returns 0 for missing yield", () => {
     expect(build({ recipeYield: undefined }).servings).toBe(0);
   });
+
+  it("does not read a liquid/weight yield as servings (\"2.5 dl\" ≠ 2)", () => {
+    expect(build({ recipeYield: "2.5 dl" }).servings).toBe(0);
+    expect(build({ recipeYield: "1 litre" }).servings).toBe(0);
+    expect(build({ recipeYield: ["500 g"] }).servings).toBe(0);
+  });
+
+  it("prefers the servings entry in a mixed yield array", () => {
+    expect(build({ recipeYield: ["2.5 dl", "10 portioner"] }).servings).toBe(10);
+    expect(build({ recipeYield: ["4", "4 servings"] }).servings).toBe(4);
+    expect(build({ recipeYield: "Serves 6 (about 2 cups each)" }).servings).toBe(6);
+  });
 });
 
 // ---------------------------------------------------------------------------

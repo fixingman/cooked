@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -53,7 +54,7 @@ export function MealTimeSection({ recipes, label, mealTime, seeAllHref, pantryNa
           const showBadge = matched >= 2 && recipe.ingredients.length > 0;
 
           return (
-            <Link key={recipe.id} href={`/recipes/${recipe.slug}`} className="shrink-0 w-[160px] md:w-auto">
+            <Link key={recipe.id} href={recipeHref(recipe.slug)} className="shrink-0 w-[160px] md:w-auto">
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}

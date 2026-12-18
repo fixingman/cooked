@@ -60,7 +60,13 @@ function pruneTombstones<T extends Syncable>(items: T[], now: number): T[] {
 }
 
 /** Merge two copies of a collection. Local-only items are prepended (new items are added at the front). */
-export function mergeLww<T extends Syncable>(local: T[], remote: T[], now: number = Date.now()): T[] {
+export function mergeLww<T extends Syncable>(
+  local: T[],
+  remote: T[],
+  now: number = Date.now(),
+  /** Optional field-level resolution when both copies are live: receives the newer copy and the older one. */
+  resolve?: (winner: T, loser: T) => T,
+): T[] {
   const remoteById = new Map(remote.map(r => [r.id, r]));
   const localById = new Map(local.map(l => [l.id, l]));
 
@@ -69,7 +75,10 @@ export function mergeLww<T extends Syncable>(local: T[], remote: T[], now: numbe
 
   const fromRemote = remote.map(r => {
     const l = localById.get(r.id);
-    return l ? pickNewer(l, r) : r;
+    if (!l) return r;
+    const winner = pickNewer(l, r);
+    if (!resolve || l.deletedAt || r.deletedAt) return winner;
+    return resolve(winner, winner === l ? r : l);
   });
 
   return pruneTombstones([...localOnly, ...fromRemote], now);
@@ -108,4 +117,34 @@ export function reconcile<T extends Syncable>(stored: T[], nextLive: T[], now: n
   }
 
   return pruneTombstones([...live, ...tombstones], now);
+}
+
+/**
+ * Settings are a single object, so last-write-wins is per object: the copy edited last wins.
+ * An un-stamped (legacy) copy loses to a stamped one; two legacy copies → remote wins, as before.
+ */
+export function mergeSettings<T extends { updatedAt?: string }>(local: T, remote: T): T {
+  const a = local.updatedAt ?? "";
+  const b = remote.updatedAt ?? "";
+  return a > b ? local : remote;
+}
+
+/**
+ * Recipe-state merge: whole-record last-write-wins for wantToCook/rating, but `cookedAt` behaves
+ * like a set — entries from both devices are kept, and an entry only disappears if some device
+ * explicitly removed it (`uncookedAt`). Two devices cooking the same recipe offline now keep both.
+ */
+export function resolveRecipeState<
+  T extends { cookedAt?: string[]; uncookedAt?: string[] },
+>(winner: T, loser: T): T {
+  const removed = Array.from(new Set([...(winner.uncookedAt ?? []), ...(loser.uncookedAt ?? [])]));
+  const gone = new Set(removed);
+  const cooked = Array.from(new Set([...(winner.cookedAt ?? []), ...(loser.cookedAt ?? [])]))
+    .filter((c) => !gone.has(c))
+    .sort();
+  return {
+    ...winner,
+    cookedAt: cooked,
+    ...(removed.length ? { uncookedAt: removed } : {}),
+  };
 }

@@ -21,6 +21,12 @@
 | F-12 | Ingredient Substitution (AI) — swap icon → Haiku suggestions | ✅ Shipped | 0.26.0 |
 | F-13 | Branding — custom app icon, wordmark, visual delight | ✅ Shipped | 0.27.1 |
 | F-14 | AI recipe creation — FlavorGraph pairings, GeneratedRecipeModal | ✅ Shipped | 0.22.0 |
+| F-16 | Apple home-hub app — kitchen display companion (curiosity, not urgent) | 🔴 Not started | — |
+| F-17 | Refresh imported recipes — manual re-parse of URL imports after parser changes | ✅ Shipped | 0.34.0 |
+| F-17b | Refresh with AI re-translate — opt-in for non-English imports (confirmed, one AI call per recipe) | ✅ Shipped | 0.34.0 |
+| U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
+| F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
+| F-19 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-23 | Quick-bookmark from recipe card (long-press / hover) | 🔴 Not started | — |
 | U-24 | Wire mic & camera permission toggles in Settings | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | 🔴 Not started | — |
@@ -39,9 +45,27 @@
 - **Works in tested Chromium production build:** warmed recipe/cook routes, foreground timer, local pantry/shopping edits, and complete browser restart with local data intact. Warm-session reconnect uploaded the final snapshots.
 - **Blockers (both fixed):** ~~saved-but-unvisited recipe cannot open offline~~ (v0.32.9, warm-up + PWA cache config); ~~offline restart + reconnect resurrects checked-off items / reverts pantry flags~~ (v0.32.8, last-write-wins + tombstones).
 - **Configuration finding (fixed v0.32.9):** `runtimeCaching` now under `workboxOptions`; emitted `sw.js` verified.
-- **Still open:** real iOS standalone test; offline recipe photos (cache raised to 300 / 30 d, untested); cooking step/timer progress resets on reload; favourites/history/states/settings sync still union/remote-wins.
+- **Still open:** real iOS standalone test (waiting on a device); offline recipe photos (cache raised to 300 / 30 d, untested); ~~cooking step/timer progress resets on reload~~ (fixed 0.33.0); favourites/history/states/settings sync still union/remote-wins.
 - **Deferred:** import/AI queues until this saved-recipe and local-data foundation passes. No queue implementation added during verification.
 - **Limits:** synthetic Dropbox transport, desktop Chromium; live Dropbox, actual installed iOS PWA, OS suspension/eviction and remote recipe image availability remain unverified.
+
+### ✅ F-18 — Constant-cost offline documents (shipped 0.36.0)
+User recipes are client-rendered from localStorage, so `/recipe?slug=…` and `/recipe/cook?slug=…` are two static shells; the SW cache key ignores the query, so one cached document serves the whole library. Warm-up is 6 static documents per release per device regardless of library size, zero function invocations (was 2 server-rendered requests per recipe). Old `/recipes/[slug]` URLs still work. In-app link taps while offline use plain page loads (BUG-018, fixed in the same release).
+
+### 🔴 F-19 — Browser-side capture for blocked sites
+Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot walls is not attempted; the honest message + Paste tab exist. A legitimate fix is capturing the page from the user's own browser (extension or share target). The bookmarklet approach failed on Dia/Chromium (see 0.20.31).
+
+### 🔴 F-16 — Apple home-hub app (curiosity)
+Idea parked by the user (Dec 2026): a kitchen-display companion for an Apple home hub, to be developed further once they own the device. Not urgent. Details to be added by the user. Related: real iOS standalone PWA testing is also waiting on a device.
+
+### ✅ F-17 — Refresh imported recipes (shipped 0.34.0)
+Saved recipes keep `sourceUrl` but not the raw page, a parser version, or an "edited by user" marker, so parser fixes never reach old imports. Design: stamp `parserVersion` on import, record `editedFields` on manual edits, add a **manual** "Refresh imported recipes" action in Settings (sequential, shows before/after counts, only replaces fields the user hasn't edited, skips photo/paste/AI recipes). Deliberately not automatic: each refresh costs a fetch + possible AI calls per recipe (efficiency rule).
+
+### ✅ F-17b — Refresh non-English imports (shipped 0.34.0)
+Non-English pages are listed separately in Refresh; "Translate & refresh…" shows the cost, asks to confirm, then makes one AI call per recipe (`/api/recipes/translate`). The recipe is untouched if the call fails. Also fixed translation truncation/misalignment at import.
+
+### ✅ U-33 — Cook mode overhaul (shipped 0.33.0)
+Resumable progress (step + absolute-end-time timer, device-local), shared ingredient row component (honours metric/imperial, groups, optional, pinch/handful), whole-word ingredient matching + "all ingredients" toggle, timer finish alert + timers that survive step changes + Thermomix step timers, zero-step guard, remove dead code.
 
 ### 🔴 U-31 — Unified Import Input
 **What:** Collapse the three-tab import modal (URL / Paste / Photo) into a single input field — "Paste a recipe, a link, or drop a photo" — that auto-detects the mode. Small mode pills below (Link · Text · Photo) appear as indicators of what was detected, not as tabs to switch between. Photo mode still needs an explicit button/drop target since there's no text to detect.
@@ -87,12 +111,9 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 Found by the Dec 2026 scraper/Thermomix/list audit; verified in code, not yet fixed.
 
-- **Deletes resurrect — remaining hooks.** Pantry, shopping and recipes now use last-write-wins + tombstones (v0.32.8, BUG-015). Still union/remote-wins: `useFavourites` (unfavourite resurrects; plain `string[]` — needs a format change), `useCookingHistory` (`deleteLastEntry`), `useRecipeStates` (`unmarkCooked`), `useSettings` (an offline settings change is overwritten by remote on reconnect).
-- **Notion import truncates.** `fetchNotionPageData` requests one `loadPageChunk` (limit 100) and ignores the returned cursor; `table_row` blocks render as nothing (ingredients kept in a Notion table are lost); nested blocks reset the numbered-list counter. Needs a long public Notion page to test against.
 - **`PREP_WORDS` strips identity-bearing words** (`ground`, `roasted`, `toasted`, `melted`) so "ground beef" matches a pantry "Beef". Trade-off: `freshly ground black pepper` should still match `black pepper`. Option: strip these only after a comma or when preceded by `freshly`.
-- **Recipe search**: not diacritic-insensitive (`gradde` ≠ `Gräddsås`) and does not search ingredients. Both are small, user-visible wins.
 - **Range quantities** (`1-2 tsk`) keep only the lower bound; showing the range needs a model change (`quantityMax`).
-- **Sites that bot-wall Netlify's IPs** (Food Network 403; Dotdash 402) — only workaround is Paste import.
+- **Sites that bot-wall Netlify's IPs** (Food Network 403; Dotdash 402) — no fix by design; the app now says so and offers the Paste tab (0.35.0).
 
 ## Not Implementing
 
@@ -185,3 +206,6 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Import: empty AI extractions rejected with a paste hint; French/German spoon phrases + link-particle stripping; Thermomix output validated (speed/temp/time ranges); translation no longer fires on English accented words; YouTube description unescape; pantry category migration re-runs after sync | 0.32.7 |
 | Offline-safe sync for pantry, shopping list and recipes — edits and deletions survive offline restart + reconnect (last-write-wins + delete markers) | 0.32.8 |
 | Saved recipes open + cook offline without a prior visit (background warm-up), 60-day page cache, offline fallback page, versioned-SVG precache fix | 0.32.9 |
+| Cook mode overhaul: resumable progress, per-step timers with alerts, units/optional/groups parity, exact ingredient matching, All-ingredients sheet; ingredient + accent-insensitive search; volume-yield fix; warm-up connection gating | 0.33.0 |
+| Refresh imported recipes (Settings → Sync): manual, no-AI re-read of URL imports with before/after review; user edits preserved; `PARSER_VERSION` stamp | 0.34.0 |
+| Step timers + oven temperatures read from step text (incl. old recipes); Thermomix reverse/Turbo/Dough/accessories + settings read from recipe text, AI guesses labelled; last-write-wins for favourites/history/states/settings; Notion tables + pagination; blocked-site → Paste tab | 0.35.0 |

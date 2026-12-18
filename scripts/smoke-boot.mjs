@@ -16,6 +16,7 @@
  * Checks:
  *   1. Homepage `/`        → greeting <h1> renders (booted past hydration)
  *   2. Recipes `/recipes`  → at least one recipe link renders (12 starters seed on first run)
+ *   3. Settings `/settings` → renders; any React hydration warning fails the run
  *   3. Zero uncaught page errors throughout.
  */
 
@@ -125,18 +126,26 @@ async function main() {
 
     // 2. Recipes grid renders at least one recipe (starters seed on first run)
     await page.goto(`${BASE}/recipes`, { waitUntil: "networkidle2", timeout: 30_000 });
-    await page.waitForSelector('a[href*="/recipes/"]', { timeout: 15_000 });
-    const cardCount = await page.$$eval('a[href*="/recipes/"]', (els) => els.length);
+    await page.waitForSelector('a[href*="/recipe?slug="]', { timeout: 15_000 });
+    const cardCount = await page.$$eval('a[href*="/recipe?slug="]', (els) => els.length);
     if (cardCount < 1) throw new Error("Recipes page rendered no recipe links");
     console.log(`✓ Recipes page rendered ${cardCount} recipe link(s)`);
+
+    // 3. Settings renders (localStorage-backed sections must be mount-gated — BUG-017)
+    await page.goto(`${BASE}/settings`, { waitUntil: "networkidle2", timeout: 30_000 });
+    await page.waitForSelector("h1", { timeout: 15_000 });
+    console.log("✓ Settings page rendered");
   } finally {
     await browser.close();
     if (server) server.kill("SIGTERM");
   }
 
+  // Hydration mismatches are recoverable at runtime but always a real bug (BUG-014, BUG-017 were
+  // both hidden by treating them as warnings), so they fail the smoke test.
   if (warnings.length) {
-    console.warn(`\n⚠ ${warnings.length} recoverable hydration warning(s) (non-fatal):`);
-    [...new Set(warnings)].forEach((w) => console.warn("  ", w));
+    console.error(`\n✖ ${warnings.length} React hydration warning(s) — server and client HTML differ:`);
+    [...new Set(warnings)].forEach((w) => console.error("  ", w));
+    process.exit(1);
   }
 
   if (errors.length || fatalConsole.length) {

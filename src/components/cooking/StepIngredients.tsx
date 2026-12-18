@@ -1,39 +1,16 @@
 "use client";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Ingredient } from "@/types/recipe";
-import { scaleQuantity } from "@/lib/scaleIngredient";
+import { formatIngredientAmount, groupIngredients, type UnitSystem } from "@/lib/ingredientDisplay";
 
 interface StepIngredientsProps {
-  allIngredients: Ingredient[];
-  stepIngredientIds?: string[];
-  stepInstruction?: string;
+  ingredients: Ingredient[];
   stepId: string;
   direction: number;
   scale?: number;
+  units?: UnitSystem;
+  heading?: string; // "Add to the bowl" in Thermomix mode
 }
-
-// Adjectives and prep words that aren't useful for matching
-const STOP_WORDS = new Set([
-  "fresh", "dried", "large", "small", "medium", "extra", "finely", "thinly",
-  "roughly", "coarsely", "chopped", "sliced", "diced", "grated", "minced",
-  "ground", "whole", "ripe", "raw", "cooked", "frozen", "canned", "boneless",
-]);
-
-function matchByText(instruction: string, ingredients: Ingredient[]): Ingredient[] {
-  const text = instruction.toLowerCase();
-  return ingredients.filter(ing => {
-    const name = ing.name.toLowerCase();
-    if (text.includes(name)) return true;
-    // Try each significant word in the ingredient name
-    const keywords = name.split(/\s+/).filter(w => w.length > 3 && !STOP_WORDS.has(w));
-    return keywords.some(kw => text.includes(kw));
-  });
-}
-
-const UNIT_ABBREV: Record<string, string> = {
-  tablespoon: "tbsp", tablespoons: "tbsp",
-  teaspoon: "tsp",   teaspoons: "tsp",
-};
 
 const variants = {
   enter: (dir: number) => ({ x: dir > 0 ? 40 : -40, opacity: 0 }),
@@ -41,17 +18,17 @@ const variants = {
   exit: (dir: number) => ({ x: dir > 0 ? -40 : 40, opacity: 0 }),
 };
 
-function IngredientRow({ ing, scale }: { ing: Ingredient; scale: number }) {
-  const qty = ing.quantity > 0 ? scaleQuantity(ing.quantity, scale) : "";
-  const unit = ing.unit && ing.unit !== "whole"
-    ? (UNIT_ABBREV[ing.unit.toLowerCase()] ?? ing.unit)
-    : "";
+function IngredientRow({ ing, scale, units }: { ing: Ingredient; scale: number; units: UnitSystem }) {
+  const { qty, unit, hasAmount } = formatIngredientAmount(ing, scale, units);
   return (
     <div className="flex items-baseline justify-between gap-3 bg-parchment-200 border border-parchment-300 rounded-xl px-3.5 py-2.5">
-      <span className="font-serif text-ink-900 text-sm leading-snug flex-1">{ing.name}</span>
-      {qty && (
+      <span className="font-serif text-ink-900 text-sm leading-snug flex-1">
+        {ing.name}
+        {ing.optional && <span className="text-ink-400 text-xs ml-1.5 font-sans">(optional)</span>}
+      </span>
+      {hasAmount && (
         <span className="text-xs font-medium text-ink-500 shrink-0 tabular-nums">
-          {qty}{unit ? ` ${unit}` : ""}
+          {qty}{unit && <em className="italic font-normal text-ink-400 ml-1">{unit}</em>}
         </span>
       )}
     </div>
@@ -59,23 +36,19 @@ function IngredientRow({ ing, scale }: { ing: Ingredient; scale: number }) {
 }
 
 export function StepIngredients({
-  allIngredients,
-  stepIngredientIds,
-  stepInstruction,
+  ingredients: raw,
   stepId,
   direction,
   scale = 1,
+  units = "metric",
+  heading = "You'll need",
 }: StepIngredientsProps) {
-  // Priority: explicit IDs (built-in recipes) → text match → nothing
-  const rawIngredients = stepIngredientIds?.length
-    ? allIngredients.filter((i) => stepIngredientIds.includes(i.id))
-    : stepInstruction
-      ? matchByText(stepInstruction, allIngredients)
-      : [];
-  // No-amount ingredients (salt, pepper etc.) sorted to bottom
-  const ingredients = [...rawIngredients].sort((a, b) => (a.quantity > 0 ? 0 : 1) - (b.quantity > 0 ? 0 : 1));
+  if (raw.length === 0) return null;
 
-  if (ingredients.length === 0) return null;
+  // Same grouping as the recipe page. A group heading ("For the sauce") only earns
+  // its space when the step draws from two or more named groups.
+  const groups = Array.from(groupIngredients(raw).entries());
+  const showGroups = groups.filter(([name]) => name !== "").length > 1;
 
   return (
     <AnimatePresence mode="wait" custom={direction}>
@@ -90,11 +63,20 @@ export function StepIngredients({
         className="w-full max-w-[300px]"
       >
         <p className="text-label text-ink-400 uppercase tracking-widest text-[10px] mb-3">
-          You&apos;ll need
+          {heading}
         </p>
         <div className="flex flex-col gap-2 overflow-y-auto max-h-[40vh]">
-          {ingredients.map((ing) => (
-            <IngredientRow key={ing.id} ing={ing} scale={scale} />
+          {groups.map(([name, items]) => (
+            <div key={name} className="contents">
+              {showGroups && name && (
+                <p className="text-label text-ink-400 uppercase tracking-widest text-[10px] mt-1">
+                  <span className="text-saffron-500/50 mr-1.5">◆</span>{name}
+                </p>
+              )}
+              {items.map((ing) => (
+                <IngredientRow key={ing.id} ing={ing} scale={scale} units={units} />
+              ))}
+            </div>
           ))}
         </div>
       </motion.div>

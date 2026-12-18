@@ -5,6 +5,19 @@ const PREP_WORDS = /\b(diced|minced|chopped|sliced|grated|crushed|shredded|groun
 const LEADING_UNIT = /^[\d./]+\s*(dl|cl|ml|l|gr|g|kg|tbsp|tbs|tsp|ts|cup|cups|oz|lb|lbs|pinch|handful|bunch|clove|cloves|slice|slices|sheet|sheets|can|cans|jar|jars|tin|tins|bag|bags)\s+/i;
 const BARE_UNIT   = /^(dl|cl|ml|l|gr|g|kg|tbsp|tbs|tsp|ts|cup|cups|oz|lb|lbs)\s+/i;
 
+// Some "prep" words are really part of what the ingredient IS: ground beef is not beef, roasted red
+// peppers (jarred) are not fresh peppers. Protect those pairs from stripping; "freshly ground black
+// pepper" / "ground cinnamon" / "roasted almonds" still reduce to the plain pantry staple.
+const IDENTITY_PAIRS = /\b(ground|roasted)(\s+(?:beef|pork|lamb|turkey|chicken|veal|meat|bison|venison|red peppers?|bell peppers?|peppers?))\b/gi;
+const PROTECT = "__"; // word characters, so PREP_WORDS' \b cannot match inside the pair
+
+function stripPrep(s: string): string {
+  return s
+    .replace(IDENTITY_PAIRS, (_m, w: string, rest: string) => `${w}${PROTECT}${rest.trim()}`)
+    .replace(PREP_WORDS, "")
+    .split(PROTECT).join(" ");
+}
+
 function stripLeadingUnit(s: string): string {
   return s.replace(LEADING_UNIT, "").replace(BARE_UNIT, "");
 }
@@ -12,10 +25,7 @@ function stripLeadingUnit(s: string): string {
 /** Normalise an ingredient name for pantry comparison (lowercase, no prep context). */
 export function normalizeForMatch(name: string): string {
   return stripLeadingUnit(
-    name
-      .replace(/\(.*?\)/g, "")
-      .split(",")[0]
-      .replace(PREP_WORDS, "")
+    stripPrep(name.replace(/\(.*?\)/g, "").split(",")[0])
       .replace(/\s+/g, " ")
       .trim()
   ).toLowerCase();
@@ -24,10 +34,7 @@ export function normalizeForMatch(name: string): string {
 /** Clean an ingredient name for storing in pantry: strip prep context, preserve sentence case. */
 export function cleanForPantry(name: string): string {
   const cleaned = stripLeadingUnit(
-    name
-      .replace(/\(.*?\)/g, "")
-      .split(",")[0]
-      .replace(PREP_WORDS, "")
+    stripPrep(name.replace(/\(.*?\)/g, "").split(",")[0])
       .replace(/\s+/g, " ")
       .trim()
   );

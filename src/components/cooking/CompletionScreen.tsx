@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -115,7 +116,7 @@ export function CompletionScreen({ recipe }: CompletionScreenProps) {
             Back to recipes
           </div>
         </button>
-        <button onClick={() => router.replace(`/recipes/${recipe.slug}`)} className="flex-1">
+        <button onClick={() => router.replace(recipeHref(recipe.slug))} className="flex-1">
           <div className="w-full py-3 px-4 bg-sage-500 rounded-xl text-center text-sm font-medium text-white">
             View Recipe
           </div>

@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import { memo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -74,7 +75,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >
-        <Link href={`/recipes/${recipe.slug}`}>
+        <Link href={recipeHref(recipe.slug)}>
           <div className="flex gap-4 p-4 bg-parchment-200 rounded-card border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 group">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0">
               <FoodImage
@@ -121,7 +122,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
       whileHover={{ y: -6 }}
       className="h-full"
     >
-      <Link href={`/recipes/${recipe.slug}`} className="h-full block">
+      <Link href={recipeHref(recipe.slug)} className="h-full block">
         <div className="group bg-parchment-200 rounded-card overflow-hidden border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 cursor-pointer h-full flex flex-col">
           <div className="relative aspect-[4/3] overflow-hidden">
             <FoodImage

@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -25,7 +26,7 @@ export function FeaturedHero({ recipe, label = "Featured Today" }: FeaturedHeroP
         <Image src="/illustrations/flame.svg?v=2" width={332} height={446} unoptimized alt="" className="h-10 w-auto shrink-0 bg-white rounded-xl" />
         <p className="font-display text-label uppercase tracking-widest text-ink-400">{label}</p>
       </div>
-      <Link href={`/recipes/${recipe.slug}`}>
+      <Link href={recipeHref(recipe.slug)}>
         <div className="group relative rounded-card overflow-hidden aspect-[16/9] md:aspect-[21/9] cursor-pointer">
           <FoodImage
             src={recipe.heroImageUrl}

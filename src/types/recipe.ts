@@ -20,12 +20,24 @@ export interface Ingredient {
   quantityImperial?: number;
 }
 
+/** Special TM6 programs that don't fit speed/temperature/time alone. */
+export type ThermomixMode = "slow-cook" | "sous-vide" | "thermo-serve";
+
+export type ThermomixAccessory = "simmering-basket" | "varoma-tray" | "butterfly";
+
 export interface ThermomixStep {
-  speed: number;           // 0–10
+  speed: number;           // 0–10 (0.5 = spoon/stir speed)
   tempC: number | "Varoma";
   timeSeconds: number;
   instruction: string;
   label?: string;          // e.g. "Blend", "Simmer"
+  reverse?: boolean;       // counter-clockwise blade (gentle stirring)
+  turbo?: boolean;         // Turbo pulses
+  dough?: boolean;         // Dough / kneading mode
+  noCup?: boolean;         // measuring cup removed (steam escapes)
+  accessories?: ThermomixAccessory[];
+  mode?: ThermomixMode;    // slow-cook / sous-vide (hours-long, low temp) / thermo-serve (keep warm)
+  inferred?: boolean;      // true = settings suggested by AI, not stated in the recipe text
 }
 
 export interface CookingStep {
@@ -80,6 +92,8 @@ export interface Recipe {
   thermomixAvailable?: boolean;
   sourceType?: RecipeSource;
   sourceUrl?: string;
+  parserVersion?: number;   // PARSER_VERSION the import was parsed with (see lib/parserVersion)
+  editedFields?: string[];  // fields the user changed by hand — a refresh never overwrites these
   heroImageDropboxPath?: string;
   imageSource?: "scraped" | "photo-import" | "ai-found" | "none";
   imageQuality?: "ok" | "low" | "low-checked"; // "low-checked" = tried HF+Unsplash, source is the limit
@@ -87,6 +101,9 @@ export interface Recipe {
 }
 
 export interface CookingHistoryEntry {
+  id?: string;         // sync key — defaults to cookedAt (see lib/syncNormalize)
+  updatedAt?: string;  // last-write-wins stamp (lib/syncMerge)
+  deletedAt?: string;  // tombstone
   recipeId: string;
   cookedAt: string;
   rating?: number;
@@ -94,8 +111,12 @@ export interface CookingHistoryEntry {
 }
 
 export interface RecipeState {
+  id?: string;         // sync key — defaults to recipeId (see lib/syncNormalize)
+  updatedAt?: string;
+  deletedAt?: string;
   recipeId: string;
   wantToCook: boolean;
   cookedAt?: string[];
+  uncookedAt?: string[];  // cookedAt entries removed by an undo — lets merges tell "removed" from "never saw it"
   rating?: number;
 }

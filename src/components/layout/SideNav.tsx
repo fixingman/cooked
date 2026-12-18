@@ -28,7 +28,7 @@ export function SideNav() {
       {/* Nav items */}
       <nav className="flex flex-col gap-1 p-2 pt-4 flex-1">
         {navItems.map(({ href, icon: Icon, label }) => {
-          const isActive = pathname === href || (href !== "/" && pathname.startsWith(href));
+          const isActive = pathname === href || (href !== "/" && (pathname.startsWith(href) || (href === "/recipes" && pathname.startsWith("/recipe"))));
           return (
             <Link
               key={href}
@@ -60,7 +60,7 @@ export function SideNav() {
       {/* Version */}
       <div className="p-4 hidden xl:block">
 
-        <p className="text-label text-ink-300 tracking-widest uppercase">v0.32.9</p>
+        <p className="text-label text-ink-300 tracking-widest uppercase">v0.36.0</p>
       </div>
     </aside>
   );

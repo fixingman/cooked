@@ -21,6 +21,8 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-013 | Homepage carousel thumbnails appear blurry / low-res on load | ✅ Resolved | v0.27.2 |
 | BUG-015 | Offline restart/reconnect restores removed shopping items and old pantry flags | ✅ Resolved | v0.32.8 |
 | BUG-016 | Locally saved but unvisited recipe fails to open offline | ✅ Resolved | v0.32.9 |
+| BUG-017 | `/settings` logs React hydration errors #418/#422 in production builds | ✅ Resolved | v0.34.0 |
+| BUG-018 | In-app link taps do nothing while offline (hard loads fine) | ✅ Resolved | v0.36.0 |
 | BUG-014 | Homepage greeting hydration mismatch (server time ≠ client time) | ✅ Resolved | v0.29.1 |
 
 ---
@@ -82,3 +84,17 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 **Repro:** Save two local recipes, open only one online, stop server/go offline, directly open the other. Request fails even though its recipe record is present. Previously visited detail/cook documents reopen successfully, including after a browser restart.
 **Finding:** Generated SW uses default route caching; configured top-level runtimeCaching is ignored (installed plugin expects workboxOptions.runtimeCaching). Fixing placement alone is not proof of offline coverage; define and test document fallback for saved recipes/cook routes.
 **Verification/fix criteria:** Every saved recipe opens and starts cooking after offline restart without requiring earlier visits. See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md). Fix applied (v0.32.9). Not covered: recipes saved but never warmed because the user was never online with the SW active after saving (warm-up needs one online session); installed iOS PWA untested.
+
+### BUG-018 — In-app link taps do nothing while offline
+**Status:** Resolved in v0.36.0 (found 2026-12-18 while verifying F-18; pre-existing).
+**Symptom:** Online-loaded `/recipes`, then offline: tapping a recipe card or nav link did nothing, though a direct load of the same URL worked from the cache.
+**Root cause:** the App Router can't fetch the RSC payload offline (prefetches fail with "Falling back to browser navigation"); the resulting hard navigation was cancelled by the router's own `history.replaceState` to the *current* URL, so the page stayed put.
+**Fix:** `hooks/useOfflineLinks` (mounted in `AppShell`): while `navigator.onLine` is false, a capture-phase click handler turns plain same-origin link taps into `location.assign` (served from the SW document cache), freezing `history.pushState/replaceState` first so the router can't cancel it. Online behaviour untouched. Verified headless Chromium offline: card → never-opened recipe opens.
+**Not covered:** "lie-fi" (`navigator.onLine` true but no connectivity) — the 3 s NetworkFirst timeout still applies; installed iOS PWA untested. Back/forward offline verified (client-side history entries and entries crossing an offline hard navigation) — no extra handling needed.
+
+### BUG-017 — `/settings` hydration errors in production
+**Status:** Resolved in v0.34.0 (found 2026-12-18 while testing F-17; not caused by it).
+**Root cause:** `ImageRefreshSection` (and `ThermomixEnrichSection`) render from localStorage-backed recipes/settings; the server render had none, the client had the 12 starters, so the "Image Quality" block existed only client-side. Fixed with a shared `useMounted()` gate on all three Settings bulk-action sections.
+**Symptom:** loading `/settings` in a production build logs React errors #418 (text mismatch) and #422 (fell back to client rendering). The page works — React recovers — but it costs a client re-render and hides real problems.
+**Evidence:** reproduces on a fresh profile and on the previous commit (v0.32.9 worktree build), so it predates v0.33/v0.34. Not reproduced in `next dev` (no hydration message printed). `npm run smoke` only covers `/` and `/recipes`.
+**Prevention:** `scripts/smoke-boot.mjs` now visits `/settings` and **fails on any React hydration warning** (they were previously downgraded to non-fatal warnings, which is how BUG-014 and BUG-017 stayed hidden). Diagnosis technique: load the page with JS disabled vs enabled and diff the DOM lines.

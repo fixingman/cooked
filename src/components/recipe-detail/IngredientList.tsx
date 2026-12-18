@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { Check, Replace } from "lucide-react";
-import { scaleQuantity } from "@/lib/scaleIngredient";
+import { formatIngredientAmount, groupIngredients, type UnitSystem } from "@/lib/ingredientDisplay";
 import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { Ingredient } from "@/types/recipe";
 import { cn } from "@/lib/cn";
@@ -9,44 +9,9 @@ import { cn } from "@/lib/cn";
 interface IngredientListProps {
   ingredients: Ingredient[];
   scale: number;
-  units?: "metric" | "imperial";
+  units?: UnitSystem;
   pantryNames?: Set<string>;
   onSubstitute?: (ing: Ingredient) => void;
-}
-
-function groupIngredients(ingredients: Ingredient[]): Map<string, Ingredient[]> {
-  const groups = new Map<string, Ingredient[]>();
-  for (const ing of ingredients) {
-    const key = ing.group ?? "";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(ing);
-  }
-  // Within each group, sort no-amount ingredients to the bottom
-  groups.forEach((items, key) => {
-    groups.set(key, [...items].sort((a, b) => (a.quantity > 0 ? 0 : 1) - (b.quantity > 0 ? 0 : 1)));
-  });
-  return groups;
-}
-
-function convertToImperial(qty: number, unit: string): { qty: number; unit: string } | null {
-  const u = (unit ?? "").toLowerCase();
-  if (u === "g") {
-    if (qty >= 454) return { qty: qty / 453.592, unit: "lb" };
-    return { qty: qty / 28.3495, unit: "oz" };
-  }
-  if (u === "kg") return { qty: qty * 2.20462, unit: "lb" };
-  if (u === "ml") {
-    if (qty >= 240) return { qty: qty / 240, unit: "cup" };
-    if (qty >= 14) return { qty: qty / 14.7868, unit: "tbsp" };
-    if (qty >= 4)  return { qty: qty / 4.92892, unit: "tsp" };
-    return { qty: qty / 29.5735, unit: "fl oz" };
-  }
-  if (u === "l") {
-    const ml = qty * 1000;
-    if (ml >= 240) return { qty: ml / 240, unit: "cup" };
-    return { qty: qty * 33.814, unit: "fl oz" };
-  }
-  return null;
 }
 
 export function IngredientList({ ingredients, scale, units = "metric", pantryNames, onSubstitute }: IngredientListProps) {
@@ -63,26 +28,7 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
           )}
           <ul className="space-y-2.5">
             {items.map((ing) => {
-              let qty: string;
-              let unit: string | undefined;
-
-              if (units === "imperial" && ing.unitImperial) {
-                qty = scaleQuantity(ing.quantityImperial!, scale);
-                unit = ing.unitImperial;
-              } else if (units === "imperial" && ing.unit) {
-                const scaledQty = ing.quantity * scale;
-                const conv = convertToImperial(scaledQty, ing.unit);
-                qty = conv ? scaleQuantity(conv.qty, 1) : scaleQuantity(ing.quantity, scale);
-                unit = conv ? conv.unit : ing.unit;
-              } else {
-                qty = scaleQuantity(ing.quantity, scale);
-                unit = ing.unit;
-              }
-
-              const ABBREV: Record<string, string> = { tablespoon: "tbsp", tablespoons: "tbsp", teaspoon: "tsp", teaspoons: "tsp" };
-              const normUnit = unit ? (ABBREV[unit.toLowerCase()] ?? unit) : unit;
-              const displayUnit = normUnit && normUnit !== "whole" && normUnit !== "pinch" && normUnit !== "handful" ? normUnit : "";
-              const hasAmount = qty !== "" || displayUnit !== "";
+              const { qty, unit: displayUnit, hasAmount } = formatIngredientAmount(ing, scale, units);
 
               return (
                 <li

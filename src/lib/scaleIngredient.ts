@@ -18,6 +18,10 @@ export function scaleQuantity(quantity: number, scale: number): string {
     [2 / 3, "⅔"], [3 / 4, "¾"], [7 / 8, "⅞"],
   ];
 
+  // Values within a hair of a whole number read as that number ("1.0 lb" → "1").
+  const nearest = Math.round(scaled);
+  if (Math.abs(scaled - nearest) <= 0.06 && nearest > 0) return String(nearest);
+
   const whole = Math.floor(scaled);
   const decimal = scaled - whole;
   let bestFraction = "";

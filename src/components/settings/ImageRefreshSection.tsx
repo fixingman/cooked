@@ -3,6 +3,7 @@ import { useState, useCallback } from "react";
 import { ImageUp, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
+import { useMounted } from "@/hooks/useMounted";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
 import type { Recipe } from "@/types/recipe";
@@ -17,6 +18,7 @@ function needsRefresh(r: Recipe): boolean {
 export function ImageRefreshSection() {
   const { recipes, addRecipe } = useUserRecipes();
   const { getValidAccessToken, status: dropboxStatus } = useDropboxAuth();
+  const mounted = useMounted();
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; warmingUp?: boolean } | null>(null);
   const [result, setResult] = useState<{ updated: string[]; couldntImprove: number } | null>(null);
@@ -99,7 +101,7 @@ export function ImageRefreshSection() {
     setResult({ updated: updatedTitles, couldntImprove });
   }, [recipes, running, addRecipe, getValidAccessToken, dropboxStatus]);
 
-  if (recipes.length === 0) return null;
+  if (!mounted || recipes.length === 0) return null;
 
   // After a run, show result state instead of stale pending count
   const subtitle = result

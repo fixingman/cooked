@@ -1,0 +1,11 @@
+/**
+ * Version of the recipe-import parser output. Imports are stamped with this; "Refresh imported
+ * recipes" (Settings) offers to re-read any URL import stamped with an older number.
+ *
+ * BUMP THIS whenever a parser change would alter what an existing page produces — ingredient
+ * parsing, JSON-LD handling, step splitting, yield parsing (lib/parseJsonLd.ts, recipeImport.ts).
+ * Don't bump for UI-only or unrelated changes: each bump makes every URL import eligible again.
+ *
+ * History: 1 = Dec 2026 scraper audit (v0.32.6–v0.33.0). Recipes with no stamp count as 0.
+ */
+export const PARSER_VERSION = 1;

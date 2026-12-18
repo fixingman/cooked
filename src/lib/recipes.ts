@@ -1,4 +1,5 @@
 import { recipes } from "@/data/recipes";
+import { matchesQuery } from "@/lib/recipeSearch";
 import type { MealTime, Difficulty, DietaryTag, Recipe } from "@/types/recipe";
 
 export function getRecipe(slug: string): Recipe | undefined {
@@ -26,14 +27,7 @@ export function getRecipes(filter?: {
     );
   }
   if (filter.query && filter.query.trim()) {
-    const q = filter.query.toLowerCase();
-    result = result.filter(
-      (r) =>
-        r.title.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q) ||
-        r.tags.some((t) => t.toLowerCase().includes(q)) ||
-        r.cuisine.toLowerCase().includes(q)
-    );
+    result = result.filter((r) => matchesQuery(r, filter.query!));
   }
   return result;
 }

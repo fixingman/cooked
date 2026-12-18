@@ -1,4 +1,5 @@
-import type { CookingStep, DietaryTag, MealTime, ThermomixStep } from "@/types/recipe";
+import { reconcileThermomix } from "@/lib/thermomixNotation";
+import type { CookingStep, DietaryTag, MealTime, ThermomixAccessory, ThermomixMode, ThermomixStep } from "@/types/recipe";
 
 const TYPE_TAGS = ["soup", "pasta", "bake", "salad", "freezable"] as const;
 
@@ -35,6 +36,7 @@ export async function translateRecipe(
     chefNotes?: string;
   },
   apiKey: string,
+  { timeoutMs = 12_000 }: { timeoutMs?: number } = {},
 ): Promise<{
   title: string;
   description: string;
@@ -62,10 +64,12 @@ Return ONLY valid JSON matching the input structure exactly.`;
       headers: HEADERS(apiKey),
       body: JSON.stringify({
         model: "claude-sonnet-4-6",
-        max_tokens: 1500,
+        // Scale with the recipe: a fixed 1500 truncated long recipes mid-JSON → parse failure →
+        // silently untranslated. ~1 token per 3 chars of output, with headroom, capped.
+        max_tokens: Math.min(6000, Math.max(1500, Math.ceil(JSON.stringify(payload).length / 2))),
         messages: [{ role: "user", content: prompt }],
       }),
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -73,6 +77,10 @@ Return ONLY valid JSON matching the input structure exactly.`;
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
     if (!json.title || !Array.isArray(json.ingredientNames) || !Array.isArray(json.stepInstructions)) return null;
+    // Positional merge below — a list of a different length would shift every name after the gap.
+    if (json.ingredientNames.length !== recipe.ingredients.length ||
+        json.stepInstructions.length !== recipe.steps.length) return null;
+    if (![...json.ingredientNames, ...json.stepInstructions].every((v: unknown) => typeof v === "string")) return null;
     return {
       title: json.title,
       description: json.description ?? recipe.description,
@@ -242,11 +250,19 @@ Return ONLY a JSON array for steps that CAN use the Thermomix:
     "tempC": 0,
     "timeSeconds": 0,
     "instruction": "Thermomix-specific instruction",
-    "label": "one word e.g. Blend/Simmer/Steam/Chop/Sauté"
+    "label": "one word e.g. Blend/Simmer/Steam/Chop/Sauté",
+    "reverse": false,
+    "turbo": false,
+    "dough": false,
+    "noCup": false,
+    "accessories": []
   }
 ]
 
-Speed guide: 0=no mixing (heat only), 1=gentle stir, 3=mix, 5=blend, 7=chop, 10=crush.
+Optional fields — include them ONLY when the step genuinely needs them, otherwise omit:
+"reverse": true for gentle stirring that must not cut (counter-clockwise blade); "turbo": true for Turbo pulses (then speed 10); "dough": true for Dough/kneading mode; "noCup": true when the measuring cup must be removed (reducing, steam escape); "accessories": any of "simmering-basket", "varoma-tray", "butterfly"; "mode": "slow-cook" or "sous-vide" for hours-long low-temperature cooking (timeSeconds may then be up to 12 h), "thermo-serve" for keeping food warm.
+
+Speed guide: 0.5=spoon/stir speed (gentle, with reverse for chunky food), 0=no mixing (heat only), 1=gentle stir, 3=mix, 5=blend, 7=chop, 10=crush.
 tempC guide: 0=no heat, 37-100=cooking, "Varoma"=steaming (~115°C).
 timeSeconds: extract from text (e.g. "5 sec" → 5, "2 min" → 120). Use 30 if unspecified but the step clearly uses the machine.
 Return [] only if truly no steps involve the Thermomix.`;
@@ -278,7 +294,9 @@ Return [] only if truly no steps involve the Thermomix.`;
   const updated = steps.map((s, i) => {
     const tm = byIndex.get(i);
     if (!tm) return s;
-    return { ...s, thermomix: { ...tm, instruction: tm.instruction || s.instruction } };
+    // Settings the original text states explicitly beat the model's numbers; the rest is flagged `inferred`.
+    const adapted = reconcileThermomix({ ...tm, instruction: tm.instruction || s.instruction }, s.instruction);
+    return { ...s, thermomix: adapted };
   });
   if (!updated.some(s => s.thermomix)) return null;
   return updated;
@@ -302,6 +320,7 @@ export function sanitizeThermomixItem(
 
   const speed = num(o.speed);
   if (!Number.isFinite(speed) || speed < 0 || speed > 10) return null;
+  if (!Number.isInteger(speed) && speed !== 0.5) return null; // TM speeds: 0.5, then whole steps 1–10
 
   let tempC: number | "Varoma";
   if (typeof o.tempC === "string" && /^\s*varoma\s*$/i.test(o.tempC)) tempC = "Varoma";
@@ -311,8 +330,11 @@ export function sanitizeThermomixItem(
     tempC = t;
   }
 
+  const mode: ThermomixMode | undefined =
+    o.mode === "slow-cook" || o.mode === "sous-vide" || o.mode === "thermo-serve" ? o.mode : undefined;
+  const longRun = mode === "slow-cook" || mode === "sous-vide";
   const timeSeconds = num(o.timeSeconds);
-  if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > 10_800) return null;
+  if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > (longRun ? 43_200 : 10_800)) return null;
 
   return {
     index: stepNumber - 1,
@@ -322,6 +344,19 @@ export function sanitizeThermomixItem(
       timeSeconds: Math.round(timeSeconds),
       instruction: typeof o.instruction === "string" ? o.instruction.trim() : "",
       ...(typeof o.label === "string" && o.label.trim() ? { label: o.label.trim().slice(0, 24) } : {}),
+      ...(o.reverse === true ? { reverse: true } : {}),
+      ...(o.turbo === true ? { turbo: true } : {}),
+      ...(o.dough === true ? { dough: true } : {}),
+      ...(o.noCup === true ? { noCup: true } : {}),
+      ...(mode ? { mode } : {}),
+      ...(Array.isArray(o.accessories)
+        ? (() => {
+            const acc = (o.accessories as unknown[]).filter(
+              (a): a is ThermomixAccessory => a === "simmering-basket" || a === "varoma-tray" || a === "butterfly",
+            );
+            return acc.length ? { accessories: Array.from(new Set(acc)) } : {};
+          })()
+        : {}),
     },
   };
 }

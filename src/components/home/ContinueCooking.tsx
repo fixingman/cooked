@@ -1,4 +1,5 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
 import Image from "next/image";
 import { useMemo } from "react";
 import Link from "next/link";
@@ -47,7 +48,7 @@ export function ContinueCooking() {
       </div>
       <div className="flex flex-col gap-2.5">
         {visible.map(({ recipe, cookedAt, rating }, i) => (
-          <Link key={recipe!.id} href={`/recipes/${recipe!.slug}`}>
+          <Link key={recipe!.id} href={recipeHref(recipe!.slug)}>
             <motion.div
               initial={{ opacity: 0, x: -12 }}
               animate={{ opacity: 1, x: 0 }}

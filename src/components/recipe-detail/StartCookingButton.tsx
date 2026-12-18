@@ -1,4 +1,5 @@
 "use client";
+import { cookHref } from "@/lib/recipeLinks";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,13 +24,12 @@ export function StartCookingButton({ slug, thermomixAvailable, servings }: Start
   const { settings } = useSettings();
   const showTm = settings.thermomixEnabled && thermomixAvailable;
   const cookUrl = (thermomix = false) => {
-    const params = new URLSearchParams();
-    if (thermomix) params.set("tm", "1");
+    const extra: Record<string, string> = {};
+    if (thermomix) extra.tm = "1";
     if (servings !== undefined && Number.isFinite(servings) && servings > 0) {
-      params.set("servings", String(servings));
+      extra.servings = String(servings);
     }
-    const query = params.toString();
-    return `/recipes/${slug}/cook${query ? `?${query}` : ""}`;
+    return cookHref(slug, extra);
   };
   const [visible, setVisible] = useState(false);
 

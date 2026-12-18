@@ -19,7 +19,7 @@ export function BottomNav() {
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-parchment-100/95 backdrop-blur-md border-t border-parchment-300 pb-safe-bottom md:hidden">
       <div className="flex items-center justify-around h-nav-h px-2">
         {navItems.map(({ href, icon: Icon, label }) => {
-          const isActive = pathname === href || (href !== "/" && pathname.startsWith(href));
+          const isActive = pathname === href || (href !== "/" && (pathname.startsWith(href) || (href === "/recipes" && pathname.startsWith("/recipe"))));
           return (
             <Link
               key={href}

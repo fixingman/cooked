@@ -3,6 +3,7 @@ import type { DietaryTag, MealTime } from "./recipe";
 export type UnitSystem = "metric" | "imperial";
 
 export interface UserSettings {
+  updatedAt?: string; // last-write-wins stamp — newest copy wins on sync (lib/syncMerge.mergeSettings)
   units: UnitSystem;
   dietaryPreferences: DietaryTag[];
   favoriteMealTimes: MealTime[];

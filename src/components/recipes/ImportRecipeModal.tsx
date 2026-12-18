@@ -1,4 +1,6 @@
 "use client";
+import { recipeHref } from "@/lib/recipeLinks";
+import { diffEditedFields, mergeEditedFields } from "@/lib/recipeRefresh";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Link2, Loader2, Check, AlertCircle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, ImagePlus, ClipboardPaste } from "lucide-react";
@@ -44,6 +46,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [stage, setStage] = useState<Stage>(seedDraft ? "review" : "input");
   const [importMode, setImportMode] = useState<ImportMode>(initialMode ?? "url");
   const [url, setUrl] = useState(initialPasteUrl ?? "");
+  const [errorBlocked, setErrorBlocked] = useState(false); // site refused our fetch → offer the Paste tab
   const [pasteText, setPasteText] = useState(initialPasteText ?? "");
   const [urlError, setUrlError] = useState("");
   const [error, setError] = useState("");
@@ -53,7 +56,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [editMealTimes, setEditMealTimes] = useState<MealTime[]>(seedDraft?.mealTimes ?? []);
   const [saving, setSaving] = useState(false);
   const [heroImageBase64, setHeroImageBase64] = useState<string | null>(null);
-  const [enrichments, setEnrichments] = useState<{ nutritionSource?: "ai" | "json-ld" | "none"; thermomix: boolean; thermomixSuitable?: boolean } | null>(null);
+  const [enrichments, setEnrichments] = useState<{ nutritionSource?: "ai" | "json-ld" | "none"; thermomix: boolean; thermomixSuitable?: boolean; translationFailed?: boolean } | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [tmEnrichState, setTmEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
@@ -64,12 +67,9 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
 
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
-    console.log('[Cooked BM] modal mounted, initialPasteText len:', initialPasteText?.length ?? 0);
     if (initialPasteText && initialPasteText.trim().length >= 50) {
-      console.log('[Cooked BM] auto-triggering text import');
       handleTextImport();
     } else if (autoImport && initialPasteUrl?.startsWith("http")) {
-      console.log('[Cooked BM] auto-triggering URL import from share target');
       handleImport();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,9 +126,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       const data = await res.json();
       if (!res.ok || !data.recipe) {
         setError(data.error ?? "Could not extract a recipe from this page.");
+        setErrorBlocked(data.code === "blocked");
         setStage("error");
         return;
       }
+      setErrorBlocked(false);
       setDraft(data.recipe);
       setEditTitle(data.recipe.title);
       setEditDesc(data.recipe.description);
@@ -236,6 +238,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       description: editDesc.trim() || draft.description,
       mealTimes: editMealTimes.length > 0 ? editMealTimes : draft.mealTimes,
     };
+    // Remember what the user changed by hand so "Refresh imported recipes" never overwrites it.
+    if (isEditMode && initialDraft) {
+      const editedFields = mergeEditedFields(initialDraft.editedFields, diffEditedFields(initialDraft, finalRecipe));
+      if (editedFields) finalRecipe = { ...finalRecipe, editedFields };
+    }
     addRecipe(finalRecipe);
 
     if (!isEditMode && heroImageBase64 && dropboxStatus === "connected") {
@@ -337,7 +344,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     onClose();
     // Only navigate from here when no onSave handler — callers that provide
     // onSave are responsible for navigation (avoids double push).
-    if (!isEditMode && !onSave) router.push(`/recipes/${finalRecipe.slug}`);
+    if (!isEditMode && !onSave) router.push(recipeHref(finalRecipe.slug));
   }
 
   let hostname = "";
@@ -624,9 +631,18 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                   <AlertCircle size={18} className="text-red-400 shrink-0 mt-0.5" />
                   <p className="text-sm text-red-700">{error}</p>
                 </div>
+                {errorBlocked && (
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => { setErrorBlocked(false); setImportMode("text"); setStage("input"); }}
+                    className="w-full py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 transition-colors"
+                  >
+                    Open the Paste tab
+                  </motion.button>
+                )}
                 <motion.button
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => { setStage("input"); setPhotoPreview(null); }}
+                  onClick={() => { setErrorBlocked(false); setStage("input"); setPhotoPreview(null); }}
                   className="w-full py-2.5 bg-parchment-200 text-ink-700 rounded-xl text-sm font-medium hover:bg-parchment-300 transition-colors"
                 >
                   {importMode === "photo" ? "Try a different photo" : importMode === "text" ? "Try again" : "Try a different URL"}
@@ -676,6 +692,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     <div>
                       <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-2">Added automatically</p>
                       <div className="bg-parchment-200 rounded-xl divide-y divide-parchment-300">
+                        {enrichments.translationFailed && (
+                          <div className="px-3 py-2.5 text-xs text-amber-700">
+                            This recipe isn&apos;t in English and the translation didn&apos;t come through — it was saved in its original language.
+                          </div>
+                        )}
                         <div className="flex items-center justify-between px-3 py-2.5 first:border-t-0">
                           <span className="text-sm text-ink-700">Macros</span>
                           <span className={`flex items-center gap-1 text-xs font-medium ${statusTextClass(macroState)}`}>
@@ -774,7 +795,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                 {duplicateOf ? (
                   <motion.button
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => { onClose(); router.push(`/recipes/${duplicateOf.slug}`); }}
+                    onClick={() => { onClose(); router.push(recipeHref(duplicateOf.slug)); }}
                     className="flex-[2] py-3 bg-ink-900 text-parchment-100 rounded-xl text-sm font-medium hover:bg-ink-800 transition-colors flex items-center justify-center gap-2"
                   >
                     View recipe
