@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.2",
+    date: "2026-12-20",
+    notes: [
+      "Adding an item to Shopping now marks it running low in Pantry. Checking it off marks it stocked again.",
+    ],
+  },
+  {
     version: "0.36.1",
     date: "2026-12-18",
     notes: [

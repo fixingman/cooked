@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useSyncedCollection } from "@/hooks/useSyncedCollection";
 import { inferCategory, CATEGORY_ORDER } from "@/data/ingredientCategories";
+import { cleanForPantry, normalizeForMatch } from "@/lib/ingredientUtils";
 import type { PantryItem } from "@/types/pantry";
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
@@ -40,44 +41,33 @@ export function usePantry() {
     setValue(prev => prev.map(i => needsMigration(i) ? { ...i, category: inferCategory(i.name) } : i));
   }, [items, setValue]);
 
-  const addItem = useCallback((name: string, category?: PantryItem["category"]) => {
-    const normalised = name.trim();
-    if (!normalised) return;
+  const setStock = useCallback((name: string, low: boolean, category?: PantryItem["category"]) => {
+    const clean = cleanForPantry(name);
+    const key = normalizeForMatch(name);
+    if (!key) return;
     setValue(prev => {
-      // Already have it — clear any "low" flag (re-adding = restocked) and keep the rest.
-      if (prev.some(i => i.name.toLowerCase() === normalised.toLowerCase())) {
+      if (prev.some(i => normalizeForMatch(i.name) === key)) {
         return prev.map(i =>
-          i.name.toLowerCase() === normalised.toLowerCase() && i.low ? { ...i, low: false } : i
+          normalizeForMatch(i.name) === key && Boolean(i.low) !== low ? { ...i, low } : i
         );
       }
-      const item: PantryItem = {
+      return [{
         id: crypto.randomUUID(),
-        name: normalised,
+        name: clean,
         addedAt: new Date().toISOString(),
-        category: category && VALID_CATS.has(category) ? category : inferCategory(normalised),
-      };
-      return [item, ...prev];
+        category: category && VALID_CATS.has(category) ? category : inferCategory(clean),
+        low,
+      }, ...prev];
     });
   }, [setValue]);
 
-  // Add to pantry marked low — used when an item lands on the shopping list but
-  // wasn't already in the pantry. No-op if the item is already there (don't
-  // disturb an existing entry or clear a low flag that was already set).
-  const addItemLow = useCallback((name: string, category?: PantryItem["category"]) => {
-    const normalised = name.trim();
-    if (!normalised) return;
-    setValue(prev => {
-      if (prev.some(i => i.name.toLowerCase() === normalised.toLowerCase())) return prev;
-      const item: PantryItem = {
-        id: crypto.randomUUID(),
-        name: normalised,
-        addedAt: new Date().toISOString(),
-        low: true,
-        category: category && VALID_CATS.has(category) ? category : inferCategory(normalised),
-      };
-      return [item, ...prev];
-    });
-  }, [setValue]);
+  const addItem = useCallback((name: string, category?: PantryItem["category"]) => {
+    setStock(name, false, category);
+  }, [setStock]);
+
+  const addItemLow = useCallback((name: string) => {
+    setStock(name, true);
+  }, [setStock]);
 
   const removeItem = useCallback((id: string) => {
     setValue(prev => prev.filter(i => i.id !== id));

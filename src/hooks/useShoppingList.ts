@@ -62,9 +62,13 @@ export function useShoppingList() {
     const clean = name.trim();
     if (!clean) return;
     const key = normalizeForMatch(clean);
-    const isNew = !list.some(i => normalizeForMatch(i.name) === key);
+    if (!key) return;
     setValue(prev => {
-      if (prev.some(i => normalizeForMatch(i.name) === key)) return prev;
+      const existing = prev.find(i => normalizeForMatch(i.name) === key);
+      if (existing) {
+        if (existing.manual && !existing.checked) return prev;
+        return prev.map(i => i.id === existing.id ? { ...i, manual: true, checked: false } : i);
+      }
       const item: ShoppingItem = {
         id: crypto.randomUUID(),
         name: clean.charAt(0).toUpperCase() + clean.slice(1),
@@ -75,8 +79,8 @@ export function useShoppingList() {
       };
       return [item, ...prev];
     });
-    if (isNew) addToPantryLow(clean);
-  }, [list, setValue, addToPantryLow]);
+    addToPantryLow(clean);
+  }, [setValue, addToPantryLow]);
 
   // Add selected ingredients from a recipe. An ingredient used more than once in
   // the same recipe (e.g. garam masala in marinade + sauce) is summed into a
@@ -121,7 +125,7 @@ export function useShoppingList() {
       }
       return next;
     });
-    // Mirror ingredients to pantry as low — no-op if already in pantry.
+    // Mark matching pantry entries low, creating them when needed.
     for (const { name } of entries) {
       addToPantryLow(cleanForPantry(name));
     }
@@ -168,13 +172,15 @@ export function useShoppingList() {
     setValue(prev => prev.map(i => i.id === id ? { ...i, category } : i));
   }, [setValue]);
 
-  // Un-marking low removes the line only if it's a pure pantry item still unbought
-  // (never yank a recipe-sourced or already-checked line).
+  // Clearing the pantry flag only removes the reason supplied by the pantry.
   const removeFromPantry = useCallback((name: string) => {
     const key = normalizeForMatch(name);
-    setValue(prev => prev.filter(i =>
-      !(normalizeForMatch(i.name) === key && i.fromPantry && i.sources.length === 0 && !i.checked)
-    ));
+    if (!key) return;
+    setValue(prev => prev.flatMap(item => {
+      if (!item.fromPantry || normalizeForMatch(item.name) !== key) return [item];
+      if (!item.manual && item.sources.length === 0 && !item.checked) return [];
+      return [{ ...item, fromPantry: false }];
+    }));
   }, [setValue]);
 
   const removeItem = useCallback((id: string) => {

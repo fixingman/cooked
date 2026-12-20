@@ -111,6 +111,8 @@ Sync: favourites/history/recipe-states/settings are last-write-wins too (`useSyn
 `useDropboxImage(path)` — resolves `/images/[id].jpg` → 4h cached Dropbox temp URL
 `useUserRecipes` — `addRecipe` (upsert by id), `removeRecipe`, `getUserRecipe(slug)`
 `usePantry` + `useShoppingList` — pantry↔shopping coordination is done inline in `PantryModal` (toggle low on the same `usePantry` instance that renders, then call `addFromPantry`/`removeFromPantry`). NOTE: `useDropboxSync` state is per-instance — don't toggle one surface from a different hook instance than the one rendering, or the UI won't update.
+
+Manual and recipe additions mark matching pantry entries low. Checking off a shopping entry marks the pantry ingredient stocked. Both use normalized ingredient names. Clearing a pantry flag removes shopping lines created solely by the pantry and preserves manual and recipe sources.
 `useServingsScale` — scale factor for ingredient quantities
 `useRecipeFilter` — filter reducer: query/category/dietary/sort/viewMode
 
