@@ -4,10 +4,17 @@ import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useSyncedCollection } from "@/hooks/useSyncedCollection";
 import { inferCategory, CATEGORY_ORDER } from "@/data/ingredientCategories";
 import { cleanForPantry, normalizeForMatch } from "@/lib/ingredientUtils";
+import { dedupePantryItems, resolvePantryStock } from "@/lib/pantryMerge";
 import type { PantryItem } from "@/types/pantry";
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
 const FRESH_PREFIX = /^(fresh|baby|young)\s+/i;
+
+function changeStock(item: PantryItem, low: boolean, now: string): PantryItem {
+  const previous = Date.parse(item.stockUpdatedAt ?? item.updatedAt ?? item.addedAt);
+  const stockUpdatedAt = previous >= Date.parse(now) ? new Date(previous + 1).toISOString() : now;
+  return { ...item, low, stockUpdatedAt };
+}
 
 export function usePantry() {
   const { getValidAccessToken } = useDropboxAuth();
@@ -17,6 +24,8 @@ export function usePantry() {
     dropboxPath:     "/pantry.json",
     localStorageKey: "cooked-pantry",
     getValidAccessToken,
+    resolve: resolvePantryStock,
+    postMerge: dedupePantryItems,
   });
 
   // Migrate stale categories on load:
@@ -38,23 +47,29 @@ export function usePantry() {
       return false;
     }
     if (!items.some(needsMigration)) return;
-    setValue(prev => prev.map(i => needsMigration(i) ? { ...i, category: inferCategory(i.name) } : i));
+    setValue(prev => prev.map(i => needsMigration(i) ? {
+      ...i,
+      category: inferCategory(i.name),
+      stockUpdatedAt: i.stockUpdatedAt ?? i.updatedAt ?? i.addedAt,
+    } : i));
   }, [items, setValue]);
 
   const setStock = useCallback((name: string, low: boolean, category?: PantryItem["category"]) => {
     const clean = cleanForPantry(name);
     const key = normalizeForMatch(name);
     if (!key) return;
+    const now = new Date().toISOString();
     setValue(prev => {
       if (prev.some(i => normalizeForMatch(i.name) === key)) {
         return prev.map(i =>
-          normalizeForMatch(i.name) === key && Boolean(i.low) !== low ? { ...i, low } : i
+          normalizeForMatch(i.name) === key && Boolean(i.low) !== low ? changeStock(i, low, now) : i
         );
       }
       return [{
         id: crypto.randomUUID(),
         name: clean,
-        addedAt: new Date().toISOString(),
+        addedAt: now,
+        stockUpdatedAt: now,
         category: category && VALID_CATS.has(category) ? category : inferCategory(clean),
         low,
       }, ...prev];
@@ -74,25 +89,37 @@ export function usePantry() {
   }, [setValue]);
 
   const toggleLow = useCallback((id: string) => {
-    setValue(prev => prev.map(i => i.id === id ? { ...i, low: !i.low } : i));
+    const now = new Date().toISOString();
+    setValue(prev => prev.map(i => i.id === id ? changeStock(i, !i.low, now) : i));
   }, [setValue]);
 
   const updateCategory = useCallback((id: string, category: PantryItem["category"]) => {
-    setValue(prev => prev.map(i => i.id === id ? { ...i, category } : i));
+    setValue(prev => prev.map(i => i.id === id && i.category !== category ? {
+      ...i,
+      category,
+      stockUpdatedAt: i.stockUpdatedAt ?? i.updatedAt ?? i.addedAt,
+    } : i));
   }, [setValue]);
 
-  // Merge an imported list, deduplicating by name
+  // Keep existing entries and accept at most one imported entry per ingredient.
   const importItems = useCallback((incoming: PantryItem[]) => {
     setValue(prev => {
-      const existingNames = new Set(prev.map(i => i.name.toLowerCase()));
-      const fresh = incoming
-        .filter(i => !existingNames.has(i.name.toLowerCase()))
-        .map(i => ({
-          ...i,
+      const existingNames = new Set(prev.map(i => normalizeForMatch(i.name)));
+      const now = new Date().toISOString();
+      const fresh: PantryItem[] = [];
+      for (const item of incoming) {
+        const key = normalizeForMatch(item.name);
+        if (!key || existingNames.has(key)) continue;
+        existingNames.add(key);
+        fresh.push({
           id: crypto.randomUUID(),
-          addedAt: i.addedAt ?? new Date().toISOString(),
-          category: i.category ?? inferCategory(i.name),
-        }));
+          name: item.name.trim(),
+          addedAt: item.addedAt ?? now,
+          category: item.category ?? inferCategory(item.name),
+          low: item.low,
+          stockUpdatedAt: now,
+        });
+      }
       return [...fresh, ...prev];
     });
   }, [setValue]);

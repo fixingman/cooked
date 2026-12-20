@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.3",
+    date: "2026-12-20",
+    notes: [
+      "Pantry combines matching ingredients added on different devices and keeps the latest stock status.",
+      "Clearing Running low in Pantry also removes the matching item from Shopping.",
+    ],
+  },
+  {
     version: "0.36.2",
     date: "2026-12-20",
     notes: [

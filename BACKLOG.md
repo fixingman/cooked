@@ -210,3 +210,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Refresh imported recipes (Settings → Sync): manual, no-AI re-read of URL imports with before/after review; user edits preserved; `PARSER_VERSION` stamp | 0.34.0 |
 | Step timers + oven temperatures read from step text (incl. old recipes); Thermomix reverse/Turbo/Dough/accessories + settings read from recipe text, AI guesses labelled; last-write-wins for favourites/history/states/settings; Notion tables + pagination; blocked-site → Paste tab | 0.35.0 |
 | Pantry stock follows manual and recipe shopping additions and checkoff, using shared ingredient matching | 0.36.2 |
+| Pantry combines matching ingredients during Dropbox sync and keeps the latest stock status. Clearing the low flag removes matching shopping lines | 0.36.3 |

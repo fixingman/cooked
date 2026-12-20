@@ -38,6 +38,7 @@ export function useSyncedCollection<T extends Syncable>({
     localStorageKey,
     defaultValue,
     getValidAccessToken,
+    onRemoteOnly: postMerge ? remote => postMerge(norm(remote)) : undefined,
     merge: (local, remote) => {
       const merged = mergeLww(norm(local), norm(remote), Date.now(), resolve);
       return postMerge ? postMerge(merged) : merged;

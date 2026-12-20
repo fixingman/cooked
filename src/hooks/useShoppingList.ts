@@ -172,15 +172,11 @@ export function useShoppingList() {
     setValue(prev => prev.map(i => i.id === id ? { ...i, category } : i));
   }, [setValue]);
 
-  // Clearing the pantry flag only removes the reason supplied by the pantry.
+  // Marking an ingredient stocked in the pantry clears its shopping line.
   const removeFromPantry = useCallback((name: string) => {
     const key = normalizeForMatch(name);
     if (!key) return;
-    setValue(prev => prev.flatMap(item => {
-      if (!item.fromPantry || normalizeForMatch(item.name) !== key) return [item];
-      if (!item.manual && item.sources.length === 0 && !item.checked) return [];
-      return [{ ...item, fromPantry: false }];
-    }));
+    setValue(prev => prev.filter(item => normalizeForMatch(item.name) !== key));
   }, [setValue]);
 
   const removeItem = useCallback((id: string) => {

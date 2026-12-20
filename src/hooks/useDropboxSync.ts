@@ -9,6 +9,7 @@ interface UseDropboxSyncOptions<T> {
   getValidAccessToken: () => Promise<string | null>;
   // Called when both local and remote data exist. If omitted, remote wins.
   merge?:              (local: T, remote: T) => T;
+  onRemoteOnly?:       (remote: T) => T;
 }
 
 const RESYNC_MS = 15 * 60 * 1000;
@@ -51,6 +52,7 @@ export function useDropboxSync<T>({
   defaultValue,
   getValidAccessToken,
   merge,
+  onRemoteOnly,
 }: UseDropboxSyncOptions<T>) {
   const [value, setValueState] = useState<T>(() => {
     if (typeof window === "undefined") return defaultValue;
@@ -113,12 +115,13 @@ export function useDropboxSync<T>({
           // Merge local additions into remote rather than overwriting
           const resolved = local !== null && mergeRef.current
             ? mergeRef.current(local, parsed)
-            : parsed;
+            : onRemoteOnly?.(parsed) ?? parsed;
 
           valueRef.current = resolved;
           setValueState(resolved);
           const resolvedStr = JSON.stringify(resolved);
           localStorage.setItem(localStorageKey, resolvedStr);
+          window.dispatchEvent(new CustomEvent(`cooked-ls:${localStorageKey}`, { detail: resolved }));
 
           // Push merged result back if it differs from remote (local had new items)
           if (resolvedStr !== remote) {

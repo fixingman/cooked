@@ -40,24 +40,24 @@ describe("pantry and shopping stock changes", () => {
 
     useShoppingList().toggleChecked(shoppingItem.id);
     expect(stores["/shopping-list.json"]).toEqual([]);
-    expect(stores["/pantry.json"]).toEqual([{ ...pantryItem, low: false }]);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryItem.id, name: pantryItem.name, low: false }]);
   });
 
   it("updates the existing stock entry for manual and recipe adds without duplicates", () => {
     usePantry().addItem("Onion");
     const [pantryItem] = stores["/pantry.json"];
     useShoppingList().addManual("Onion, chopped");
-    expect(stores["/pantry.json"]).toEqual([{ ...pantryItem, low: true }]);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryItem.id, name: pantryItem.name, low: true }]);
 
     usePantry().addItem("Onion");
     useShoppingList().addFromRecipe([
       { id: "ingredient", name: "Diced onion", quantity: 2, unit: "" },
     ], "soup", "Soup");
     expect(stores["/shopping-list.json"]).toHaveLength(1);
-    expect(stores["/pantry.json"]).toEqual([{ ...pantryItem, low: true }]);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryItem.id, name: pantryItem.name, low: true }]);
 
     useShoppingList().toggleChecked(stores["/shopping-list.json"][0].id);
-    expect(stores["/pantry.json"]).toEqual([{ ...pantryItem, low: false }]);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryItem.id, name: pantryItem.name, low: false }]);
   });
 
   it("adds a missing recipe ingredient as low", () => {
@@ -75,20 +75,19 @@ describe("pantry and shopping stock changes", () => {
     expect(stores["/pantry.json"]).toMatchObject([{ name: "Onion", low: true }]);
   });
 
-  it("clearing a pantry flag preserves independent manual and recipe shopping entries", () => {
-    useShoppingList().addManual("Onion");
-    useShoppingList().addFromRecipe([
+  it("clearing pantry low removes matching manual, recipe, and pantry shopping lines", () => {
+    const shopping = useShoppingList();
+    shopping.addManual("Onion");
+    shopping.addFromRecipe([
       { id: "ingredient", name: "Carrot", quantity: 2, unit: "" },
     ], "soup", "Soup");
-    const shopping = useShoppingList();
-    for (const name of ["Onion", "Carrot", "Rice"]) shopping.addFromPantry(name);
-    shopping.addFromPantry("Garlic");
-    shopping.addManual("Diced garlic");
-    for (const name of ["Onion", "Carrot", "Rice", "Garlic"]) shopping.removeFromPantry(name);
-    expect(stores["/shopping-list.json"]).toMatchObject([
-      { name: "Garlic", fromPantry: false, manual: true },
-      { name: "Carrot", fromPantry: false, sources: [{ recipeId: "soup" }] },
-      { name: "Onion", fromPantry: false, manual: true },
-    ]);
+    shopping.addFromPantry("Rice");
+    shopping.addManual("Garlic");
+
+    for (const name of ["Onion, chopped", "Carrot", "Rice"]) {
+      shopping.removeFromPantry(name);
+    }
+
+    expect(stores["/shopping-list.json"]).toMatchObject([{ name: "Garlic" }]);
   });
 });
