@@ -68,3 +68,23 @@ export function pantryMatchCount(recipe: Recipe, pantryNames: Set<string>): numb
     ing => pantryNames.has(normalizeForMatch(ing.name))
   ).length;
 }
+
+/** How many top-ranked recipes take turns as the homepage highlight. */
+const FEATURED_POOL = 5;
+
+/**
+ * The highlight rotates daily through the best `FEATURED_POOL` of an already-ranked list, skipping
+ * anything cooked in the last 3 days. Stable within a calendar day (LOCAL date, not UTC) so it
+ * doesn't flicker between visits.
+ */
+export function pickFeatured(ranked: Recipe[], states: RankSignals["states"], now: Date): Recipe | null {
+  const cutoff = now.getTime() - 3 * 86_400_000;
+  const fresh = ranked.filter((r) => {
+    const last = states.find((s) => s.recipeId === r.id)?.cookedAt?.slice(-1)[0];
+    return !last || new Date(last).getTime() < cutoff;
+  });
+  const pool = (fresh.length ? fresh : ranked).slice(0, FEATURED_POOL);
+  if (!pool.length) return null;
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  return pool[day % pool.length];
+}

@@ -9,6 +9,8 @@ import { ImagePickerModal } from "@/components/recipe-detail/ImagePickerModal";
 import { ServingsAdjuster } from "@/components/recipe-detail/ServingsAdjuster";
 import { IngredientList } from "@/components/recipe-detail/IngredientList";
 import { SubstituteSheet } from "@/components/recipe-detail/SubstituteSheet";
+import { swapIngredient } from "@/lib/ingredientSwap";
+import type { Substitute } from "@/lib/recipeEnrichment";
 import { InstructionSteps } from "@/components/recipe-detail/InstructionSteps";
 import { StartCookingButton } from "@/components/recipe-detail/StartCookingButton";
 import { NutritionPanel } from "@/components/recipe-detail/NutritionPanel";
@@ -156,7 +158,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(false);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout>>();
-  const { removeRecipe } = useUserRecipes();
+  const { removeRecipe, updateRecipe } = useUserRecipes();
   const { addEntry, deleteLastEntry, deleteRecipeHistory } = useCookingHistory();
   const { deleteState, markCooked, unmarkCooked, hasCooked, getState } = useRecipeStates();
   const { settings } = useSettings();
@@ -169,6 +171,34 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const [showAddToList, setShowAddToList] = useState(false);
   const [listAdded, setListAdded] = useState(false);
   const [subIngredient, setSubIngredient] = useState<Ingredient | null>(null);
+  // Last applied swap, so a toast can undo it (the ingredient list + editedFields as they were).
+  const [swapUndo, setSwapUndo] = useState<{ label: string; ingredients: Ingredient[]; editedFields: string[] | undefined } | null>(null);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  function handleApplySubstitute(sub: Substitute) {
+    if (!subIngredient) return;
+    const patch = swapIngredient(recipe, subIngredient.id, sub);
+    if (!patch) { setSubIngredient(null); return; }
+    const before = { ingredients: recipe.ingredients, editedFields: recipe.editedFields };
+    setRecipe(r => ({ ...r, ...patch }));
+    updateRecipe(recipe.id, patch);
+    const newName = patch.ingredients.find(i => i.id === subIngredient.id)?.name ?? sub.name;
+    setSwapUndo({ label: `${subIngredient.name} → ${newName}`, ...before });
+    clearTimeout(swapTimerRef.current);
+    swapTimerRef.current = setTimeout(() => setSwapUndo(null), 7000);
+    setSubIngredient(null);
+  }
+
+  function handleUndoSwap() {
+    if (!swapUndo) return;
+    clearTimeout(swapTimerRef.current);
+    const restore = { ingredients: swapUndo.ingredients, editedFields: swapUndo.editedFields };
+    setRecipe(r => ({ ...r, ...restore }));
+    updateRecipe(recipe.id, restore);
+    setSwapUndo(null);
+  }
+
+  useEffect(() => () => clearTimeout(swapTimerRef.current), []);
 
   const cooked = hasCooked(recipe.id);
   const state = getState(recipe.id);
@@ -435,8 +465,30 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
             recipeTitle={recipe.title}
             cuisine={recipe.cuisine}
             dietaryPreferences={settings.dietaryPreferences}
+            onApply={isUserRecipe ? handleApplySubstitute : undefined}
             onClose={() => setSubIngredient(null)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Undo ingredient swap toast */}
+      <AnimatePresence>
+        {swapUndo && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-[90vw]"
+          >
+            <span className="truncate">Swapped {swapUndo.label}</span>
+            <button
+              onClick={handleUndoSwap}
+              className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
+            >
+              Undo
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
 

@@ -5,7 +5,8 @@ import { TimeGreeting } from "@/components/home/TimeGreeting";
 import { AIPromptBar } from "@/components/home/AIPromptBar";
 import { PantryWidget } from "@/components/home/PantryWidget";
 import { ForYouSection } from "@/components/home/ForYouSection";
-import { FeaturedHero } from "@/components/home/FeaturedHero";
+import { HomeHighlight, HIGHLIGHT_COUNT } from "@/components/home/HomeHighlight";
+import { Flame } from "lucide-react";
 import { MealTimeSection } from "@/components/home/MealTimeSection";
 import { ContinueCooking } from "@/components/home/ContinueCooking";
 import { GettingStartedSection } from "@/components/home/GettingStartedSection";
@@ -15,7 +16,7 @@ import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
 import { usePantry } from "@/hooks/usePantry";
 import { useSettings } from "@/hooks/useSettings";
-import { rankRecipes, hasEnoughSignal, pantryMatchCount } from "@/lib/rankRecipes";
+import { rankRecipes, hasEnoughSignal, pantryMatchCount, pickFeatured } from "@/lib/rankRecipes";
 import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { RankSignals } from "@/lib/rankRecipes";
 import type { MealTime } from "@/types/recipe";
@@ -104,13 +105,17 @@ export default function HomePage() {
   const carousels = useMemo(() => {
     const used = new Set<string>();
 
-    // 1. Featured hero — top-ranked for current meal time, falls back to overall top
+    // 1. Highlight — the top picks for this meal time (else overall), opening on today's rotation
     const mealMatches = rankRecipes(
       allRecipes.filter(r => r.mealTimes.includes(primary.mealTime)),
       signals
     );
-    const featured = mealMatches[0] ?? rankRecipes(allRecipes, signals)[0] ?? null;
+    const ranked = mealMatches.length ? mealMatches : rankRecipes(allRecipes, signals);
+    const featured = pickFeatured(ranked, states, new Date());
     if (featured) used.add(featured.id);
+    const top = ranked.slice(0, HIGHLIGHT_COUNT);
+    const start = Math.max(0, top.findIndex(r => r.id === featured?.id));
+    const highlights = [...top.slice(start), ...top.slice(0, start)];
 
     // 2. In Your List (wantToCook)
     const wantToCookIds = new Set(states.filter(s => s.wantToCook).map(s => s.recipeId));
@@ -170,7 +175,7 @@ export default function HomePage() {
         })()
       : [];
 
-    return { featured, readyToCook, wantToCook, primaryRecipes, untriedFavourites, secondaryRecipes, forYou };
+    return { highlights, readyToCook, wantToCook, primaryRecipes, untriedFavourites, secondaryRecipes, forYou };
   }, [allRecipes, primary.mealTime, secondary.mealTime, signals, pantryNames, favouriteIds, hasCooked, states]);
 
   function handleInspire() {
@@ -184,7 +189,13 @@ export default function HomePage() {
         <BookmarkletHandler onOpen={(url, text) => setBookmarkletImport({ open: true, url, text })} />
         <ShareHandler onOpen={(url) => setShareImport({ open: true, url })} />
       </Suspense>
-      <TimeGreeting />
+      <div className="flex items-start justify-between gap-4">
+        <TimeGreeting />
+        <p className="hidden md:flex items-center gap-2 shrink-0 font-display font-semibold text-ink-900 text-2xl tracking-tight">
+          <Flame size={20} className="text-saffron-500" strokeWidth={2.2} />
+          Cooked
+        </p>
+      </div>
       <div ref={aiPromptRef}>
         <AIPromptBar />
       </div>
@@ -194,12 +205,10 @@ export default function HomePage() {
           onInspire={handleInspire}
         />
       )}
-      {mounted && carousels.featured && (
-        <FeaturedHero recipe={carousels.featured} label={primary.heroLabel} />
+      {mounted && carousels.highlights.length > 0 && (
+        <HomeHighlight picks={carousels.highlights} label={primary.heroLabel} />
       )}
-      <div className={mounted && carousels.featured ? "-mt-4" : ""}>
-        <PantryWidget />
-      </div>
+      <PantryWidget />
       {mounted && !isSparse && (
         <>
           <MealTimeSection

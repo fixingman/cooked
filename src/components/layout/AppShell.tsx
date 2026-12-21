@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen min-h-dvh">
       <SideNav />
-      <main className="flex-1 min-w-0 pb-nav-h md:pb-safe-bottom pt-safe-top">
+      <main className="flex-1 min-w-0 overflow-x-clip pb-nav-h md:pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-safe-top">
         {children}
       </main>
       <BottomNav />

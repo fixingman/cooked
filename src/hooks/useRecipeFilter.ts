@@ -9,6 +9,8 @@ export type CategoryFilter =
   | "quick" | "soup" | "pasta" | "bake" | "salad" | "thermomix" | "freezable"
   // Diet
   | "vegetarian" | "vegan" | "gluten-free" | "dairy-free" | "high-protein"
+  // Difficulty (any of the selected levels matches)
+  | "easy" | "medium" | "hard"
   // My list
   | "want-to-cook" | "cooked";
 export type SortOption = "none" | "rating" | "time" | "difficulty";

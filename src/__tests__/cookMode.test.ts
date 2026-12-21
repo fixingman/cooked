@@ -646,3 +646,74 @@ describe("HTML entities in scraped text", () => {
     expect(r?.authorName).toBe("Tommy Myllymäki");
   });
 });
+
+import { normalizeRecipeText } from "@/lib/syncNormalize";
+
+describe("entity clean-up of stored recipes and attribute URLs", () => {
+  it("decodes an og:image attribute URL's query string", () => {
+    expect(decodeEntities("https://cdn.example.com/p.jpg?w=800&amp;h=600&amp;q=80")).toBe("https://cdn.example.com/p.jpg?w=800&h=600&q=80");
+  });
+  it("normalizeRecipeText fixes title/description/author/notes and keeps untouched recipes identical", () => {
+    const clean = { id: "a", title: "Soup", description: "Fine", authorName: "Cook" };
+    const dirty = { id: "b", title: "Fish &amp; chips", description: "&quot;Crisp&quot;", authorName: "M&auml;ki", chefNotes: "Use &frac12; tsp", steps: [1] };
+    const [a, b] = normalizeRecipeText<typeof dirty & typeof clean>([clean, dirty]);
+    expect(a).toBe(clean); // same object — no needless re-render / rewrite
+    expect(b).toMatchObject({ id: "b", title: "Fish & chips", description: '"Crisp"', authorName: "Mäki", chefNotes: "Use ½ tsp", steps: [1] });
+    expect(b).not.toBe(dirty);
+  });
+  it("normalizeRecipeText drops non-objects and tolerates missing fields", () => {
+    expect(normalizeRecipeText<{ id: string; title?: string }>(["x", null, 3, { id: "ok" }] as unknown[])).toEqual([{ id: "ok" }]);
+  });
+});
+
+import { swapIngredient } from "@/lib/ingredientSwap";
+
+describe("ingredient substitution (F-12b)", () => {
+  const mkIng = (id: string, name: string, extra: Partial<Ingredient> = {}): Ingredient => ({ id, name, quantity: 500, unit: "g", ...extra });
+  const recipe = { id: "r1", ingredients: [mkIng("a", "ground pork"), mkIng("b", "fish sauce")], editedFields: undefined } as unknown as Recipe;
+
+  it("renames in place, keeps quantity/unit, matches the row's casing and marks ingredients edited", () => {
+    const p = swapIngredient(recipe, "a", { name: "Ground chicken", ratio: "1:1", note: "Leaner." })!;
+    expect(p.ingredients[0]).toMatchObject({ id: "a", name: "ground chicken", quantity: 500, unit: "g", substitution: { from: "ground pork", note: "Leaner." } });
+    expect(p.ingredients[0].substitution?.ratio).toBeUndefined(); // "1:1" is not worth showing
+    expect(p.ingredients[1]).toBe(recipe.ingredients[1]);
+    expect(p.editedFields).toEqual(["ingredients"]);
+  });
+  it("keeps a non-1:1 ratio for display and keeps the ORIGINAL name across repeated swaps", () => {
+    const first = swapIngredient(recipe, "a", { name: "Crumbled tofu (firm)", ratio: "¾ cup per 500g", note: "" })!;
+    expect(first.ingredients[0].substitution).toEqual({ from: "ground pork", ratio: "¾ cup per 500g" });
+    const second = swapIngredient({ ...recipe, ingredients: first.ingredients, editedFields: first.editedFields } as Recipe, "a", { name: "Ground turkey", ratio: "1:1", note: "" })!;
+    expect(second.ingredients[0].substitution?.from).toBe("ground pork");
+    expect(second.editedFields).toEqual(["ingredients"]);
+  });
+  it("does not lower-case acronyms/proper starts and returns null for unknown ids", () => {
+    expect(swapIngredient(recipe, "b", { name: "MSG", ratio: "", note: "" })!.ingredients[1].name).toBe("MSG");
+    expect(swapIngredient(recipe, "zzz", { name: "x", ratio: "", note: "" })).toBeNull();
+  });
+  it("a swapped ingredient still attaches to steps that use its original name", () => {
+    const swapped = swapIngredient(recipe, "a", { name: "Ground chicken", ratio: "1:1", note: "" })!.ingredients;
+    const match = buildStepMatcher(swapped);
+    expect(match("Brown the ground pork in a hot pan").map(i => i.id)).toContain("a");
+    expect(match("Stir in the ground chicken").map(i => i.id)).toContain("a");
+    expect(match("Add the fish sauce").map(i => i.id)).toEqual(["b"]);
+  });
+});
+
+import { pickFeatured } from "@/lib/rankRecipes";
+
+describe("homepage highlight rotation", () => {
+  const list = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id }) as Recipe);
+  const day = (d: number, h = 12) => new Date(2026, 11, d, h);
+
+  it("is stable within a day, changes the next, and only uses the top 5", () => {
+    expect(pickFeatured(list, [], day(21, 0))).toBe(pickFeatured(list, [], day(21, 23)));
+    const week = [21, 22, 23, 24, 25].map((d) => pickFeatured(list, [], day(d))!.id);
+    expect(week.slice().sort()).toEqual(["a", "b", "c", "d", "e"]);
+  });
+  it("skips recently cooked, but still shows something if all were", () => {
+    const cooked = (id: string) => ({ recipeId: id, wantToCook: false, cookedAt: [day(20).toISOString()] });
+    for (const d of [21, 22]) expect(pickFeatured(list.slice(0, 2), [cooked("a")], day(d))!.id).toBe("b");
+    expect(pickFeatured(list.slice(0, 1), [cooked("a")], day(21))!.id).toBe("a");
+    expect(pickFeatured([], [], day(21))).toBeNull();
+  });
+});

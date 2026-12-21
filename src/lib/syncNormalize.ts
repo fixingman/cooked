@@ -6,6 +6,7 @@
 // is read back correctly instead of crashing.
 import type { CookingHistoryEntry, RecipeState } from "@/types/recipe";
 import type { Syncable } from "@/lib/syncMerge";
+import { decodeEntities } from "@/lib/htmlEntities";
 
 export interface FavouriteItem extends Syncable {
   id: string; // recipe id
@@ -55,6 +56,39 @@ export function normalizeStates(raw: unknown[]): StateItem[] {
     if (seen.has(id)) continue;
     seen.add(id);
     out.push({ ...s, id });
+  }
+  return out;
+}
+
+/**
+ * Recipes saved before HTML entities were decoded at import carry literal "&quot;" / "&amp;" in
+ * their title, description and author. Decode them on every read (lazy migration — nothing is
+ * rewritten until the recipe is next saved) so every screen shows clean text, not just the ones
+ * that remember to decode. Objects that need no change are returned as-is.
+ */
+const STARTER_PHOTO = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=800&q=80`;
+/** Starter photos that were wrong (a curry for Shakshuka) or are gone (Greek Salad); libraries seeded earlier still hold them. */
+const REPLACED_PHOTOS: Record<string, string> = {
+  [STARTER_PHOTO("photo-1588166524941-3bf61a9c41db")]: STARTER_PHOTO("photo-1582492710145-d723e0a219f8"),
+  [STARTER_PHOTO("photo-1540189549336-e6e99eb4b1a0")]: STARTER_PHOTO("photo-1657195721656-8254f104f289"),
+};
+
+export function normalizeRecipeText<T extends { title?: unknown; description?: unknown; authorName?: unknown; chefNotes?: unknown; heroImageUrl?: unknown }>(raw: unknown[]): T[] {
+  const out: T[] = [];
+  for (const v of raw) {
+    if (!isRecord(v)) continue;
+    const r = v as unknown as T;
+    let patch: Record<string, string> | null = null;
+    for (const k of ["title", "description", "authorName", "chefNotes"] as const) {
+      const val = r[k];
+      if (typeof val === "string" && val.includes("&")) {
+        const decoded = decodeEntities(val);
+        if (decoded !== val) (patch ??= {})[k] = decoded;
+      }
+    }
+    const photo = typeof r.heroImageUrl === "string" ? REPLACED_PHOTOS[r.heroImageUrl] : undefined;
+    if (photo) (patch ??= {}).heroImageUrl = photo;
+    out.push(patch ? { ...r, ...patch } : r);
   }
   return out;
 }

@@ -1,5 +1,6 @@
 export const maxDuration = 15;
 
+import { decodeEntities } from "@/lib/htmlEntities";
 import { buildImageQuery } from "@/lib/imageUtils";
 
 const DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
@@ -28,7 +29,7 @@ async function fetchSourceImageUrl(url: string): Promise<string | null> {
     if (ldMatch) return ldMatch[1];
     const ogMatch = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i)
                 ?? html.match(/<meta[^>]+content="([^"]+)"[^>]+property="og:image"/i);
-    if (ogMatch) return ogMatch[1];
+    if (ogMatch) return decodeEntities(ogMatch[1]); // attribute value: "&amp;" in the query string
   } catch {}
   return null;
 }

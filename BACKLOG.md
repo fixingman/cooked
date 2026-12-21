@@ -19,6 +19,7 @@
 | F-10 | Bookmarklet / Web Share Target — one-click capture | ✅ Shipped | 0.20.16 |
 | F-11 | Collections / Folders — named recipe groups | 🔴 Not started | — |
 | F-12 | Ingredient Substitution (AI) — swap icon → Haiku suggestions | ✅ Shipped | 0.26.0 |
+| F-12b | Apply a substitute to the recipe (confirm + undo, permanent) | ✅ Shipped | 0.37.0 |
 | F-13 | Branding — custom app icon, wordmark, visual delight | ✅ Shipped | 0.27.1 |
 | F-14 | AI recipe creation — FlavorGraph pairings, GeneratedRecipeModal | ✅ Shipped | 0.22.0 |
 | F-16 | Apple home-hub app — kitchen display companion (curiosity, not urgent) | 🔴 Not started | — |
@@ -211,3 +212,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Step timers + oven temperatures read from step text (incl. old recipes); Thermomix reverse/Turbo/Dough/accessories + settings read from recipe text, AI guesses labelled; last-write-wins for favourites/history/states/settings; Notion tables + pagination; blocked-site → Paste tab | 0.35.0 |
 | Pantry stock follows manual and recipe shopping additions and checkoff, using shared ingredient matching | 0.36.2 |
 | Pantry combines matching ingredients during Dropbox sync and keeps the latest stock status. Clearing the low flag removes matching shopping lines | 0.36.3 |
+| Home highlight carousel (top picks, swipeable) + desktop floating bottom dock | 0.37.0 |

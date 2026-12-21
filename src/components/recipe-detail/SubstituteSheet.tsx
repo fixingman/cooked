@@ -10,6 +10,8 @@ interface SubstituteSheetProps {
   recipeTitle: string;
   cuisine?: string;
   dietaryPreferences: string[];
+  /** When given, suggestions can be applied to the recipe (asks to confirm first). */
+  onApply?: (sub: Substitute) => void;
   onClose: () => void;
 }
 
@@ -19,8 +21,9 @@ type State =
   | { phase: "empty" }
   | { phase: "error" };
 
-export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPreferences, onClose }: SubstituteSheetProps) {
+export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPreferences, onApply, onClose }: SubstituteSheetProps) {
   const [state, setState] = useState<State>({ phase: "loading" });
+  const [confirming, setConfirming] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,19 +115,58 @@ export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPrefe
 
           {state.phase === "results" && (
             <ul className="space-y-2.5">
-              {state.subs.map((s, i) => (
-                <li key={i} className="bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-medium text-ink-900">{s.name}</span>
-                    {s.ratio && (
-                      <span className="text-xs text-ink-500 tabular-nums shrink-0 bg-parchment-100 border border-parchment-300 rounded-chip px-2 py-0.5">
-                        {s.ratio}
-                      </span>
-                    )}
-                  </div>
-                  {s.note && <p className="text-xs text-ink-500 mt-1 leading-relaxed">{s.note}</p>}
-                </li>
-              ))}
+              {state.subs.map((s, i) => {
+                const body = (
+                  <>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-medium text-ink-900">{s.name}</span>
+                      {s.ratio && (
+                        <span className="text-xs text-ink-500 tabular-nums shrink-0 bg-parchment-100 border border-parchment-300 rounded-chip px-2 py-0.5">
+                          {s.ratio}
+                        </span>
+                      )}
+                    </div>
+                    {s.note && <p className="text-xs text-ink-500 mt-1 leading-relaxed">{s.note}</p>}
+                  </>
+                );
+                const cardClass = "w-full text-left bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3";
+                if (!onApply) return <li key={i} className={cardClass}>{body}</li>;
+                if (confirming === i) {
+                  return (
+                    <li key={i} className={`${cardClass} border-saffron-400`}>
+                      {body}
+                      <p className="text-sm text-ink-700 mt-3">
+                        Replace <span className="font-medium">{ingredient.name}</span> with <span className="font-medium">{s.name}</span> in this recipe?
+                      </p>
+                      <div className="flex gap-2 mt-2.5">
+                        <button
+                          onClick={() => onApply(s)}
+                          className="flex-1 bg-saffron-500 hover:bg-saffron-600 text-white text-sm font-medium rounded-lg py-2 transition-colors"
+                        >
+                          Replace
+                        </button>
+                        <button
+                          onClick={() => setConfirming(null)}
+                          className="px-4 text-sm text-ink-500 hover:text-ink-900 rounded-lg transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={i}>
+                    <button
+                      onClick={() => setConfirming(i)}
+                      className={`${cardClass} hover:border-saffron-400 hover:bg-parchment-200/70 transition-colors`}
+                      aria-label={`Use ${s.name} instead of ${ingredient.name}`}
+                    >
+                      {body}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

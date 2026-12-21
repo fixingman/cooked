@@ -16,6 +16,7 @@
 | YouTube import | unit (`isYouTubeUrl`, `extractVideoId`) | ✅ | Route itself manual |
 | Cook mode — step nav, timer, swipe | unit + browser | ✅ (v0.33.0) | `src/__tests__/cookMode.test.ts` + headless Chromium script (resume after reload, timer persisted with absolute end time, other-step timer strip + alert, finish clears session). Swipe + audible chime/vibration still manual. |
 | Cook mode — ingredient matching / units / groups / optional | unit + browser | ✅ (v0.33.0) | Ambiguous "oil" → no chip; imperial 454 g → 1 lb; All-ingredients sheet |
+| Apply ingredient substitute (confirm, persist, undo, cook-mode alias) | unit + browser | ✅ (v0.37.0) | Substitutes API mocked in the browser run; real AI suggestions untested here |
 | Cook mode — recipe with no steps | browser | ✅ (v0.33.0) | Explanation page; Start bar hidden |
 | Step timers/temperatures from text (EN/sv/de, °F, ranges) | unit + browser | ✅ (v0.35.0) | Old recipes get them at runtime |
 | Thermomix notation parsing + reconcile + sanitize | unit | ✅ (v0.35.0) | Real Cookidoo pastes not exercised |
@@ -71,6 +72,10 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 | Loading skeletons | ⚠️ | |
 | Enrichment-in-flight placeholders (nutrition / Thermomix) | ⚠️ | 90s fallback timeout |
 | Error boundary / 404 | ⚠️ | |
+| Home highlight carousel: arrows/Enter, sideways swipe, vertical swipe scrolls, idle draws nothing | ✅ (v0.37.0) | Headless Chromium, SwiftShader; not a real device |
+| Highlight fallback to single card (no WebGL2, reduced motion) | ✅ (v0.37.0) | A failing photo is dropped from the row |
+| Highlight with Dropbox-only photos | ⚠️ | Needs a connected account |
+| Desktop dock vs Start-cooking bar | ✅ (v0.37.0) | Home + recipe page checked |
 | Boot / hydration (homepage greeting + recipes grid render) | smoke-boot | ✅ once `npm run smoke` wired |
 
 ## Enrichment (deferred, post-save)

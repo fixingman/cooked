@@ -26,6 +26,14 @@ const GROUPS: { label: string; items: { value: CategoryFilter; label: string }[]
     ],
   },
   {
+    label: "Level",
+    items: [
+      { value: "easy",   label: "Easy" },
+      { value: "medium", label: "Medium" },
+      { value: "hard",   label: "Hard" },
+    ],
+  },
+  {
     label: "Diet",
     items: [
       { value: "high-protein", label: "High-protein" },
@@ -53,7 +61,7 @@ interface CategoryChipsProps {
 export function CategoryChips({ active, onToggle, onClear }: CategoryChipsProps) {
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
-      <Chip label="All" active={active.length === 0} onClick={onClear} className="shrink-0 px-3 py-1 text-xs" />
+      <Chip label="All" check={false} active={active.length === 0} onClick={onClear} className="shrink-0 px-3 py-1 text-xs" />
       {GROUPS.map((group, gi) => (
         <div key={gi} className="flex items-center gap-1.5 shrink-0">
           <span className="w-px h-4 bg-parchment-300 shrink-0 mx-0.5" aria-hidden />

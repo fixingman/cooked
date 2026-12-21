@@ -87,7 +87,13 @@ function RecipesContent() {
     let result = [...allRecipes];
 
     if (categories.length > 0) {
-      result = result.filter((r) => categories.every((cat) => matchesCategory(r, cat, wantToCookIds, cookedIds)));
+      // Chips narrow the list (AND), except difficulty levels, which widen each other (OR):
+      // a recipe has only one level, so "Easy" + "Medium" must mean either.
+      const levels = categories.filter((c) => c in DIFFICULTY_RANK);
+      const others = categories.filter((c) => !(c in DIFFICULTY_RANK));
+      result = result.filter((r) =>
+        (levels.length === 0 || (levels as string[]).includes(r.difficulty)) &&
+        others.every((cat) => matchesCategory(r, cat, wantToCookIds, cookedIds)));
     }
     if (query.trim()) {
       result = result.filter((r) => matchesQuery(r, query));

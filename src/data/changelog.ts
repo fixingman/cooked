@@ -17,6 +17,27 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.37.0",
+    date: "2026-12-21",
+    notes: [
+      "Selected filters now show a little check, so it's easy to see what's switched on.",
+      "The top of the home screen is now a row of your best picks for the time of day. Swipe through them and tap one to open it. It starts on a different one each day.",
+      "Better photos for the starter Shakshuka and Greek Salad.",
+      "On a computer, the side menu is now a small bar at the bottom, so your food gets the whole screen.",
+      "Filter your recipes by Easy, Medium or Hard — pick more than one to see either.",
+      "Swap an ingredient for real: tap a suggested substitute and Cooked asks to confirm, then replaces it in your recipe. The amount stays, a small note shows what it replaced (and the suggested ratio if it isn't 1:1), and an Undo appears right away.",
+      "Steps that still mention the original ingredient keep their ingredient list in cooking mode.",
+    ],
+  },
+  {
+    version: "0.36.6",
+    date: "2026-12-21",
+    notes: [
+      "Recipes you saved earlier no longer show stray codes like &amp; or &quot; in their titles, descriptions or notes, wherever they appear — home, lists, history and shopping included.",
+      "Photos picked from a pasted page's source and YouTube recipe titles now come through correctly when they contain special characters.",
+    ],
+  },
+  {
     version: "0.36.5",
     date: "2026-12-21",
     notes: [

@@ -18,6 +18,9 @@ export interface Ingredient {
   optional?: boolean;
   unitImperial?: string;
   quantityImperial?: number;
+  /** Set when the cook swapped this ingredient for a suggested substitute (F-12b). `from` is the
+   *  ORIGINAL name — kept so steps that still say "pork" keep matching, and so the swap is visible. */
+  substitution?: { from: string; ratio?: string; note?: string };
 }
 
 /** Special TM6 programs that don't fit speed/temperature/time alone. */

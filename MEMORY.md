@@ -21,7 +21,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 ## Routes
 | Route | Type | Notes |
 |-------|------|-------|
-| `/` | Server | Homepage: greeting, featured hero, meal rails, history |
+| `/` | Server | Homepage: greeting, highlight carousel (`HomeHighlight`, hero fallback), meal rails, history. Desktop nav is a floating bottom dock (`SideNav`) |
 | `/recipes` | Client | Grid/list, search, filter chips, sort |
 | `/recipe?slug=…` | Client (static shell) | Same page as `/recipes/[slug]`, served as one static document for every recipe (F-18). **All app links use `recipeHref()`** (`lib/recipeLinks.ts`) |
 | `/recipe/cook?slug=…` | Client (static shell) | Same as `/recipes/[slug]/cook`; use `cookHref()` |
@@ -40,7 +40,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/recipes/estimate-nutrition` | Route | Deferred macro estimation (Haiku) |
 | `/api/recipes/estimate-times` | Route | Deferred prep/cook time split (Haiku) |
 | `/api/recipes/refresh` | Route | Settings "Refresh imported recipes": fetch + JSON-LD parse only (no AI); see `lib/recipeRefresh.ts`, `lib/parserVersion.ts` (bump on parser changes), `lib/fetchPage.ts` (shared fetch layer) |
-| `/api/recipes/ingredient-substitutes` | Route | AI substitution suggestions (Haiku) |
+| `/api/recipes/ingredient-substitutes` | Route | AI substitution suggestions (Haiku). Tapping one applies it to the recipe (`lib/ingredientSwap.ts` → `Ingredient.substitution`, marks `editedFields`, Undo toast) |
 | `/api/recipes/refresh-image` | Route | Manual image refresh — HF upscale + Unsplash fallback |
 | `/api/recipes/search-images` | Route | Unsplash search for image picker |
 | `/api/recipes/ai-suggest` | Route | AI suggest/generate recipes from prompt |

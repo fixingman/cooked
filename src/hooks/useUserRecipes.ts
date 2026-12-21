@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useDropboxAuth } from "./useDropboxAuth";
 import { useSyncedCollection } from "./useSyncedCollection";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
+import { normalizeRecipeText } from "@/lib/syncNormalize";
 import type { Recipe } from "@/types/recipe";
 
 // Merge starter recipes into the library on first ever launch — runs synchronously
@@ -29,6 +30,7 @@ export function useUserRecipes() {
     dropboxPath: "/recipes/index.json",
     localStorageKey: "cooked-user-recipes",
     getValidAccessToken,
+    normalize: normalizeRecipeText<Recipe>,
   });
 
   const addRecipe = useCallback((recipe: Recipe) => {

@@ -57,6 +57,12 @@ export function buildStepMatcher(ingredients: Ingredient[]): StepMatcher {
     for (const t of tokens) df.set(t, (df.get(t) ?? 0) + 1);
   }
 
+  // A swapped ingredient ("ground pork" → "ground chicken") is still called by its ORIGINAL name in
+  // the step text, so that name matches it too. Aliases are extra match candidates only — they do
+  // not change the document frequency used to judge uniqueness of the current names.
+  const aliases = ingredients.flatMap((ing) =>
+    ing.substitution?.from ? [{ ing, tokens: significantTokens(ing.substitution.from) }] : []);
+
   return (instruction: string) => {
     if (!instruction) return [];
     const words = new Set(tokenize(instruction).map(stem));
@@ -66,6 +72,9 @@ export function buildStepMatcher(ingredients: Ingredient[]): StepMatcher {
       const all = tokens.every((t) => words.has(t));
       const unique = tokens.some((t) => words.has(t) && df.get(t) === 1);
       if (all || unique) hits.push(ing);
+    }
+    for (const { ing, tokens } of aliases) {
+      if (tokens.length > 0 && !hits.includes(ing) && tokens.every((t) => words.has(t))) hits.push(ing);
     }
     return hits;
   };

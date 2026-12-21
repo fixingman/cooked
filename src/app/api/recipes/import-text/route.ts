@@ -1,3 +1,4 @@
+import { decodeEntities } from "@/lib/htmlEntities";
 import { extractWithClaude, buildImportResponse, RECIPE_SIGNAL_WORDS } from "@/lib/recipeImport";
 
 export const maxDuration = 30;
@@ -39,7 +40,7 @@ async function fetchSupplementaryImageUrl(url: string): Promise<string | null> {
     // OG image
     const ogMatch = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i)
                  ?? html.match(/<meta[^>]+content="([^"]+)"[^>]+property="og:image"/i);
-    if (ogMatch) return ogMatch[1];
+    if (ogMatch) return decodeEntities(ogMatch[1]); // attribute value: "&amp;" in the query string
   } catch {}
   return null;
 }

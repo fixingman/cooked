@@ -53,6 +53,12 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
                     {ing.optional && (
                       <span className="text-ink-400 text-xs ml-1.5">(optional)</span>
                     )}
+                    {ing.substitution && (
+                      <span className="block text-ink-400 text-xs mt-0.5">
+                        swapped for {ing.substitution.from}
+                        {ing.substitution.ratio && <> · {ing.substitution.ratio}</>}
+                      </span>
+                    )}
                   </span>
                   {pantryNames?.has(normalizeForMatch(ing.name))
                     && ing.unit !== "pinch" && ing.unit !== "handful" && (

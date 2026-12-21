@@ -1,3 +1,5 @@
+import { decodeEntities } from "@/lib/htmlEntities";
+
 export function isYouTubeUrl(url: URL): boolean {
   const h = url.hostname.replace(/^(www\.|m\.)/, "");
   return h === "youtube.com" || h === "youtu.be";
@@ -67,10 +69,7 @@ export async function fetchYouTubeVideoData(
     html.match(/<meta property="og:title" content="([^"]+)"/) ??
     html.match(/<title>(.+?) - YouTube<\/title>/);
   const title = titleMatch
-    ? titleMatch[1]
-        .replace(/&amp;/g, "&")
-        .replace(/&#39;/g, "'")
-        .replace(/&quot;/g, '"')
+    ? decodeEntities(titleMatch[1])
     : "YouTube Recipe";
 
   // Full description from ytInitialPlayerResponse.videoDetails.shortDescription —
