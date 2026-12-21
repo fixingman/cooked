@@ -617,3 +617,32 @@ describe("Thermomix special modes", () => {
     expect(sanitizeThermomixItem({ stepNumber: 1, speed: 1, tempC: 80, timeSeconds: 60, mode: "bogus" }, 2)?.step.mode).toBeUndefined();
   });
 });
+
+
+import { decodeEntities } from "@/lib/htmlEntities";
+import { parseRecipeFromHtml } from "@/lib/parseJsonLd";
+
+describe("HTML entities in scraped text", () => {
+  it("decodes quotes, apostrophes and common named/numeric entities", () => {
+    expect(decodeEntities("&quot;I pat the spices&quot; /Tommy Myllym&auml;ki")).toBe('"I pat the spices" /Tommy Myllymäki');
+    expect(decodeEntities("Tom &amp; Jerry&#8217;s &#x26; co")).toBe("Tom & Jerry\u2019s & co");
+    expect(decodeEntities("200&deg;C &ndash; 10 min&hellip;")).toBe("200°C – 10 min…");
+  });
+  it("handles double-escaped text once more, but not endlessly or wrongly", () => {
+    expect(decodeEntities("&amp;quot;hi&amp;quot;")).toBe('"hi"');
+    expect(decodeEntities("a &amp;lt; b")).toBe("a < b");
+    expect(decodeEntities("fish &amp; chips")).toBe("fish & chips");
+  });
+  it("leaves unknown entities and plain text alone", () => {
+    expect(decodeEntities("no entities here")).toBe("no entities here");
+    expect(decodeEntities("&notanentity; stays")).toBe("&notanentity; stays");
+    expect(decodeEntities("AT&T and R&D")).toBe("AT&T and R&D");
+  });
+  it("parseRecipeFromHtml decodes description, title and author", () => {
+    const ld = JSON.stringify({ "@context": "https://schema.org", "@type": "Recipe", name: "Salmon &amp; spice", description: "&quot;I pat the spices into the raw salmon.&quot; /Tommy", author: { "@type": "Person", name: "Tommy Myllym&auml;ki" }, recipeIngredient: ["1 salmon"], recipeInstructions: ["Fry it."] });
+    const r = parseRecipeFromHtml(`<html><head><script type="application/ld+json">${ld}</script></head></html>`, "https://example.com/r", "t1");
+    expect(r?.title).toBe("Salmon & spice");
+    expect(r?.description).toBe('"I pat the spices into the raw salmon." /Tommy');
+    expect(r?.authorName).toBe("Tommy Myllymäki");
+  });
+});

@@ -30,6 +30,7 @@ import { getRecipe } from "@/lib/recipes";
 import { formatMinutes } from "@/lib/formatTime";
 import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { Recipe, Ingredient } from "@/types/recipe";
+import { decodeEntities } from "@/lib/htmlEntities";
 
 interface PageProps {
   params: { slug: string };
@@ -284,7 +285,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
         {/* Description */}
         <div className="py-5">
-          <p className="font-serif text-ink-700 leading-relaxed text-[1.05rem]">{recipe.description}</p>
+          <p className="font-serif text-ink-700 leading-relaxed text-[1.05rem]">{decodeEntities(recipe.description)}</p>
         </div>
         <Divider className="mb-1" />
 

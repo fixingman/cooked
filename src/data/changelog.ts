@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.5",
+    date: "2026-12-21",
+    notes: [
+      "Tidier alignment: the Cooked flame and name on desktop now line up with the menu icons below, and in cooking mode the close button and ingredients button sit centred in the top bar instead of hugging the edge. The rolling pin in Settings and Pantry no longer sits on a white box.",
+      "Recipe descriptions, titles and ingredient names with quotation marks or accented letters now show properly instead of codes like &quot;. Already-saved recipes are fixed on screen; for ingredients and steps, use Refresh imported recipes in Settings.",
+    ],
+  },
+  {
     version: "0.36.4",
     date: "2026-12-21",
     notes: [

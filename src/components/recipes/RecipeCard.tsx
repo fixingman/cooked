@@ -11,6 +11,7 @@ import { useDropboxImage } from "@/hooks/useDropboxImage";
 import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/formatTime";
 import type { Recipe } from "@/types/recipe";
+import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -89,11 +90,11 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-serif font-medium text-ink-900 leading-snug text-base group-hover:text-saffron-600 transition-colors duration-200 line-clamp-1">
-                  {recipe.title}
+                  {decodeEntities(recipe.title)}
                 </h3>
                 <RecipeRating rating={recipe.rating} size={12} valueClassName="font-medium" className="shrink-0" />
               </div>
-              <p className="text-sm text-ink-500 mt-1 line-clamp-2">{recipe.description}</p>
+              <p className="text-sm text-ink-500 mt-1 line-clamp-2">{decodeEntities(recipe.description)}</p>
               <div className="flex items-center gap-3 mt-2">
                 <span className="flex items-center gap-1 text-xs text-ink-500">
                   <Clock size={11} />

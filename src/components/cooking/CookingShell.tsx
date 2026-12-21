@@ -142,29 +142,33 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
       className="fixed inset-0 bg-parchment-100 z-50 flex flex-col overflow-hidden"
       {...swipe}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-safe-top py-4 border-b border-parchment-300">
-        <button onClick={() => router.back()} aria-label="Close cook mode">
-          <motion.div
-            whileTap={{ scale: 0.92 }}
-            className="flex items-center gap-2 text-ink-500 hover:text-ink-900 transition-colors"
+      {/* Header — safe-area inset on the wrapper, padding on the row (pt-safe-top and py-* on one
+          element conflict: the later utility wins and the row loses its top padding). */}
+      <div className="pt-safe-top border-b border-parchment-300">
+        <div className="flex items-center justify-between px-5 py-3">
+          <button
+            onClick={() => router.back()}
+            aria-label="Close cook mode"
+            className="-ml-2.5 w-10 h-10 flex items-center justify-center text-ink-500 hover:text-ink-900 transition-colors"
           >
-            <X size={20} />
-          </motion.div>
-        </button>
-        <div className="text-center">
-          <p className="font-serif text-sm font-medium text-ink-900 line-clamp-1 max-w-[180px]">
-            {recipe.title}
-            {thermomixMode && <span className="ml-1.5 text-sage-500 font-sans text-xs">· TM</span>}
-          </p>
+            <motion.div whileTap={{ scale: 0.92 }} className="flex items-center justify-center">
+              <X size={20} />
+            </motion.div>
+          </button>
+          <div className="text-center">
+            <p className="font-serif text-sm font-medium text-ink-900 line-clamp-1 max-w-[180px]">
+              {recipe.title}
+              {thermomixMode && <span className="ml-1.5 text-sage-500 font-sans text-xs">· TM</span>}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowAll(true)}
+            aria-label="All ingredients"
+            className="-mr-2.5 w-10 h-10 flex items-center justify-center text-ink-500 hover:text-ink-900 transition-colors"
+          >
+            <ListChecks size={20} />
+          </button>
         </div>
-        <button
-          onClick={() => setShowAll(true)}
-          aria-label="All ingredients"
-          className="w-8 flex justify-end text-ink-500 hover:text-ink-900 transition-colors"
-        >
-          <ListChecks size={20} />
-        </button>
       </div>
 
       {/* Progress bar */}

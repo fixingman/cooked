@@ -8,6 +8,7 @@ import type { Recipe } from "@/types/recipe";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
 import { useDropboxImage } from "@/hooks/useDropboxImage";
+import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeHeroProps {
   recipe: Recipe;
@@ -214,7 +215,7 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
           ))}
         </div>
         <h1 className="font-display text-white text-2xl md:text-3xl font-semibold leading-tight text-balance">
-          {recipe.title}
+          {decodeEntities(recipe.title)}
         </h1>
         {recipe.subtitle && (
           <p className="text-parchment-300/80 text-sm mt-1">{recipe.subtitle}</p>

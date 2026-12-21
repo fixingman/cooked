@@ -6,6 +6,7 @@
  * parsing, JSON-LD handling, step splitting, yield parsing (lib/parseJsonLd.ts, recipeImport.ts).
  * Don't bump for UI-only or unrelated changes: each bump makes every URL import eligible again.
  *
- * History: 1 = Dec 2026 scraper audit (v0.32.6–v0.33.0). Recipes with no stamp count as 0.
+ * History: 1 = Dec 2026 scraper audit (v0.32.6–v0.33.0). 2 = Dec 2026 HTML-entity decoding (`&quot;`, `&eacute;`… no longer turned into spaces in
+ * ingredients/steps). Recipes with no stamp count as 0.
  */
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;

@@ -18,7 +18,7 @@ export function SideNav() {
   return (
     <aside className="hidden md:flex flex-col w-[72px] xl:w-56 shrink-0 h-screen sticky top-0 bg-parchment-100 border-r border-parchment-300 z-30 pt-safe-top">
       {/* Logo */}
-      <Link href="/" className="flex items-center gap-3 px-3 h-16 hover:bg-parchment-200 transition-colors">
+      <Link href="/" className="flex items-center gap-3 px-5 h-16 hover:bg-parchment-200 transition-colors">
         <Flame size={20} className="text-saffron-500 shrink-0" strokeWidth={2.2} />
         <span className="font-display font-semibold text-ink-900 text-2xl xl:text-3xl hidden xl:block tracking-tight">
           Cooked
@@ -60,7 +60,7 @@ export function SideNav() {
       {/* Version */}
       <div className="p-4 hidden xl:block">
 
-        <p className="text-label text-ink-300 tracking-widest uppercase">v0.36.4</p>
+        <p className="text-label text-ink-300 tracking-widest uppercase">v0.36.5</p>
       </div>
     </aside>
   );

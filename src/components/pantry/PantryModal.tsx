@@ -305,7 +305,7 @@ export function PantryModal({ onClose }: PantryModalProps) {
             <div className="flex flex-col items-center text-center py-10 gap-3">
               <div className="flex items-end gap-3">
                 <Image src="/illustrations/garlic_2.svg?v=2" width={405} height={460} unoptimized alt="" className="h-28 w-auto bg-white rounded-2xl" />
-                <Image src="/illustrations/rolling_pin.svg?v=2" width={616} height={246} unoptimized alt="" className="h-20 w-auto bg-white rounded-2xl opacity-70" />
+                <Image src="/illustrations/rolling_pin.svg?v=2" width={616} height={246} unoptimized alt="" className="h-20 w-auto opacity-70" />
               </div>
               <p className="text-sm text-ink-400 max-w-[220px] leading-relaxed">
                 Your pantry is empty — add ingredients you have on hand.

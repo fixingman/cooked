@@ -1,19 +1,10 @@
 import { withStepSignals } from "@/lib/stepSignals";
+import { decodeEntities } from "@/lib/htmlEntities";
 import type { Recipe, Ingredient, CookingStep, MealTime, DietaryTag, Difficulty, RecipeSource } from "@/types/recipe";
 
 function cleanText(s: string): string {
-  return s
-    .replace(/<[^>]+>/g, " ")                                          // strip inline HTML tags
-    .replace(/&amp;/gi, "&")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&frac12;|&#189;/gi, "½")
-    .replace(/&frac14;|&#188;/gi, "¼")
-    .replace(/&frac34;|&#190;/gi, "¾")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n))) // decimal entities e.g. &#8217; → '
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16))) // hex entities
-    .replace(/&rsquo;|&lsquo;|&apos;/gi, "'")                          // apostrophes / single quotes
-    .replace(/&rdquo;|&ldquo;/gi, '"')                                  // double quotes
-    .replace(/&[a-z]+;/gi, " ")                                        // remaining named entities → space
+  return decodeEntities(s.replace(/<[^>]+>/g, " "))                   // strip inline HTML tags, then entities
+    .replace(/&[a-z]+;/gi, " ")                                        // any remaining unknown named entity → space
     .replace(/\s{2,}/g, " ")
     .trim();
 }
@@ -412,7 +403,7 @@ export function buildRecipeFromSchema(
   sourceUrl: string,
   id: string,
 ): RecipeDraft {
-  const title = typeof schema.name === "string" && schema.name.trim() ? schema.name : "Imported Recipe";
+  const title = typeof schema.name === "string" && cleanText(schema.name) ? cleanText(schema.name) : "Imported Recipe";
   const prepTimeMinutes = parseDuration(schema.prepTime as string | undefined);
   const cookTimeMinutes = parseDuration(schema.cookTime as string | undefined);
   const totalFromSchema  = parseDuration(schema.totalTime as string | undefined);
@@ -448,7 +439,7 @@ export function buildRecipeFromSchema(
     slug: slugifyTitle(title, id),
     title,
     heroImageUrl: extractImage(schema.image),
-    authorName: extractAuthor(schema.author) || hostname,
+    authorName: cleanText(extractAuthor(schema.author)) || hostname,
     cuisine: mapCuisine(schema.recipeCuisine as string | string[] | undefined),
     mealTimes: mapMealTimes(schema.recipeCategory as string | string[] | undefined),
     difficulty,
@@ -470,8 +461,8 @@ export function buildRecipeFromSchema(
     reviewCount: 0,
     tags: schemaTypeTags,
     dietaryTags: baseDietaryTags,
-    description: (schema.description as string | undefined) ?? `Imported from ${hostname}`,
-    chefNotes: (schema.chefNotes as string | undefined) ?? undefined,
+    description: (typeof schema.description === "string" && cleanText(schema.description)) || `Imported from ${hostname}`,
+    chefNotes: typeof schema.chefNotes === "string" && schema.chefNotes ? cleanText(schema.chefNotes) : undefined,
     isFeatured: false,
     ingredients,
     steps,
