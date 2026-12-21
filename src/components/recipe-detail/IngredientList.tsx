@@ -5,6 +5,7 @@ import { formatIngredientAmount, groupIngredients, type UnitSystem } from "@/lib
 import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { Ingredient } from "@/types/recipe";
 import { cn } from "@/lib/cn";
+import { Tick } from "@/components/ui/Tick";
 
 interface IngredientListProps {
   ingredients: Ingredient[];
@@ -12,10 +13,17 @@ interface IngredientListProps {
   units?: UnitSystem;
   pantryNames?: Set<string>;
   onSubstitute?: (ing: Ingredient) => void;
+  /** Makes rows tickable (cooking mode). */
+  onToggleDone?: (id: string) => void;
+  done?: Set<string>;
+  hideDone?: boolean;
 }
 
-export function IngredientList({ ingredients, scale, units = "metric", pantryNames, onSubstitute }: IngredientListProps) {
-  const groups = useMemo(() => groupIngredients(ingredients), [ingredients]);
+export function IngredientList({ ingredients, scale, units = "metric", pantryNames, onSubstitute, onToggleDone, done, hideDone }: IngredientListProps) {
+  const groups = useMemo(
+    () => groupIngredients(hideDone ? ingredients.filter((i) => !done?.has(i.id)) : ingredients),
+    [ingredients, hideDone, done]
+  );
 
   return (
     <div className="space-y-5">
@@ -30,15 +38,11 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
             {items.map((ing) => {
               const { qty, unit: displayUnit, hasAmount } = formatIngredientAmount(ing, scale, units);
 
-              return (
-                <li
-                  key={ing.id}
-                  className={cn(
-                    "group flex items-baseline gap-3 py-2 border-b border-parchment-300/60 last:border-0 -mx-2 px-2 rounded-lg hover:bg-parchment-200/50 transition-colors duration-150",
-                    ing.optional && "opacity-70"
-                  )}
-                >
-                  <span className="w-20 shrink-0 text-right text-sm tabular-nums">
+              const isDone = !!done?.has(ing.id);
+              const content = (
+                <>
+                  {onToggleDone && <Tick checked={isDone} className="self-center" />}
+                  <span className={cn("shrink-0 text-right text-sm tabular-nums", onToggleDone ? "w-16" : "w-20")}>
                     {hasAmount && (
                       <>
                         <span className="font-medium text-ink-900">{qty}</span>
@@ -48,7 +52,7 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
                       </>
                     )}
                   </span>
-                  <span className="text-ink-700 text-sm flex-1">
+                  <span className={cn("text-ink-700 text-sm flex-1", isDone && "line-through")}>
                     {ing.name}
                     {ing.optional && (
                       <span className="text-ink-400 text-xs ml-1.5">(optional)</span>
@@ -60,6 +64,28 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
                       </span>
                     )}
                   </span>
+                </>
+              );
+
+              return (
+                <li
+                  key={ing.id}
+                  className={cn(
+                    "group flex items-baseline gap-3 py-2 border-b border-parchment-300/60 last:border-0 -mx-2 px-2 rounded-lg hover:bg-parchment-200/50 transition-colors duration-150",
+                    ing.optional && "opacity-70"
+                  )}
+                >
+                  {onToggleDone ? (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isDone}
+                      onClick={() => onToggleDone(ing.id)}
+                      className={cn("flex-1 flex items-baseline gap-3 text-left min-h-[1.75rem] transition-opacity", isDone && "opacity-50")}
+                    >
+                      {content}
+                    </button>
+                  ) : content}
                   {pantryNames?.has(normalizeForMatch(ing.name))
                     && ing.unit !== "pinch" && ing.unit !== "handful" && (
                     <Check size={13} className="text-sage-500 shrink-0 self-center" strokeWidth={2.5} />

@@ -130,6 +130,15 @@ describe("cook session & timers", () => {
     expect(timerRemaining(startTimer(done, 0), 0)).toBe(90);
   });
 
+  it("keeps ticked ingredients, even on the first step", () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    saveSession("r1", { stepIndex: 0, timers: {}, done: ["i2"] }, 1000, store);
+    expect(loadSession("r1", 3, 2000, store)!.done).toEqual(["i2"]);
+    saveSession("r1", { stepIndex: 0, timers: {}, done: [] }, 3000, store);
+    expect(loadSession("r1", 3, 4000, store)).toBeNull();
+  });
+
   it("saves, loads and clears a session; trivial state is not stored", () => {
     const s = memoryStorage();
     const now = 10_000_000;

@@ -84,6 +84,16 @@ export function usePantry() {
     setStock(name, true);
   }, [setStock]);
 
+  // Undo for addItem: `before` is what the pantry held for this name beforehand.
+  const restoreStock = useCallback((name: string, before: PantryItem[]) => {
+    const key = normalizeForMatch(name);
+    if (!key) return;
+    const now = new Date().toISOString();
+    setValue(prev => before.length
+      ? prev.map(i => before.some(b => b.id === i.id && b.low) ? changeStock(i, true, now) : i)
+      : prev.filter(i => normalizeForMatch(i.name) !== key));
+  }, [setValue]);
+
   const removeItem = useCallback((id: string) => {
     setValue(prev => prev.filter(i => i.id !== id));
   }, [setValue]);
@@ -124,5 +134,5 @@ export function usePantry() {
     });
   }, [setValue]);
 
-  return { items, addItem, addItemLow, removeItem, toggleLow, updateCategory, importItems };
+  return { items, addItem, addItemLow, restoreStock, removeItem, toggleLow, updateCategory, importItems };
 }

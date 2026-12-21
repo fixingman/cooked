@@ -14,12 +14,13 @@ export interface TimerAlert {
 interface Init {
   stepIndex: number;
   timers: Record<string, CookTimer>;
+  done: string[];
   alerts: TimerAlert[];
   resumed: boolean;
 }
 
 function readInit(recipeId: string, stepCount: number): Init {
-  const empty: Init = { stepIndex: 0, timers: {}, alerts: [], resumed: false };
+  const empty: Init = { stepIndex: 0, timers: {}, done: [], alerts: [], resumed: false };
   if (typeof window === "undefined") return empty;
   const now = Date.now();
   const saved = loadSession(recipeId, stepCount, now, window.localStorage);
@@ -28,6 +29,7 @@ function readInit(recipeId: string, stepCount: number): Init {
   return {
     stepIndex: saved.stepIndex,
     timers,
+    done: saved.done ?? [],
     alerts: finished.map((stepId) => ({ stepId, silent: true })),
     resumed: saved.stepIndex > 0 || Object.keys(timers).length > 0,
   };
@@ -43,6 +45,7 @@ export function useCookSession(recipeId: string, stepCount: number) {
   const [init] = useState(() => readInit(recipeId, stepCount));
   const [stepIndex, setStepIndex] = useState(init.stepIndex);
   const [timers, setTimers] = useState(init.timers);
+  const [done, setDone] = useState(init.done);
   const [alerts, setAlerts] = useState<TimerAlert[]>(init.alerts);
   const [resumed, setResumed] = useState(init.resumed);
   const [now, setNow] = useState(() => Date.now());
@@ -99,8 +102,8 @@ export function useCookSession(recipeId: string, stepCount: number) {
   // Persist.
   useEffect(() => {
     if (clearedRef.current) return;
-    saveSession(recipeId, { stepIndex, timers }, Date.now(), window.localStorage);
-  }, [recipeId, stepIndex, timers]);
+    saveSession(recipeId, { stepIndex, timers, done }, Date.now(), window.localStorage);
+  }, [recipeId, stepIndex, timers, done]);
 
   const toggleTimer = useCallback((stepId: string, total: number) => {
     if (total <= 0) return;
@@ -123,8 +126,13 @@ export function useCookSession(recipeId: string, stepCount: number) {
   const startOver = useCallback(() => {
     setStepIndex(0);
     setTimers({});
+    setDone([]);
     setAlerts([]);
     setResumed(false);
+  }, []);
+
+  const toggleDone = useCallback((id: string) => {
+    setDone((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }, []);
 
   /** Call when the cook is finished: forget the saved session. */
@@ -144,6 +152,6 @@ export function useCookSession(recipeId: string, stepCount: number) {
   return {
     stepIndex, goTo, timers, alerts, dismissAlert, resumed, dismissResumed: () => setResumed(false),
     toggleTimer, remainingFor, isTimerRunning: (stepId: string) => !!timers[stepId] && isRunning(timers[stepId]),
-    startOver, finish,
+    startOver, finish, done, toggleDone,
   };
 }

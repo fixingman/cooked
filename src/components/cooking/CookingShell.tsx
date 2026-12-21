@@ -110,7 +110,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "Escape" && showAll) { setShowAll(false); return; }
+      if (showAll) { if (e.key === "Escape") setShowAll(false); return; }
       if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
       else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
@@ -269,6 +269,8 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
             scale={scale}
             units={units}
             onClose={() => setShowAll(false)}
+            done={session.done}
+            onToggleDone={session.toggleDone}
           />
         )}
       </AnimatePresence>

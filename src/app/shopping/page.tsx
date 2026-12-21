@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useState, useEffect, useMemo } from "react";
+import { Tick } from "@/components/ui/Tick";
 import { Plus, X, Archive } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useShoppingList } from "@/hooks/useShoppingList";
@@ -21,6 +22,13 @@ function ShoppingRow({ item, onToggle, onRemove }: {
 }) {
   const qty = summarizeQuantity(item.sources);
   const titles = sourceTitles(item.sources);
+  // Show the tick for a beat before the row leaves.
+  const [ticked, setTicked] = useState(false);
+  function tick() {
+    if (ticked) return;
+    setTicked(true);
+    setTimeout(() => { setTicked(false); onToggle(item.id); }, 220);
+  }
   return (
     <motion.li
       layout
@@ -32,12 +40,13 @@ function ShoppingRow({ item, onToggle, onRemove }: {
       <div className="flex items-center rounded-xl border bg-parchment-200 border-parchment-300 transition-colors">
         {/* Full-width tap target: checkbox + name + qty */}
         <motion.button
-          onClick={() => onToggle(item.id)}
+          onClick={tick}
           whileTap={{ scale: 0.97 }}
           className="flex-1 flex items-center gap-3 px-4 py-3.5 min-h-[3rem] text-left"
-          aria-label="Check off"
+          role="checkbox"
+          aria-checked={ticked}
         >
-          <div className="w-5 h-5 rounded-md border-2 border-ink-300 flex items-center justify-center shrink-0" />
+          <Tick checked={ticked} />
 
           <div className="flex-1 min-w-0">
             <p className="text-sm text-ink-900">{item.name}</p>
@@ -73,6 +82,19 @@ export default function ShoppingPage() {
   const [pantryOpen, setPantryOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  const [undo, setUndo] = useState<{ name: string; run: () => void } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  function checkOff(id: string) {
+    const name = list.find(i => i.id === id)?.name;
+    const run = toggleChecked(id);
+    if (run && name) setUndo({ name, run });
+  }
 
   // Live name → category map from the pantry. The pantry is the category
   // authority: whatever the AI categorise button assigns there wins here too.
@@ -157,11 +179,34 @@ export default function ShoppingPage() {
           <div key={cat} className="mb-5">
             <p className="text-label uppercase tracking-widest text-ink-400 mb-2 px-1">{label}</p>
             <ul className="space-y-1.5">
-              {items.map(item => <ShoppingRow key={item.id} item={item} onToggle={toggleChecked} onRemove={removeItem} />)}
+              {items.map(item => <ShoppingRow key={item.id} item={item} onToggle={checkOff} onRemove={removeItem} />)}
             </ul>
           </div>
         ))}
 
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {undo && (
+          <div className="fixed bottom-24 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full whitespace-nowrap"
+            >
+              <span className="truncate">{undo.name} moved to pantry</span>
+              <button
+                onClick={() => { undo.run(); setUndo(null); }}
+                className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
+              >
+                Undo
+              </button>
+            </motion.div>
+          </div>
+        )}
       </AnimatePresence>
 
       <AnimatePresence>

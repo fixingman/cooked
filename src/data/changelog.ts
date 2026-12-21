@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.0",
+    date: "2026-12-22",
+    notes: [
+      "While cooking, open the ingredient list and tick things off as you get them out. You can hide the ones you've done.",
+      "Ticked something off your shopping list by mistake? Tap Undo and it comes back.",
+      "Round ticks across your checklists.",
+    ],
+  },
+  {
     version: "0.37.0",
     date: "2026-12-21",
     notes: [

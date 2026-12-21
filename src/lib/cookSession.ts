@@ -16,6 +16,8 @@ export interface CookTimer {
 export interface CookSession {
   stepIndex: number;
   timers: Record<string, CookTimer>;
+  /** Ids of ingredients ticked off as gathered. */
+  done?: string[];
   savedAt: number;
 }
 
@@ -82,7 +84,7 @@ function readMap(storage: StorageLike): SessionMap {
 }
 
 function isTrivial(s: CookSession): boolean {
-  return s.stepIndex === 0 &&
+  return s.stepIndex === 0 && !s.done?.length &&
     Object.values(s.timers).every((t) => t.endsAt == null && t.remaining === t.total);
 }
 
@@ -100,7 +102,8 @@ export function loadSession(
   const stepIndex = Number.isInteger(s.stepIndex)
     ? Math.min(Math.max(0, s.stepIndex), stepCount - 1)
     : 0;
-  return { stepIndex, timers, savedAt: s.savedAt };
+  const done = Array.isArray(s.done) ? s.done.filter((x) => typeof x === "string") : [];
+  return { stepIndex, timers, done, savedAt: s.savedAt };
 }
 
 export function saveSession(

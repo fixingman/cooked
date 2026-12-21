@@ -1,4 +1,5 @@
 "use client";
+import { Tick } from "@/components/ui/Tick";
 import React from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -474,42 +475,46 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
       {/* Undo ingredient swap toast */}
       <AnimatePresence>
         {swapUndo && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.2 }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-[90vw]"
-          >
-            <span className="truncate">Swapped {swapUndo.label}</span>
-            <button
-              onClick={handleUndoSwap}
-              className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
+          <div className="fixed bottom-24 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full"
             >
-              Undo
-            </button>
-          </motion.div>
+              <span className="truncate">Swapped {swapUndo.label}</span>
+              <button
+                onClick={handleUndoSwap}
+                className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
+              >
+                Undo
+              </button>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
       {/* Undo delete toast */}
       <AnimatePresence>
         {pendingDelete && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.2 }}
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md whitespace-nowrap"
-          >
-            <span>Recipe deleted</span>
-            <button
-              onClick={handleUndoDelete}
-              className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors"
+          <div className="fixed bottom-24 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md whitespace-nowrap"
             >
-              Undo
-            </button>
-          </motion.div>
+              <span>Recipe deleted</span>
+              <button
+                onClick={handleUndoDelete}
+                className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors"
+              >
+                Undo
+              </button>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>
@@ -564,15 +569,12 @@ function AddToPantryPanel({
           return (
             <li key={name}>
               <button
+                role="checkbox"
+                aria-checked={checked}
                 onClick={() => toggle(name)}
                 className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-parchment-300 transition-colors text-left"
               >
-                <span className={[
-                  "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors",
-                  checked ? "bg-saffron-500 border-saffron-500" : "border-parchment-400 bg-parchment-100",
-                ].join(" ")}>
-                  {checked && <CheckCircle size={10} className="text-white" fill="currentColor" strokeWidth={0} />}
-                </span>
+                <Tick checked={checked} />
                 <span className="text-sm text-ink-800">{cleanForPantry(name)}</span>
               </button>
             </li>
@@ -648,15 +650,12 @@ function AddToListPanel({
           return (
             <li key={ing.id}>
               <button
+                role="checkbox"
+                aria-checked={checked}
                 onClick={() => toggle(ing.id)}
                 className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-parchment-300 transition-colors text-left"
               >
-                <span className={[
-                  "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors",
-                  checked ? "bg-saffron-500 border-saffron-500" : "border-parchment-400 bg-parchment-100",
-                ].join(" ")}>
-                  {checked && <CheckCircle size={10} className="text-white" fill="currentColor" strokeWidth={0} />}
-                </span>
+                <Tick checked={checked} />
                 <span className="text-sm text-ink-800 flex-1">{cleanForPantry(ing.name)}</span>
                 {ing.quantity > 0 && (
                   <span className="text-xs text-ink-400 tabular-nums">{ing.quantity}{ing.unit ? ` ${ing.unit}` : ""}</span>

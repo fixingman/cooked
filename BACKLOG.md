@@ -213,3 +213,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Pantry stock follows manual and recipe shopping additions and checkoff, using shared ingredient matching | 0.36.2 |
 | Pantry combines matching ingredients during Dropbox sync and keeps the latest stock status. Clearing the low flag removes matching shopping lines | 0.36.3 |
 | Home highlight carousel (top picks, swipeable) + desktop floating bottom dock | 0.37.0 |
+| Cook-mode ingredient ticks, shopping check-off Undo, shared round tick | 0.38.0 |

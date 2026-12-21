@@ -49,7 +49,7 @@ export function dedupeShoppingItems(merged: ShoppingItem[]): ShoppingItem[] {
 
 export function useShoppingList() {
   const { getValidAccessToken } = useDropboxAuth();
-  const { addItem: addToPantry, addItemLow: addToPantryLow } = usePantry();
+  const { items: pantryItems, addItem: addToPantry, addItemLow: addToPantryLow, restoreStock } = usePantry();
   const { items: list, commit: setValue } = useSyncedCollection<ShoppingItem>({
     dropboxPath:     "/shopping-list.json",
     localStorageKey: "cooked-shopping-list",
@@ -131,13 +131,19 @@ export function useShoppingList() {
     }
   }, [setValue, addToPantryLow]);
 
-  // Check off: add to pantry and remove from the list immediately.
+  // Check off: add to pantry and remove from the list immediately. Returns an undo.
   const toggleChecked = useCallback((id: string) => {
     const item = list.find(i => i.id === id);
     if (!item) return;
+    const key = normalizeForMatch(item.name);
+    const before = pantryItems.filter(p => normalizeForMatch(p.name) === key);
     addToPantry(item.name, item.category);
     setValue(prev => prev.filter(i => i.id !== id));
-  }, [list, setValue, addToPantry]);
+    return () => {
+      restoreStock(item.name, before);
+      setValue(prev => prev.some(i => i.id === id) ? prev : [item, ...prev]);
+    };
+  }, [list, pantryItems, setValue, addToPantry, restoreStock]);
 
   // Pantry → shopping: a pantry item ran low. Add it (deduped by name); if it's
   // already on the list from a recipe, just flag it as also-low and un-check it.
