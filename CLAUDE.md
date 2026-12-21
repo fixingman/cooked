@@ -56,9 +56,12 @@ Look up this table before bumping — never increment reflexively.
 
 Trigger phrases are **shortcuts to invoke a routine on demand** — not preconditions. The pre-commit checklist, doc sync, and correct-branch discipline run automatically on every relevant action without being asked.
 
+**CI:** `.github/workflows/ci.yml` runs `npm run check` and `npm run smoke` on every push/PR to `dev` and `main`. It does not replace the local checklist (headless offline/sync harnesses are not in CI) — a red run on `main` is a stop-and-fix signal.
+
 **Committing and pushing are human-gated.** Run the checklist and prepare the commit, but wait for the user to say so before `git commit` or `git push`. Exception: if the user explicitly says "commit and push" or equivalent, proceed.
 
 **Version history:**
+- `0.36.4` chore: GitHub Actions CI (`.github/workflows/ci.yml`) — `npm run check` and `npm run smoke` on push/PR to `dev` and `main` (Node 20, system Chrome at `/usr/bin/google-chrome`). Changelog entry kept to one line because Settings derives its version from `changelog[0]`.
 - `0.36.3` fix: deduplicate pantry records by normalized ingredient name after Dropbox merges, using a separate stock timestamp. Clearing the low flag removes matching shopping lines regardless of source.
 - `0.36.2` fix: manual and recipe shopping additions mark matching pantry entries low. Checkoff restores stock using the same normalized name. Clearing a pantry flag preserves manual and recipe shopping entries.
 - `0.36.1` fix: lie-fi (browser `onLine` true, nothing loads). `useOfflineLinks` now also arms a 4.5 s timer on every online same-origin link tap; if the URL hasn't changed by then it freezes history and hard-navigates (SW NetworkFirst 3 s timeout → cached document). Normal taps finish first and are untouched. Verified headless Chromium on the production build: (a) server stopped with `onLine` still true → recipe opens immediately via the router's own fallback; (b) hanging network (CDP latency 120 s) → page opens at ~4.5–10 s from cache. Not covered: slow-but-working connections >4.5 s get a full page load instead of a client transition.

@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.36.4",
+    date: "2026-12-21",
+    notes: [
+      "Behind the scenes: every update to Cooked is now checked automatically before it goes out, so slips get caught earlier.",
+    ],
+  },
+  {
     version: "0.36.3",
     date: "2026-12-20",
     notes: [

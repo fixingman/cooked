@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # tsc + next lint + vitest. All Anthropic/Dropbox calls are mocked — no API tokens used.
+      - run: npm run check
+
+  smoke:
+    name: Headless boot smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # Builds, starts the server and boots /, /recipes, /settings in system Chrome
+      # (preinstalled on ubuntu-latest; found at /usr/bin/google-chrome).
+      - run: npm run smoke
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
