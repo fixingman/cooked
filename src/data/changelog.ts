@@ -17,6 +17,11 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.1",
+    date: "2026-12-22",
+    notes: ["A tidier bottom bar: it floats, and only the page you're on shows its name."],
+  },
+  {
     version: "0.38.0",
     date: "2026-12-22",
     notes: [

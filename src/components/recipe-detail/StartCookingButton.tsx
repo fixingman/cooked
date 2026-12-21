@@ -49,7 +49,7 @@ export function StartCookingButton({ slug, thermomixAvailable, servings }: Start
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="sticky bottom-0 md:bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-0 right-0 p-4 pb-safe-bottom bg-gradient-to-t from-parchment-100 via-parchment-100/95 to-transparent pt-8 -mx-4 md:-mx-6"
+          className="sticky bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] md:bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] left-0 right-0 p-4 bg-gradient-to-t from-parchment-100 via-parchment-100/95 to-transparent pt-8 -mx-4 md:-mx-6"
         >
           {showTm ? (
             <div className="flex gap-2.5">

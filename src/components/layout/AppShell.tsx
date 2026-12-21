@@ -1,6 +1,5 @@
 "use client";
-import { SideNav } from "./SideNav";
-import { BottomNav } from "./BottomNav";
+import { NavDock } from "./NavDock";
 import { usePathname } from "next/navigation";
 import { useOfflineWarmup } from "@/hooks/useOfflineWarmup";
 import { useOfflineLinks } from "@/hooks/useOfflineLinks";
@@ -17,11 +16,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen min-h-dvh">
-      <SideNav />
-      <main className="flex-1 min-w-0 overflow-x-clip pb-nav-h md:pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-safe-top">
+      <main className="flex-1 min-w-0 overflow-x-clip pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-safe-top">
         {children}
       </main>
-      <BottomNav />
+      <NavDock />
     </div>
   );
 }

@@ -21,7 +21,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 ## Routes
 | Route | Type | Notes |
 |-------|------|-------|
-| `/` | Server | Homepage: greeting, highlight carousel (`HomeHighlight`, hero fallback), meal rails, history. Desktop nav is a floating bottom dock (`SideNav`) |
+| `/` | Server | Homepage: greeting, highlight carousel (`HomeHighlight`, hero fallback), meal rails, history. Nav is a floating pill on all sizes (`layout/NavDock`) |
 | `/recipes` | Client | Grid/list, search, filter chips, sort |
 | `/recipe?slug=…` | Client (static shell) | Same page as `/recipes/[slug]`, served as one static document for every recipe (F-18). **All app links use `recipeHref()`** (`lib/recipeLinks.ts`) |
 | `/recipe/cook?slug=…` | Client (static shell) | Same as `/recipes/[slug]/cook`; use `cookHref()` |
