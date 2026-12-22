@@ -50,6 +50,16 @@ export function AIPromptBar() {
   const [concepts, setConcepts] = useState<Concept[]>([]);
   const [generatedRecipe, setGeneratedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState("");
+  const [focused, setFocused] = useState(false);
+  // Wide screens put the suggestions beside the field, so they collapse sideways rather than up.
+  const [inRow, setInRow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setInRow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [mounted, setMounted] = useState(false);
@@ -65,6 +75,7 @@ export function AIPromptBar() {
   async function handleSubmit(overridePrompt?: string, pantryCtx?: { pantryItems: string[]; flavorHints: Record<string, string[]> }, forceGenerate?: boolean) {
     const q = (overridePrompt ?? prompt).trim();
     if (!q || state === "loading") return;
+    setFocused(false);
     setState("loading");
     setError("");
     setResults([]);
@@ -187,14 +198,21 @@ export function AIPromptBar() {
     inputRef.current?.focus();
   }
 
-  const showExamples = state === "idle" && !prompt && !results.length;
+  // Compact until used: the box widens and the suggestions step aside on focus.
+  const expanded = focused || !!prompt || state !== "idle";
+  const showExamples = !expanded && !results.length;
   const showClear = (prompt || results.length > 0 || state === "error" || state === "pairing" || state === "concepts") && !isBusy;
 
   return (
     <>
       <div className="space-y-2">
-        {/* Input row */}
-        <div className="relative">
+        {/* One box: the field, with the suggestions inside it (beside the text from lg, under it below). */}
+        <div
+          className={`mx-auto w-full max-w-xl lg:max-w-[60rem] flex flex-col lg:flex-row lg:items-center border rounded-2xl transition-colors duration-200 focus-within:bg-parchment-100 ${
+            isBusy ? "border-saffron-300 bg-parchment-200" : "border-parchment-300 bg-parchment-200 focus-within:border-saffron-400"
+          }`}
+        >
+        <div className="relative flex-1 min-w-0 lg:min-w-[14rem]">
           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
             {isBusy
               ? <Loader2 size={15} className="text-saffron-500 animate-spin" />
@@ -207,11 +225,11 @@ export function AIPromptBar() {
             value={isBusy ? "" : prompt}
             onChange={e => { setPrompt(e.target.value); if (state !== "idle") setState("idle"); }}
             onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder={isBusy ? "Thinking…" : "What are you craving?"}
             disabled={isBusy}
-            className={`w-full pl-10 pr-9 py-3 bg-parchment-200 border rounded-xl text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:bg-parchment-100 transition-all duration-200 ${
-              isBusy ? "border-saffron-300 placeholder:animate-pulse" : "border-parchment-300 focus:border-saffron-400"
-            }`}
+            className={`w-full pl-10 pr-9 py-3 bg-transparent text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none ${isBusy ? "placeholder:animate-pulse" : ""}`}
           />
           {showClear && (
             <button onClick={clear} className="absolute right-3 inset-y-0 my-auto flex items-center justify-center w-6 h-6 rounded-full text-ink-400 hover:text-ink-700 transition-colors">
@@ -221,20 +239,22 @@ export function AIPromptBar() {
         </div>
 
         {/* Example prompts — shown when idle + empty */}
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {showExamples && (
             <motion.div
               key="examples"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="flex flex-wrap gap-2"
+              initial={inRow ? { opacity: 0, width: 0 } : { opacity: 0, height: 0 }}
+              // The short delay lets a click elsewhere land before the page shifts.
+              animate={{ opacity: 1, ...(inRow ? { width: "auto" } : { height: "auto" }), transition: { duration: 0.2, delay: 0.15 } }}
+              exit={{ opacity: 0, ...(inRow ? { width: 0 } : { height: 0 }), transition: { duration: 0.18 } }}
+              // One row; scrolls sideways where it doesn't fit.
+              className="overflow-hidden min-w-0"
             >
+              <div className="flex gap-1.5 overflow-x-auto hide-scrollbar px-2 pb-2 lg:py-1.5 lg:pl-0 whitespace-nowrap">
               {hasPantry && (
                 <button
                   onClick={handleUsePantry}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-parchment-300 bg-parchment-200 text-ink-600 hover:bg-parchment-300 transition-colors"
+                  className="flex items-center gap-1.5 shrink-0 text-xs px-3 py-1.5 rounded-full border border-parchment-300 bg-parchment-100 text-ink-600 hover:bg-parchment-300 transition-colors"
                 >
                   <Archive size={12} className="text-sage-500" />
                   Use what I have
@@ -246,7 +266,7 @@ export function AIPromptBar() {
                   setPrompt(q);
                   handleGenerateConcepts(q);
                 }}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-saffron-300 bg-saffron-50 text-saffron-700 hover:bg-saffron-100 transition-colors"
+                className="flex items-center gap-1.5 shrink-0 text-xs px-3 py-1.5 rounded-full border border-saffron-300 bg-saffron-50 text-saffron-700 hover:bg-saffron-100 transition-colors"
               >
                 <WandSparkles size={12} />
                 Create new recipe
@@ -255,15 +275,18 @@ export function AIPromptBar() {
                 <button
                   key={ex}
                   onClick={() => { setPrompt(ex); handleSubmit(ex); }}
-                  className="text-xs px-3 py-1.5 rounded-full border border-parchment-300 bg-parchment-200 text-ink-500 hover:bg-parchment-300 transition-colors"
+                  className="shrink-0 text-xs px-3 py-1.5 rounded-full border border-parchment-300 bg-parchment-100 text-ink-500 hover:bg-parchment-300 transition-colors"
                 >
                   {ex}
                 </button>
               ))}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
 
+        <div className="max-w-xl mx-auto">
         <AnimatePresence>
           {/* Suggest results */}
           {state === "suggest" && results.length > 0 && (
@@ -364,6 +387,7 @@ export function AIPromptBar() {
             </motion.p>
           )}
         </AnimatePresence>
+        </div>
       </div>
 
       {/* Generated recipe modal */}

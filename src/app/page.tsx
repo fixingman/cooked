@@ -189,16 +189,10 @@ export default function HomePage() {
         <BookmarkletHandler onOpen={(url, text) => setBookmarkletImport({ open: true, url, text })} />
         <ShareHandler onOpen={(url) => setShareImport({ open: true, url })} />
       </Suspense>
-      <div className="flex items-start justify-between gap-4">
+      <header className="flex flex-col items-center gap-3 text-center pt-2 md:pt-6">
+        <Flame size={26} className="text-saffron-500" strokeWidth={2.2} aria-label="Cooked" role="img" />
         <TimeGreeting />
-        <p className="hidden md:flex items-center gap-2 shrink-0 font-display font-semibold text-ink-900 text-2xl tracking-tight">
-          <Flame size={20} className="text-saffron-500" strokeWidth={2.2} />
-          Cooked
-        </p>
-      </div>
-      <div ref={aiPromptRef}>
-        <AIPromptBar />
-      </div>
+      </header>
       {mounted && isSparse && (
         <GettingStartedSection
           onImport={() => setImportModalOpen(true)}
@@ -208,6 +202,10 @@ export default function HomePage() {
       {mounted && carousels.highlights.length > 0 && (
         <HomeHighlight picks={carousels.highlights} label={primary.heroLabel} />
       )}
+      {/* Below the highlight, so the food leads. Empty (and gapless) when AI is off. */}
+      <div ref={aiPromptRef} className="w-full empty:hidden">
+        <AIPromptBar />
+      </div>
       <PantryWidget />
       {mounted && !isSparse && (
         <>
