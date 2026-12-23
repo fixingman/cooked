@@ -13,6 +13,11 @@ import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { PantryCategory } from "@/data/ingredientCategories";
 import type { ShoppingItem } from "@/types/shoppingList";
 import { DrainLine } from "@/components/ui/DrainLine";
+import Link from "next/link";
+import { useUserRecipes } from "@/hooks/useUserRecipes";
+import { useSettings } from "@/hooks/useSettings";
+import { pickAfterShopping } from "@/lib/afterShopping";
+import { recipeHref } from "@/lib/recipeLinks";
 
 const UNDO_MS = 6000;
 
@@ -93,10 +98,25 @@ export default function ShoppingPage() {
     return () => clearTimeout(t);
   }, [undo]);
 
+  // What was ticked off during this visit, for the "all done" moment.
+  const [bought, setBought] = useState<string[]>([]);
+  const { recipes: userRecipes } = useUserRecipes();
+  const { settings } = useSettings();
+  const cookNext = useMemo(() => {
+    if (list.length > 0 || bought.length === 0) return null;
+    const prefs = settings.dietaryPreferences;
+    const suitable = userRecipes.filter(r => prefs.every(d => r.dietaryTags.includes(d)));
+    const inStock = new Set(pantryItems.filter(i => !i.low).map(i => normalizeForMatch(i.name)));
+    return pickAfterShopping(suitable, bought, inStock);
+  }, [list.length, bought, userRecipes, settings.dietaryPreferences, pantryItems]);
+
   function checkOff(id: string) {
     const name = list.find(i => i.id === id)?.name;
     const run = toggleChecked(id);
-    if (run && name) setUndo({ name, run, at: Date.now() });
+    if (run && name) {
+      setBought(prev => [...prev, name]);
+      setUndo({ name, run, at: Date.now() });
+    }
   }
 
   // Live name → category map from the pantry. The pantry is the category
@@ -166,9 +186,35 @@ export default function ShoppingPage() {
       </div>
 
       {/* Empty state */}
-      {mounted && list.length === 0 && (
+      {mounted && list.length === 0 && bought.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          className="flex flex-col items-center text-center py-16"
+        >
+          <Image src="/illustrations/grocery_bag.svg?v=2" width={552} height={579} unoptimized alt="" className="h-32 w-auto mb-5" />
+          <p className="font-display text-lg text-ink-700 tracking-tight">That&apos;s everything</p>
+          {cookNext ? (
+            <Link
+              href={recipeHref(cookNext.recipe.slug)}
+              className="mt-5 w-full max-w-xs rounded-2xl bg-parchment-200 border border-parchment-300 px-4 py-3 hover:border-saffron-400 transition-colors"
+            >
+              <p className="text-label uppercase tracking-widest text-ink-400">Cook next</p>
+              <p className="font-serif text-ink-900 mt-1">{cookNext.recipe.title}</p>
+              <p className="text-xs text-ink-500 mt-1">
+                {cookNext.have} of {cookNext.total} ingredients in your kitchen
+              </p>
+            </Link>
+          ) : (
+            <p className="text-sm text-ink-400 mt-1.5">It&apos;s all in your pantry now.</p>
+          )}
+        </motion.div>
+      )}
+
+      {mounted && list.length === 0 && bought.length === 0 && (
         <div className="flex flex-col items-center text-center py-16">
-          <Image src="/illustrations/grocery_bag.svg?v=2" width={552} height={579} unoptimized alt="" className="h-32 w-auto mb-5 bg-white rounded-2xl" />
+          <Image src="/illustrations/grocery_bag.svg?v=2" width={552} height={579} unoptimized alt="" className="h-32 w-auto mb-5" />
           <p className="font-display text-lg text-ink-700 tracking-tight">Nothing on the list yet</p>
           <p className="text-sm text-ink-400 mt-1.5 max-w-xs leading-relaxed">
             Add ingredients from any recipe, or type something above.
@@ -203,7 +249,11 @@ export default function ShoppingPage() {
               <DrainLine key={undo.at} ms={UNDO_MS} />
               <span className="truncate">{undo.name} moved to pantry</span>
               <button
-                onClick={() => { undo.run(); setUndo(null); }}
+                onClick={() => {
+                  undo.run();
+                  setBought(prev => prev.filter(n => n !== undo.name));
+                  setUndo(null);
+                }}
                 className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
               >
                 Undo

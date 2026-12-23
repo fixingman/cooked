@@ -34,7 +34,7 @@ export function MealTimeSection({ recipes, label, mealTime, seeAllHref, pantryNa
       <div className="flex items-center justify-between mb-3.5">
         <div className="flex items-center gap-2">
           {illustration ? (
-            <Image {...illustration} unoptimized alt="" className="h-10 w-auto shrink-0 bg-white rounded-xl" />
+            <Image {...illustration} unoptimized alt="" className="h-10 w-auto shrink-0" />
           ) : icon ? (
             <span className="flex items-center justify-center w-5 h-5 rounded-md bg-sage-100 shrink-0">
               {icon}

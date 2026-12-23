@@ -37,7 +37,7 @@ export function ContinueCooking() {
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Image src="/illustrations/herb_sprig.svg?v=2" width={1168} height={1347} unoptimized alt="" className="h-10 w-auto shrink-0 bg-white rounded-xl" />
+          <Image src="/illustrations/herb_sprig.svg?v=2" width={1168} height={1347} unoptimized alt="" className="h-10 w-auto shrink-0" />
           <p className="font-display text-label uppercase tracking-widest text-ink-400">Recently Cooked</p>
         </div>
         {hasMore && (

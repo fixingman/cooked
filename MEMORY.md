@@ -27,7 +27,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/recipe/cook?slug=…` | Client (static shell) | Same as `/recipes/[slug]/cook`; use `cookHref()` |
 | `/recipes/[slug]` | Client | Hero, meta, servings adjuster, ingredients, steps, attribution |
 | `/recipes/[slug]/cook` | Client | Full-screen cooking mode — no nav shell; `?servings=N` persists ingredient scaling on refresh, alongside `tm=1`. Invalid overrides/unknown yields use original quantities via `getServingScale`. |
-| `/shopping` | Client | Shopping list — add from recipe, dedupe + sum qty, check→pantry |
+| `/shopping` | Client | Shopping list — add from recipe, dedupe + sum qty, check→pantry; emptied by ticking → "cook next" (`lib/afterShopping`) |
 | `/settings` | Client | Units, dietary, AI toggle, Dropbox connect |
 | `/share` | Server | Web Share Target — redirects to `/?share_url=…` for native share sheet |
 | `/auth/dropbox/callback` | Client | PKCE OAuth callback |
@@ -100,7 +100,7 @@ Custom: `text-display` 3.5rem · `text-label` 0.75rem 600 uppercase · `text-tim
 
 ## Cooking Mode
 Split layout (md+): left = food image + timer, right = step instruction. Stacked on mobile.
-`StepNavControls`: prev · progress ring · next (last step → ChefHat → CompletionScreen; **finishing needs the button** — swipe/arrow stop at the last step).
+`StepNavControls`: prev · progress ring · next (last step → ChefHat → CompletionScreen; **finishing needs the button** — swipe/arrow stop at the last step). CompletionScreen line comes from `lib/finishLine`.
 `useCookSession(recipeId, stepCount)` + `lib/cookSession.ts`: step index + one timer per step, persisted device-locally in `cooked-cook-sessions` (12 h TTL, cleared on finish). Timers = absolute `endsAt`; ticker (`public/timer-worker.js`) runs only while a timer runs; finish → chime/vibrate (`lib/timerAlert.ts`) + `TimerDoneBanner`; other steps' timers in `RunningTimersStrip`. `StepProgress` = one tappable segment per step (timer steps saffron). Undo toasts show `ui/DrainLine`. `useSwipeGesture`: 50px threshold.
 Ingredients: `lib/ingredientDisplay.ts` is the single formatter for recipe page + cook mode (units setting, optional, groups); `lib/stepIngredients.ts` picks a step's ingredients (explicit ids → whole-word match; bare shared words are ambiguous → no match); `AllIngredientsSheet` is the escape hatch.
 Search: `lib/recipeSearch.ts` (accent-folded, multi-word, ingredient names).

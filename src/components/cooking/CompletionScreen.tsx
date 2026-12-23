@@ -1,13 +1,14 @@
 "use client";
 import { recipeHref } from "@/lib/recipeLinks";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Star } from "lucide-react";
 import { useState, useEffect } from "react";
 import type { Recipe } from "@/types/recipe";
 import { useCookingHistory } from "@/hooks/useCookingHistory";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
+import { finishLine } from "@/lib/finishLine";
 
 interface CompletionScreenProps {
   recipe: Recipe;
@@ -17,8 +18,11 @@ export function CompletionScreen({ recipe }: CompletionScreenProps) {
   const router = useRouter();
   const [rating, setRating] = useState(0);
   const [notes, setNotes] = useState("");
-  const { addEntry } = useCookingHistory();
-  const { markCooked, updateRating } = useRecipeStates();
+  const { history, addEntry } = useCookingHistory();
+  const { getState, markCooked, updateRating } = useRecipeStates();
+  const reduceMotion = useReducedMotion();
+  // Taken on first render, so it describes the cooks before this one.
+  const [line] = useState(() => finishLine(history, getState(recipe.id), recipe.id, new Date()));
   const [cookedAt] = useState(() => new Date().toISOString());
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export function CompletionScreen({ recipe }: CompletionScreenProps) {
         transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 18 }}
         className="mb-6"
       >
-        <Image src="/illustrations/bowl_4.svg?v=2" width={457} height={411} unoptimized alt="" className="h-32 w-auto bg-white rounded-2xl" />
+        <Image src="/illustrations/bowl_4.svg?v=2" width={457} height={411} unoptimized alt="" className="h-32 w-auto" />
       </motion.div>
 
       <motion.h2
@@ -68,7 +72,7 @@ export function CompletionScreen({ recipe }: CompletionScreenProps) {
         transition={{ delay: 0.4 }}
         className="text-ink-500 text-center mb-8"
       >
-        {recipe.title} — hope it was delicious.
+        {recipe.title} — {line}
       </motion.p>
 
       <motion.div
@@ -82,9 +86,17 @@ export function CompletionScreen({ recipe }: CompletionScreenProps) {
             key={star}
             whileTap={{ scale: 0.8 }}
             onClick={() => handleRating(star)}
+            aria-label={`${star} star${star === 1 ? "" : "s"}`}
             className={star <= rating ? "text-saffron-500" : "text-parchment-300"}
           >
-            <Star size={32} fill={star <= rating ? "currentColor" : "none"} strokeWidth={1.5} />
+            {/* Stars fill one after another */}
+            <motion.span
+              className="block"
+              animate={{ scale: star <= rating && !reduceMotion ? [1, 1.35, 1] : 1 }}
+              transition={{ duration: 0.3, delay: (star - 1) * 0.07 }}
+            >
+              <Star size={32} fill={star <= rating ? "currentColor" : "none"} strokeWidth={1.5} />
+            </motion.span>
           </motion.button>
         ))}
       </motion.div>
