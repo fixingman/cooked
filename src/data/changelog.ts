@@ -17,6 +17,12 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.5",
+    date: "2026-12-23",
+    notes: ["Photos from Cookidoo now come in much sharper. For ones you already imported, tap Refresh under Settings → Image Quality."],
+  },
+
+  {
     version: "0.38.4",
     date: "2026-12-23",
     notes: ["A recipe you've made now simply says “Cooked”, with its tick showing again."],

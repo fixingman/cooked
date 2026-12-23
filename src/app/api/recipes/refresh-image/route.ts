@@ -10,6 +10,7 @@ async function fetchImageAsBase64(imageUrl: string | undefined): Promise<string 
     const contentType = res.headers.get("content-type") ?? "image/jpeg";
     if (!contentType.startsWith("image/")) return null;
     const buffer = await res.arrayBuffer();
+    if (buffer.byteLength > 4_000_000) return null; // a function response tops out around 6 MB
     return `data:${contentType};base64,${Buffer.from(buffer).toString("base64")}`;
   } catch {
     return null;

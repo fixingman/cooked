@@ -143,6 +143,8 @@ export async function buildImportResponse(
         const ct = imgRes.headers.get("content-type") ?? "image/jpeg";
         if (ct.startsWith("image/")) {
           const buf = await imgRes.arrayBuffer();
+          // A function response tops out around 6 MB; a bigger photo stays a link only.
+          if (buf.byteLength <= 4_000_000)
           heroImageBase64 = `data:${ct};base64,${Buffer.from(buf).toString("base64")}`;
         }
       }

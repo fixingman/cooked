@@ -1,3 +1,5 @@
+import { shrinkImage } from "@/lib/shrinkImage";
+
 const API     = "https://api.dropboxapi.com/2";
 const CONTENT = "https://content.dropboxapi.com/2";
 
@@ -34,7 +36,7 @@ export async function uploadFile(token: string, path: string, content: string): 
 }
 
 export async function uploadBinary(token: string, path: string, dataUrl: string): Promise<void> {
-  const base64 = dataUrl.replace(/^data:[^;]+;base64,/, "");
+  const base64 = (await shrinkImage(dataUrl)).replace(/^data:[^;]+;base64,/, "");
   const binary = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   const res = await fetch(`${CONTENT}/files/upload`, {
     method: "POST",

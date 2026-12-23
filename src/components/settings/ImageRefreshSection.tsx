@@ -6,10 +6,12 @@ import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useMounted } from "@/hooks/useMounted";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
+import { hasLargerOriginal } from "@/lib/imageUtils";
 import type { Recipe } from "@/types/recipe";
 
 // "low-checked" intentionally excluded — means we tried HF+Unsplash and source is the limit
 function needsRefresh(r: Recipe): boolean {
+  if (hasLargerOriginal(r.heroImageUrl)) return true;
   if (!r.imageSource || r.imageSource === "none" || r.imageQuality === "low") return true;
   if (r.imageSource === "ai-found" && !!r.heroImageDropboxPath) return true;
   return false;
@@ -75,13 +77,14 @@ export function ImageRefreshSection() {
         }
 
         let updatedRecipe: Recipe = { ...recipe, imageSource: data.imageSource, imageQuality: data.imageQuality };
-        if (urlChanged) updatedRecipe = { ...updatedRecipe, heroImageUrl: data.imageUrl! };
+        // The old Dropbox copy would be shown instead of the new photo, so let go of it.
+        if (urlChanged) updatedRecipe = { ...updatedRecipe, heroImageUrl: data.imageUrl!, heroImageDropboxPath: undefined };
 
         if (data.heroImageBase64 && dropboxStatus === "connected") {
           try {
             const token = await getValidAccessToken();
             if (token) {
-              const imagePath = `/recipes/images/${recipe.id}.jpg`;
+              const imagePath = `/recipes/images/${recipe.id}-${Date.now()}.jpg`;
               await uploadBinary(token, imagePath, data.heroImageBase64);
               updatedRecipe = { ...updatedRecipe, heroImageDropboxPath: imagePath };
             }

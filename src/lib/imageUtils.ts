@@ -19,6 +19,12 @@ export function tryFullResUrl(url: string): string {
   if (!url) return url;
   try {
     const u = new URL(url);
+    // Cookidoo's image host: the "t_web_…" segment is a named size (584×480 / 876×720). Without it
+    // the original comes back (over 3000 px); other sizes can't be requested.
+    if (u.hostname === "assets.tmecosys.com") {
+      u.pathname = u.pathname.replace(/\/image\/upload\/t_[^/]+\//, "/image/upload/");
+      return u.toString();
+    }
     // Cloudinary: strip transform segment
     const cloudinaryMatch = url.match(/^(https?:\/\/res\.cloudinary\.com\/.+?\/image\/upload\/)[a-z0-9_,/]+\//);
     if (cloudinaryMatch) {
@@ -51,6 +57,11 @@ export function tryFullResUrl(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** A photo saved as one of Cookidoo's small named sizes, when the original is available. */
+export function hasLargerOriginal(url: string | undefined): boolean {
+  return !!url && url.includes("//assets.tmecosys.com/") && tryFullResUrl(url) !== url;
 }
 
 export function isLikelyThumbnailUrl(url: string): boolean {

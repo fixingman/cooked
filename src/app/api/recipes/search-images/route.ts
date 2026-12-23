@@ -1,7 +1,7 @@
 export const maxDuration = 15;
 
 import { decodeEntities } from "@/lib/htmlEntities";
-import { buildImageQuery } from "@/lib/imageUtils";
+import { buildImageQuery, tryFullResUrl } from "@/lib/imageUtils";
 
 const DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
@@ -90,7 +90,8 @@ export async function POST(req: Request) {
     alt: r.alt_description ?? title,
   }));
 
-  const sourceImageUrl = sourceImage.status === "fulfilled" ? sourceImage.value : null;
+  const found = sourceImage.status === "fulfilled" ? sourceImage.value : null;
+  const sourceImageUrl = found ? tryFullResUrl(found) : null;
 
   return Response.json({ images, sourceImageUrl, usedQuery: query });
 }
