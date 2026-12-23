@@ -17,6 +17,12 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.6",
+    date: "2026-12-23",
+    notes: ["The method on a recipe page reads cleaner: no time tags under each step, and no Thermomix settings in the text. Cooking mode still has them."],
+  },
+
+  {
     version: "0.38.5",
     date: "2026-12-23",
     notes: ["Photos from Cookidoo now come in much sharper. For ones you already imported, tap Refresh under Settings → Image Quality."],

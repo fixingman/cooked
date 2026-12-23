@@ -1,6 +1,6 @@
 import type { CookingStep } from "@/types/recipe";
-import { Clock, Thermometer } from "lucide-react";
-import { formatMinutes } from "@/lib/formatTime";
+import { Thermometer } from "lucide-react";
+import { hideMachineSettings } from "@/lib/stepDisplayText";
 import { formatTemperature, withStepsSignals } from "@/lib/stepSignals";
 import type { UnitSystem } from "@/lib/ingredientDisplay";
 
@@ -24,23 +24,13 @@ export function InstructionSteps({ steps: rawSteps, units = "metric" }: Instruct
             )}
           </div>
           <div className="flex-1 pb-4 px-3 py-2 -mx-3 rounded-xl hover:bg-parchment-200/60 transition-colors duration-200">
-            <p className="text-ink-700 text-sm leading-relaxed">{step.instruction}</p>
-            {(step.durationSeconds || step.temperature) && (
-              <div className="flex items-center gap-3 mt-2.5">
-                {step.durationSeconds && (
-                  <span className="flex items-center gap-1.5 text-xs text-sage-600 bg-sage-100 px-2.5 py-1 rounded-full">
-                    <Clock size={11} />
-                    {formatMinutes(Math.round(step.durationSeconds / 60))}
-                    {step.timerLabel && ` · ${step.timerLabel}`}
-                  </span>
-                )}
-                {step.temperature && (
-                  <span className="flex items-center gap-1.5 text-xs text-saffron-600 bg-saffron-300/30 px-2.5 py-1 rounded-full">
-                    <Thermometer size={11} />
-                    {formatTemperature(step.temperature, units)}
-                  </span>
-                )}
-              </div>
+            <p className="text-ink-700 text-sm leading-relaxed">{hideMachineSettings(step.instruction)}</p>
+            {/* The text already states times and temperatures; imperial cooks get the conversion. */}
+            {units === "imperial" && step.temperature && (
+              <span className="inline-flex items-center gap-1.5 mt-2.5 text-xs text-saffron-600 bg-saffron-300/30 px-2.5 py-1 rounded-full">
+                <Thermometer size={11} />
+                {formatTemperature(step.temperature, units)}
+              </span>
             )}
           </div>
         </li>
