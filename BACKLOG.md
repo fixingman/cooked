@@ -112,7 +112,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 Found by the Dec 2026 scraper/Thermomix/list audit; verified in code, not yet fixed.
 
-- **`PREP_WORDS` strips identity-bearing words** (`ground`, `roasted`, `toasted`, `melted`) so "ground beef" matches a pantry "Beef". Trade-off: `freshly ground black pepper` should still match `black pepper`. Option: strip these only after a comma or when preceded by `freshly`.
 - **Range quantities** (`1-2 tsk`) keep only the lower bound; showing the range needs a model change (`quantityMax`).
 - **Sites that bot-wall Netlify's IPs** (Food Network 403; Dotdash 402) — no fix by design; the app now says so and offers the Paste tab (0.35.0).
 

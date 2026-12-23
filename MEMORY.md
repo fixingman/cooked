@@ -81,7 +81,7 @@ interface Recipe {
 `ink-900` #1A1208 headings · `ink-700` #3D3020 body · `ink-500` #7A6A52 meta · `ink-300` #BBA98E disabled
 `saffron-500` #E8890C CTAs/nav · `sage-500` #6B8C5F cooking actions
 
-**Typography:** `font-display` Texturina (hero headings) · `font-serif` Fraunces (recipe titles, steps) · `font-sans` Alegreya Sans 400/500/700 (UI, labels, body)
+**Typography:** `font-display` Texturina (hero headings) · `font-serif` Fraunces (recipe titles, steps) · `font-sans` Alegreya Sans 400/500/700 (UI, labels, body) · files in `public/fonts`, `@font-face` in `src/app/fonts.css` (not `next/font/google`)
 Custom: `text-display` 3.5rem · `text-label` 0.75rem 600 uppercase · `text-timer-lg` 4.5rem 300
 
 **Easing:** spring `cubic-bezier(0.34,1.56,0.64,1)` taps · smooth `cubic-bezier(0.16,1,0.3,1)` nav · snap `cubic-bezier(0.25,0.46,0.45,0.94)` toggles

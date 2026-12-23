@@ -1,4 +1,5 @@
-import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
+import { buildRecipeFromSchema, slugifyTitle } from "@/lib/parseJsonLd";
+import { stableImportId } from "@/lib/recipeIdentity";
 import {
   estimateTimeSplit,
   classifyRecipe,
@@ -92,7 +93,12 @@ export async function buildImportResponse(
   pageText: string,
   opts: { apiKey: string | undefined; unsplashKey: string | undefined },
 ) {
-  const r = recipe;
+  // Same page → same id on every device (before translation can change the title).
+  let r = recipe;
+  if (r.sourceUrl) {
+    const id = stableImportId(r.sourceUrl, r.title);
+    r = { ...r, id, slug: slugifyTitle(r.title, id), importedAt: new Date().toISOString() };
+  }
   const { apiKey, unsplashKey } = opts;
 
   const rawSourceImageUrl = r.heroImageUrl || null; // Capture before resolveRecipeImage may replace it

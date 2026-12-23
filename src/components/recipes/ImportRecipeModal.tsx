@@ -3,9 +3,10 @@ import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, mergeEditedFields } from "@/lib/recipeRefresh";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Link2, Loader2, Check, AlertCircle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, ImagePlus, ClipboardPaste } from "lucide-react";
+import { X, Link2, Loader2, Check, AlertCircle, AlertTriangle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, ImagePlus, ClipboardPaste } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
+import { findDuplicate, findSameTitle } from "@/lib/recipeIdentity";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
 import { formatMinutes } from "@/lib/formatTime";
@@ -62,8 +63,15 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [tmEnrichState, setTmEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
   const [nutritionEnrichState, setNutritionEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
   const [timesEnrichState, setTimesEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
-  const [duplicateOf, setDuplicateOf] = useState<Recipe | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Checked against the library as it is now (a sync may land while the review is open).
+  // Skipped once saving, or the recipe would find itself.
+  const candidate = stage === "review" && !isEditMode && !saving && draft
+    ? { ...draft, title: editTitle.trim() || draft.title }
+    : null;
+  const duplicateOf = candidate ? findDuplicate(candidate, recipes) : null;
+  const sameName = candidate && !duplicateOf ? findSameTitle(candidate, recipes) : null;
 
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
@@ -137,7 +145,6 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       setEditMealTimes(data.recipe.mealTimes);
       if (data.heroImageBase64) setHeroImageBase64(data.heroImageBase64);
       if (data.enrichments) setEnrichments(data.enrichments);
-      checkDuplicate(data.recipe);
       setStage("review");
     } catch {
       setError("Network error — check your connection and try again.");
@@ -167,7 +174,6 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       setEditMealTimes(data.recipe.mealTimes);
       if (data.heroImageBase64) setHeroImageBase64(data.heroImageBase64);
       if (data.enrichments) setEnrichments(data.enrichments);
-      checkDuplicate(data.recipe);
       setStage("review");
     } catch {
       setError("Network error — check your connection and try again.");
@@ -205,8 +211,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
         setEditMealTimes(data.recipe.mealTimes);
         if (data.heroImageBase64) setHeroImageBase64(data.heroImageBase64);
         if (data.enrichments) setEnrichments(data.enrichments);
-        checkDuplicate(data.recipe);
-        setStage("review");
+          setStage("review");
       } catch {
         setError("Network error — check your connection and try again.");
         setStage("error");
@@ -216,13 +221,6 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function checkDuplicate(recipe: Recipe & { sourceUrl?: string }) {
-    const sourceUrl = recipe.sourceUrl;
-    const byUrl = sourceUrl ? recipes.find(r => (r as Recipe & { sourceUrl?: string }).sourceUrl === sourceUrl) : null;
-    const byTitle = recipes.find(r => r.title.toLowerCase().trim() === recipe.title.toLowerCase().trim());
-    setDuplicateOf(byUrl ?? byTitle ?? null);
-  }
-
   function toggleMealTime(mt: MealTime) {
     setEditMealTimes(prev =>
       prev.includes(mt) ? prev.filter(m => m !== mt) : [...prev, mt]
@@ -230,7 +228,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   }
 
   async function handleSave() {
-    if (!draft) return;
+    if (!draft || duplicateOf) return;
     setSaving(true);
     let finalRecipe: Recipe = {
       ...draft,
@@ -427,13 +425,19 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
 
           {/* Duplicate warning */}
           {stage === "review" && duplicateOf && (
-            <div className="mx-5 mt-4 flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-              <AlertCircle size={16} className="text-amber-500 shrink-0 mt-0.5" />
+            <div role="alert" className="m-5 flex items-start gap-3 bg-amber-100 border border-amber-400 rounded-xl px-4 py-3">
+              <AlertTriangle size={20} className="text-amber-600 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-amber-900">Already in your collection</p>
-                <p className="text-xs text-amber-700 mt-0.5 truncate">&ldquo;{duplicateOf.title}&rdquo; was added before.</p>
+                <p className="text-sm font-bold text-amber-900">Already in your collection</p>
+                <p className="text-xs text-amber-800 mt-0.5">&ldquo;{duplicateOf.title}&rdquo; was added before, so this one won&rsquo;t be saved again.</p>
               </div>
             </div>
+          )}
+
+          {sameName && (
+            <p className="m-5 text-xs text-ink-500">
+              You already have a recipe called &ldquo;{sameName.title}&rdquo;. This one is different, so you can save both.
+            </p>
           )}
 
           {/* Hero banner (review only) — full-width, part of scroll */}
@@ -669,7 +673,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                 </div>
 
                 {/* Metadata section */}
-                {enrichments && (() => {
+                {enrichments && !duplicateOf && (() => {
                   const ns = enrichments.nutritionSource;
                   const showTm = draft?.steps && draft.steps.length > 0 && enrichments?.thermomixSuitable !== false;
                   const showTimes = !draft?.totalTimeMinutes;

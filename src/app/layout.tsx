@@ -1,28 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Texturina, Fraunces, Alegreya_Sans } from "next/font/google";
+import "./fonts.css";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
 
-const texturina = Texturina({
-  subsets: ["latin"],
-  variable: "--font-texturina",
-  display: "swap",
-  weight: ["400", "600", "700", "800"],
-});
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
-
-const alegreyaSans = Alegreya_Sans({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  weight: ["400", "500", "700"],
-});
+// Latin files of the three families: fetched up front so text doesn't swap late.
+const PRELOAD_FONTS = ["texturina-latin", "fraunces-latin", "alegreya-sans-400-latin", "alegreya-sans-500-latin", "alegreya-sans-700-latin"];
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://coooked.netlify.app"),
@@ -62,8 +44,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${texturina.variable} ${fraunces.variable} ${alegreyaSans.variable}`}>
+    <html lang="en">
       <head>
+        {PRELOAD_FONTS.map((f) => (
+          <link key={f} rel="preload" href={`/fonts/${f}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ))}
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

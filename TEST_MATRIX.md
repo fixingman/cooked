@@ -55,13 +55,13 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 | Offline create → localStorage persists | ⚠️ | |
 | Reconnect flushes `pendingRef` (`window.online`) | ⚠️ | |
 | Token refresh: network error keeps tokens (only 400/401 clears) | ⚠️ | |
-| Merge — recipes by ID | ❌ | BUG-012 reproduced: independent imports survive as two IDs; repeated remote IDs also survive. Same-ID starters reconcile to 12 correctly. |
+| Merge — recipes by ID | ✅ (v0.38.3) | Unit: stable import id, hand edits kept over a re-import, repeated id collapsed |
 | Merge — recipe-states union `cookedAt`, OR `wantToCook`, first non-null rating | ⚠️ | |
 | Merge — history union by `cookedAt` ISO, sorted | ⚠️ | |
 | Merge — favourites set-union | ⚠️ | |
-| Recipe import during delayed Dropbox download | ❌ | BUG-012: review stays saveable after matching remote recipe arrives; synthetic browser reproduction, 2026-09-23. |
-| Fresh-device seed after starter deletion/replacement | ❌ | BUG-012: deleted starter reappears next to imported variation, 12 → 13. |
-| Other two-device races / stale-data-on-restore | ⚠️ | Remaining flows untested; BUG-012 transport is mocked, not live Dropbox. |
+| Recipe import during delayed Dropbox download | ⚠️ | Check now derives from the live library (v0.38.3); delayed download not re-run in browser. Same page blocked / same name allowed verified in headless Chromium |
+| Fresh-device seed after starter deletion/replacement | ⚠️ | Unit-tested filter (v0.38.3); not run against Dropbox |
+| Other two-device races / stale-data-on-restore | ⚠️ | Remaining flows untested; Dropbox never tested live. |
 
 ## UI states
 

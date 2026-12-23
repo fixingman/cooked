@@ -5,15 +5,28 @@ const PREP_WORDS = /\b(diced|minced|chopped|sliced|grated|crushed|shredded|groun
 const LEADING_UNIT = /^[\d./]+\s*(dl|cl|ml|l|gr|g|kg|tbsp|tbs|tsp|ts|cup|cups|oz|lb|lbs|pinch|handful|bunch|clove|cloves|slice|slices|sheet|sheets|can|cans|jar|jars|tin|tins|bag|bags)\s+/i;
 const BARE_UNIT   = /^(dl|cl|ml|l|gr|g|kg|tbsp|tbs|tsp|ts|cup|cups|oz|lb|lbs)\s+/i;
 
-// Some "prep" words are really part of what the ingredient IS: ground beef is not beef, roasted red
-// peppers (jarred) are not fresh peppers. Protect those pairs from stripping; "freshly ground black
-// pepper" / "ground cinnamon" / "roasted almonds" still reduce to the plain pantry staple.
-const IDENTITY_PAIRS = /\b(ground|roasted)(\s+(?:beef|pork|lamb|turkey|chicken|veal|meat|bison|venison|red peppers?|bell peppers?|peppers?))\b/gi;
+// Some "prep" words are really part of what the ingredient IS: ground beef is not beef, ground
+// coriander is not fresh coriander, crushed tomatoes come in a can. Protect those pairs from
+// stripping; "freshly ground black pepper" / "ground cinnamon" / "roasted almonds" still reduce to
+// the plain pantry staple.
+const MEAT = "beef|pork|lamb|turkey|chicken|veal|meat|bison|venison";
+const IDENTITY_PAIRS = new RegExp(
+  "\\b(" + [
+    `(?:ground|roasted|minced)(?=\\s+(?:${MEAT})\\b)`,
+    "(?:ground|roasted)(?=\\s+(?:red |bell )?peppers?\\b)",
+    "ground(?=\\s+(?:coriander|ginger|almonds?|hazelnuts?|mustard|rice)\\b)",
+    "(?:toasted|roasted)(?=\\s+sesame\\b)",
+    "(?:crushed|chopped|diced)(?=\\s+tomato(?:es)?\\b)",
+    "(?:shredded|grated)(?=\\s+coconut\\b)",
+    "crushed(?=\\s+(?:red )?pepper\\b)",
+  ].join("|") + ")\\s+",
+  "gi",
+);
 const PROTECT = "__"; // word characters, so PREP_WORDS' \b cannot match inside the pair
 
 function stripPrep(s: string): string {
   return s
-    .replace(IDENTITY_PAIRS, (_m, w: string, rest: string) => `${w}${PROTECT}${rest.trim()}`)
+    .replace(IDENTITY_PAIRS, (_m, w: string) => `${w}${PROTECT}`)
     .replace(PREP_WORDS, "")
     .split(PROTECT).join(" ");
 }
@@ -28,7 +41,10 @@ export function normalizeForMatch(name: string): string {
     stripPrep(name.replace(/\(.*?\)/g, "").split(",")[0])
       .replace(/\s+/g, " ")
       .trim()
-  ).toLowerCase();
+  )
+    .toLowerCase()
+    // "minced beef" and "ground beef" are the same thing
+    .replace(new RegExp(`\\bminced (?=(?:${MEAT})\\b)`, "g"), "ground ");
 }
 
 /** Clean an ingredient name for storing in pantry: strip prep context, preserve sentence case. */

@@ -17,7 +17,11 @@ const netlifyBadgeHeaders = process.env.NETLIFY === "true"
 
 const nextConfig = {
   async headers() {
-    return netlifyBadgeHeaders;
+    return [
+      // Font files keep stable names (rename one if its content ever changes).
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      ...netlifyBadgeHeaders,
+    ];
   },
   images: {
     remotePatterns: [

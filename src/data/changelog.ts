@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.3",
+    date: "2026-12-23",
+    notes: [
+      "Fewer double recipes: importing the same page on two devices now gives you one.",
+      "A different recipe with the same name as one you have can now be saved.",
+      "The pantry no longer counts things like crushed tomatoes or ground coriander as plain tomatoes or coriander.",
+      "When refreshing imported recipes, the ones left unchanged now link to your recipe and to the original page.",
+    ],
+  },
+  {
     version: "0.38.2",
     date: "2026-12-22",
     notes: ["A calmer top of the home screen: the greeting is centred under a little flame, and the food comes first."],

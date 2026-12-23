@@ -4,7 +4,16 @@ import { useDropboxAuth } from "./useDropboxAuth";
 import { useSyncedCollection } from "./useSyncedCollection";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
 import { normalizeRecipeText } from "@/lib/syncNormalize";
+import { collapseRepeatedIds, dropUntouchedStarters, resolveRecipeCopy } from "@/lib/recipeIdentity";
 import type { Recipe } from "@/types/recipe";
+
+const STARTER_IDS = new Set(STARTER_RECIPES.map(r => r.id));
+
+// Favourited / cooked / bookmarked on this device (checked as raw text: erring towards keeping).
+function isReferenced(id: string): boolean {
+  return ["cooked-favourites", "cooked-recipe-states", "cooked-history"]
+    .some(key => localStorage.getItem(key)?.includes(`"${id}"`));
+}
 
 // Merge starter recipes into the library on first ever launch — runs synchronously
 // so useDropboxSync picks up the merged value as its initial state.
@@ -31,6 +40,9 @@ export function useUserRecipes() {
     localStorageKey: "cooked-user-recipes",
     getValidAccessToken,
     normalize: normalizeRecipeText<Recipe>,
+    prepareLocal: (local, remote) => dropUntouchedStarters(local, remote, STARTER_IDS, isReferenced),
+    resolve: resolveRecipeCopy,
+    postMerge: collapseRepeatedIds,
   });
 
   const addRecipe = useCallback((recipe: Recipe) => {

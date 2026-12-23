@@ -597,6 +597,15 @@ describe("pantry matching keeps identity-bearing words", () => {
     expect(normalizeForMatch("beef")).not.toBe(normalizeForMatch("ground beef"));
   });
 
+  it("keeps ground spices, canned and toasted products apart from the plain ingredient", () => {
+    for (const name of ["ground coriander", "ground ginger", "ground almonds", "crushed tomatoes", "chopped tomatoes", "toasted sesame oil", "shredded coconut", "crushed red pepper"]) {
+      expect(normalizeForMatch(name)).toBe(name);
+    }
+    expect(normalizeForMatch("minced beef")).toBe(normalizeForMatch("ground beef"));
+    expect(cleanForPantry("finely crushed tomatoes")).toBe("Crushed tomatoes");
+    expect(normalizeForMatch("tomatoes, chopped")).toBe("tomatoes");
+  });
+
   it("still strips genuine prep words", () => {
     expect(normalizeForMatch("freshly ground black pepper")).toBe("black pepper");
     expect(normalizeForMatch("ground cinnamon")).toBe("cinnamon");

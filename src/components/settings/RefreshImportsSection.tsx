@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
+import { recipeHref } from "@/lib/recipeLinks";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useMounted } from "@/hooks/useMounted";
@@ -243,7 +245,16 @@ export function RefreshImportsSection() {
                   <li key={recipe.id} className="flex items-start gap-1.5">
                     {outcome.kind === "failed" && <AlertCircle size={12} className="mt-0.5 shrink-0 text-amber-500" />}
                     <span>
-                      {recipe.title} — {outcome.kind === "current" ? "already up to date" : "reason" in outcome ? outcome.reason : ""}
+                      <Link href={recipeHref(recipe.slug)} className="font-medium text-ink-600 underline underline-offset-2">{recipe.title}</Link>
+                      {" — "}{outcome.kind === "current" ? "already up to date" : "reason" in outcome ? outcome.reason : ""}
+                      {outcome.kind !== "current" && recipe.sourceUrl?.startsWith("http") && (
+                        <>
+                          {" "}
+                          <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-ink-600 underline underline-offset-2">
+                            Original page ↗
+                          </a>
+                        </>
+                      )}
                     </span>
                   </li>
                 ))}

@@ -28,7 +28,7 @@ External data flows (all the egress that exists):
 |--------|-------|-------|
 | Framework | Next.js 14 App Router, Server Components by default | `"use client"` only on interactive leaves |
 | Heavy client deps | framer-motion, lucide-react | Tree-shaken; Lucide imported per-icon |
-| Fonts | Texturina, Fraunces, Alegreya Sans | Via `next/font` — self-hosted, no external font CDN |
+| Fonts | Texturina, Fraunces, Alegreya Sans | Committed in `public/fonts`, rules in `src/app/fonts.css` — no font CDN at build or run time (the OG image route still fetches Google Fonts when rendered) |
 | PWA | next-pwa, SW disabled in dev | `next.config.mjs` |
 | _TODO_ | Run `next build` and record route-level First Load JS | Not yet captured |
 

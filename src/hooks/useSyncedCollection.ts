@@ -11,6 +11,8 @@ interface Options<T extends Syncable> {
   postMerge?: (merged: T[]) => T[];
   /** Lift older stored shapes (e.g. string[] favourites) into items with an `id`. Applied to local, remote and every read. */
   normalize?: (raw: unknown[]) => T[];
+  /** Adjust the local copy before it is merged with a downloaded one. */
+  prepareLocal?: (local: T[], remote: T[]) => T[];
   /** Field-level merge when both copies are live (see mergeLww). */
   resolve?: (winner: T, loser: T) => T;
   /** Value for a brand-new install (default: empty). */
@@ -29,6 +31,7 @@ export function useSyncedCollection<T extends Syncable>({
   getValidAccessToken,
   postMerge,
   normalize,
+  prepareLocal,
   resolve,
   defaultValue = [],
 }: Options<T>) {
@@ -40,7 +43,9 @@ export function useSyncedCollection<T extends Syncable>({
     getValidAccessToken,
     onRemoteOnly: postMerge ? remote => postMerge(norm(remote)) : undefined,
     merge: (local, remote) => {
-      const merged = mergeLww(norm(local), norm(remote), Date.now(), resolve);
+      const theirs = norm(remote);
+      const ours = prepareLocal ? prepareLocal(norm(local), theirs) : norm(local);
+      const merged = mergeLww(ours, theirs, Date.now(), resolve);
       return postMerge ? postMerge(merged) : merged;
     },
   });
