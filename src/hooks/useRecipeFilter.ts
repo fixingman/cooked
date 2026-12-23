@@ -1,5 +1,6 @@
 "use client";
-import { useReducer, useCallback } from "react";
+import { useReducer, useCallback, useEffect } from "react";
+import { arrivedByBack } from "@/lib/arrival";
 
 export type ViewMode = "grid" | "list";
 export type CategoryFilter =
@@ -52,8 +53,13 @@ const defaultState: FilterState = {
   sort: "none",
 };
 
+// What the list looked like when last left, per query string (/recipes?category=…).
+const remembered = new Map<string, FilterState>();
+
 export function useRecipeFilter(initial?: Partial<FilterState>) {
-  const [state, dispatch] = useReducer(reducer, { ...defaultState, ...initial });
+  const [state, dispatch] = useReducer(reducer, null, () =>
+    (arrivedByBack() && remembered.get(window.location.search)) || { ...defaultState, ...initial });
+  useEffect(() => { remembered.set(window.location.search, state); }, [state]);
   const setQuery        = useCallback((q: string)         => dispatch({ type: "SET_QUERY", payload: q }), []);
   const toggleCategory  = useCallback((c: CategoryFilter) => dispatch({ type: "TOGGLE_CATEGORY", payload: c }), []);
   const clearCategories = useCallback(()                  => dispatch({ type: "CLEAR_CATEGORIES" }), []);

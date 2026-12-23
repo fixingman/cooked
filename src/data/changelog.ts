@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.43.2",
+    date: "2026-12-23",
+    notes: [
+      "A recipe now always opens at the top, even if you had scrolled a little first.",
+      "Going back returns you to where you were, with your search, filters and view as you left them.",
+    ],
+  },
+
+  {
     version: "0.43.1",
     date: "2026-12-23",
     notes: ["The recipe title and buttons now stay visible while the photo grows."],

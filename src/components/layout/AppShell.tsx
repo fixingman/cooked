@@ -4,9 +4,11 @@ import { usePathname } from "next/navigation";
 import { useOfflineWarmup } from "@/hooks/useOfflineWarmup";
 import { useOfflineLinks } from "@/hooks/useOfflineLinks";
 import { usePhotoTransition } from "@/hooks/usePhotoTransition";
+import { useScrollPosition } from "@/hooks/useScrollPosition";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  useScrollPosition(pathname);
   useOfflineWarmup(); // BUG-016: cache every saved recipe's pages for offline use
   useOfflineLinks(); // BUG-018: link taps while offline use a normal page load
   usePhotoTransition(); // recipe photo grows from card to page; keep after useOfflineLinks
