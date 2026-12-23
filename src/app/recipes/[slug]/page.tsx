@@ -280,9 +280,9 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
               animate={{ opacity: 1, scale: 1 }}
               className="flex items-center gap-1.5 text-sm group"
             >
-              <CheckCircle size={13} className="text-sage-500 shrink-0" fill="currentColor" strokeWidth={0} />
+              <CheckCircle size={14} className="text-sage-600 shrink-0" />
               <span className="font-medium text-sage-700">
-                Cooked {cookCount === 1 ? "once" : `${cookCount}×`}
+                Cooked
               </span>
               {personalRating > 0 && (
                 <div className="flex items-center gap-0.5">
@@ -291,15 +291,17 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
                   ))}
                 </div>
               )}
-              <motion.button
-                whileTap={{ scale: 0.85 }}
-                onClick={() => { unmarkCooked(recipe.id); deleteLastEntry(recipe.id); }}
-                title="Remove last cook"
-                aria-label="Remove last cook"
-                className="w-4 h-4 rounded-full bg-ink-200 hover:bg-red-100 flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100"
-              >
-                <X size={9} className="text-ink-500 hover:text-red-500" />
-              </motion.button>
+              {cookCount === 1 && (
+                <motion.button
+                  whileTap={{ scale: 0.85 }}
+                  onClick={() => { unmarkCooked(recipe.id); deleteLastEntry(recipe.id); }}
+                  title="Not cooked"
+                  aria-label="Not cooked"
+                  className="w-4 h-4 rounded-full bg-ink-200 hover:bg-red-100 flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <X size={9} className="text-ink-500 hover:text-red-500" />
+                </motion.button>
+              )}
             </motion.div>
           ) : (
             <motion.button

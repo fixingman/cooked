@@ -3,6 +3,7 @@ import {
   collapseRepeatedIds, dropUntouchedStarters, findDuplicate, findSameTitle,
   normalizeSourceUrl, resolveRecipeCopy, stableImportId,
 } from "@/lib/recipeIdentity";
+import { buildImportResponse } from "@/lib/recipeImport";
 import { mergeLww } from "@/lib/syncMerge";
 import type { Recipe } from "@/types/recipe";
 
@@ -82,5 +83,22 @@ describe("starter recipes on a fresh device", () => {
 
   it("keeps a starter this device has favourited or cooked", () => {
     expect(dropUntouchedStarters(local, [], starters, id => id === "s2").map(r => r.id)).toEqual(["s2", "s3", "u"]);
+  });
+});
+
+describe("imports use the stable id", () => {
+  // Without this, losing the line in buildImportResponse would bring duplicates back unnoticed.
+  it("gives the same page the same id, slug and Dropbox identity each time", async () => {
+    const noServices = { apiKey: undefined, unsplashKey: undefined };
+    const imported = (randomId: string) => buildImportResponse(
+      { ...recipe(randomId, "Apple Pie", ["apple"], { sourceUrl: "https://a.se/pie" }), description: "", steps: [], tags: [], dietaryTags: [], mealTimes: [] },
+      "",
+      noServices,
+    );
+    const [first, second] = [await imported("random-1"), await imported("random-2")];
+    expect(second.recipe.id).toBe(first.recipe.id);
+    expect(second.recipe.slug).toBe(first.recipe.slug);
+    expect(first.recipe.id).toBe(stableImportId("https://a.se/pie", "Apple Pie"));
+    expect(first.recipe.importedAt).toBeTruthy();
   });
 });
