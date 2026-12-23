@@ -19,6 +19,7 @@
 | F-10 | Bookmarklet / Web Share Target — one-click capture | ✅ Shipped | 0.20.16 |
 | F-11 | Collections / Folders — named recipe groups | 🔴 Not started | — |
 | F-12 | Ingredient Substitution (AI) — swap icon → Haiku suggestions | ✅ Shipped | 0.26.0 |
+| F-20 | Goals (high protein / low carb / lighter): favour recipes, steer AI | ✅ Shipped | 0.40.0 |
 | F-19 | Adjust nutrition (more protein, less fat…) from the recipe's nutrition values | ✅ Shipped | 0.39.0 |
 | F-12b | Apply a substitute to the recipe (confirm + undo, permanent) | ✅ Shipped | 0.37.0 |
 | F-13 | Branding — custom app icon, wordmark, visual delight | ✅ Shipped | 0.27.1 |
@@ -30,7 +31,6 @@
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
 | F-19 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-23 | Quick-bookmark from recipe card (long-press / hover) | 🔴 Not started | — |
-| U-24 | Wire mic & camera permission toggles in Settings | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | 🔴 Not started | — |
 | U-31 | Unified import input — single field, auto-detected mode | 🔴 Not started | — |
 | U-32 | Recipe timeline view — phase bar + ingredient×step matrix | 🔴 Not started | — |
@@ -104,10 +104,14 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 | U-30 | Cooking tip of the day | Homepage | Small daily tip section on the homepage — technique, substitution, or pantry trick. Rotates daily. Decisions needed: static curated list vs AI-generated; placement (below greeting or bottom of page); Wallpaper Test applies. |
 | U-31 | Unified import input | Import modal | Collapse URL/Paste/Photo tabs into one field with auto-detected mode pills. See Open features for full spec. |
 | U-32 | Recipe timeline view | Recipe detail | Collapsed phase bar → expandable ingredient×step matrix. See Open features for full spec. |
-| U-24 | Wire mic & camera permission toggles | Settings | Toggles are dead UI. Call `navigator.mediaDevices.getUserMedia` / `navigator.permissions.query`, reflect live browser state. Effectively a bug. |
 | U-23 | Quick-bookmark from recipe card | Recipe list | Long-press / hover bookmark action. Bookmark currently only on detail page. (Note: card hover already has "add to shopping" as of 0.25.0.) |
 
 ---
+
+## To check on a real device
+
+- **Try the 0.38–0.40 work on a phone**, including nutrition adjust and goals against the real AI (never run live).
+- **Install the app on the phone and cook one dish offline** (the iOS standalone test below, never done).
 
 ## Audit findings — open (Dec 2026, need a decision)
 
@@ -122,6 +126,7 @@ Explicit rejections — recorded so we don't relitigate them. Reopen only with a
 
 | Idea | Why not |
 |------|---------|
+| Microphone / camera switches in Settings (was U-24) | Removed in 0.40.0: they did nothing. Add a permission control with the feature that needs it. |
 | Social — comments, follows, shares, public profiles | Cooked is a *private* cooking journal (Principle 7). No social graph until the personal experience is complete. |
 | Gamification — streaks, points, badges, challenges | Pulls against "the cook is the hero, not the app" (Principle 1). Attention-seeking, not cooking-serving. |
 | Marketplace — premium recipes, subscriptions, ads | Out of scope; would compromise privacy + the personal-tool feel. |

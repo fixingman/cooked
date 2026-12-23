@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
 import { useCookingHistory } from "@/hooks/useCookingHistory";
+import { lastNote } from "@/lib/cookNotes";
 
 interface CookedStatusProps {
   recipeId: string;
@@ -18,9 +19,7 @@ export function CookedStatus({ recipeId }: CookedStatusProps) {
 
   if (!hasCooked(recipeId)) return null;
 
-  const lastNote = history
-    .filter(e => e.recipeId === recipeId && e.notes)
-    .sort((a, b) => b.cookedAt.localeCompare(a.cookedAt))[0]?.notes;
+  const note = lastNote(history, recipeId);
 
   function handleRating(star: number) {
     updateRating(recipeId, star);
@@ -58,9 +57,9 @@ export function CookedStatus({ recipeId }: CookedStatusProps) {
           Rate this recipe →
         </button>
       )}
-      {lastNote && (
+      {note && (
         <p className="text-sm text-ink-500 italic leading-relaxed bg-parchment-200 rounded-xl px-3 py-2.5">
-          &ldquo;{lastNote}&rdquo;
+          &ldquo;{note}&rdquo;
         </p>
       )}
     </div>

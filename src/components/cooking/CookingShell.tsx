@@ -13,7 +13,10 @@ import { withStepsSignals, formatTemperature } from "@/lib/stepSignals";
 import { Thermometer } from "lucide-react";
 import { TimerBlock } from "./TimerBlock";
 import { StepDisplay } from "./StepDisplay";
+import { hideRepeatedSettings } from "@/lib/stepDisplayText";
 import { StepIngredients } from "./StepIngredients";
+import { useCookingHistory } from "@/hooks/useCookingHistory";
+import { lastNote } from "@/lib/cookNotes";
 import { StepNavControls } from "./StepNavControls";
 import { CompletionScreen } from "./CompletionScreen";
 import { AllIngredientsSheet } from "./AllIngredientsSheet";
@@ -32,6 +35,8 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
   const { settings } = useSettings();
   const units = settings.units;
   const session = useCookSession(recipe.id, recipe.steps.length);
+  const { history } = useCookingHistory();
+  const note = useMemo(() => lastNote(history, recipe.id), [history, recipe.id]);
   const { stepIndex } = session;
   const [direction, setDirection] = useState(1);
   const [completed, setCompleted] = useState(false);
@@ -204,6 +209,15 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
         )}
       </AnimatePresence>
 
+      {/* What you told yourself last time — shown before anything is added or measured */}
+      {note && stepIndex === 0 && (
+        <div className="shrink-0 px-5 pt-3">
+          <p className="md:max-w-xl md:mx-auto max-h-24 overflow-y-auto rounded-xl bg-saffron-300/30 border border-saffron-300 px-4 py-2.5 text-sm text-ink-700 leading-relaxed">
+            <span className="font-medium">Last time</span> · {note}
+          </p>
+        </div>
+      )}
+
       {/* Main content — splits into 2 columns on iPad landscape */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Left panel: ingredients + optional timer */}
@@ -233,7 +247,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
             <StepDisplay
               step={step}
               direction={direction}
-              overrideInstruction={thermomixMode && step.thermomix ? step.thermomix.instruction : undefined}
+              overrideInstruction={thermomixMode && step.thermomix ? hideRepeatedSettings(step.thermomix.instruction, step.thermomix) : undefined}
             />
           </div>
         </div>

@@ -22,13 +22,14 @@ interface AdjustSheetProps {
   recipe: Recipe;
   target: NutrientKey;
   dietaryPreferences: string[];
+  goal?: string;
   onApply: (adjustment: Adjustment) => void;
   onClose: () => void;
 }
 
 type State = { phase: "loading" } | { phase: "results"; list: Adjustment[] } | { phase: "error" };
 
-export function AdjustSheet({ recipe, target, dietaryPreferences, onApply, onClose }: AdjustSheetProps) {
+export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply, onClose }: AdjustSheetProps) {
   const { name, usual } = NUTRIENT_LABELS[target];
   const [direction, setDirection] = useState<Direction>(usual);
   const [state, setState] = useState<State>({ phase: "loading" });
@@ -56,6 +57,7 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, onApply, onClo
             target,
             direction,
             dietaryPreferences,
+            goal,
           }),
         });
         const data = await res.json();
@@ -69,7 +71,7 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, onApply, onClo
       }
     })();
     return () => { cancelled = true; };
-  }, [direction, recipe, target, dietaryPreferences]);
+  }, [direction, recipe, target, dietaryPreferences, goal]);
 
   // "Protein 18 → 24 g"; the asked-for value first.
   function effects(a: Adjustment): string {

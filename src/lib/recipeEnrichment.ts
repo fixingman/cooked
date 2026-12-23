@@ -1,3 +1,4 @@
+import { goalPromptLine } from "@/lib/goals";
 import { reconcileThermomix } from "@/lib/thermomixNotation";
 import type { CookingStep, DietaryTag, MealTime, ThermomixAccessory, ThermomixMode, ThermomixStep } from "@/types/recipe";
 
@@ -431,7 +432,7 @@ export interface Substitute {
 // Suggest 2–3 ingredient substitutes via Haiku. Recipe context sharpens the
 // suggestion; dietary constraints are only added when the caller passes them.
 export async function suggestSubstitutes(
-  input: { ingredient: string; quantity?: number; unit?: string; recipeTitle?: string; cuisine?: string; dietaryPreferences?: string[] },
+  input: { ingredient: string; quantity?: number; unit?: string; recipeTitle?: string; cuisine?: string; dietaryPreferences?: string[]; goal?: string },
   apiKey: string,
 ): Promise<Substitute[] | null> {
   const amount = input.quantity && input.quantity > 0
@@ -445,7 +446,7 @@ export async function suggestSubstitutes(
     : "";
 
   const prompt = `Suggest 2-3 practical substitutes for ${amount}${input.ingredient}${context}.
-For each: a swap "ratio" (e.g. "1:1", "¾ cup per cup") and a one-line "note" on how it changes the result or how to use it.${dietary}
+For each: a swap "ratio" (e.g. "1:1", "¾ cup per cup") and a one-line "note" on how it changes the result or how to use it.${dietary}${goalPromptLine(input.goal)}
 
 Return ONLY JSON: {"substitutes":[{"name":"...","ratio":"...","note":"..."}]}`;
 
@@ -490,6 +491,7 @@ export async function suggestAdjustments(
     target: string;
     direction: "more" | "less";
     dietaryPreferences?: string[];
+    goal?: string;
   },
   apiKey: string,
 ): Promise<unknown[] | null> {
@@ -503,7 +505,7 @@ Steps:
 ${input.steps.map((s, n) => `${n + 1}. ${s}`).join("\n")}
 Nutrition per serving: ${JSON.stringify(input.nutrition)}
 
-Suggest 2-3 alternative ways to get ${input.direction} ${input.target} per serving while the dish stays itself.${dietary}
+Suggest 2-3 alternative ways to get ${input.direction} ${input.target} per serving while the dish stays itself.${dietary}${goalPromptLine(input.goal)}
 Each suggestion is used on its own. "changes" use the ingredient numbers above:
 {"op":"update","index":2,"name":"...","quantity":100,"unit":"g"} to replace or re-measure,
 {"op":"add","name":"...","quantity":150,"unit":"g"}, or {"op":"remove","index":3}.

@@ -10,6 +10,7 @@ interface SubstituteSheetProps {
   recipeTitle: string;
   cuisine?: string;
   dietaryPreferences: string[];
+  goal?: string;
   /** When given, suggestions can be applied to the recipe (asks to confirm first). */
   onApply?: (sub: Substitute) => void;
   onClose: () => void;
@@ -21,7 +22,7 @@ type State =
   | { phase: "empty" }
   | { phase: "error" };
 
-export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPreferences, onApply, onClose }: SubstituteSheetProps) {
+export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPreferences, goal, onApply, onClose }: SubstituteSheetProps) {
   const [state, setState] = useState<State>({ phase: "loading" });
   const [confirming, setConfirming] = useState<number | null>(null);
 
@@ -39,6 +40,7 @@ export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPrefe
             recipeTitle,
             cuisine,
             ...(dietaryPreferences.length ? { dietaryPreferences } : {}),
+            goal,
           }),
         });
         const data = await res.json();
@@ -51,7 +53,7 @@ export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPrefe
       }
     })();
     return () => { cancelled = true; };
-  }, [ingredient, recipeTitle, cuisine, dietaryPreferences]);
+  }, [ingredient, recipeTitle, cuisine, dietaryPreferences, goal]);
 
   return (
     <AnimatePresence>

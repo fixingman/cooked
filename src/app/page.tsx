@@ -16,6 +16,7 @@ import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
 import { usePantry } from "@/hooks/usePantry";
 import { useSettings } from "@/hooks/useSettings";
+import { asGoal } from "@/lib/goals";
 import { rankRecipes, hasEnoughSignal, pantryMatchCount, pickFeatured } from "@/lib/rankRecipes";
 import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { RankSignals } from "@/lib/rankRecipes";
@@ -96,8 +97,8 @@ export default function HomePage() {
   );
 
   const signals: RankSignals = useMemo(
-    () => ({ pantryNames, favouriteIds: new Set(favouriteIds), states }),
-    [pantryNames, favouriteIds, states]
+    () => ({ pantryNames, favouriteIds: new Set(favouriteIds), states, goal: asGoal(settings.goal) }),
+    [pantryNames, favouriteIds, states, settings.goal]
   );
 
   // All carousels computed in priority order, each excluding already-placed recipes.

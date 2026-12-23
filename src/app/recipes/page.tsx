@@ -1,4 +1,5 @@
 "use client";
+import { GOALS } from "@/lib/goals";
 import { matchesQuery } from "@/lib/recipeSearch";
 import { useMemo, Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -38,7 +39,7 @@ function matchesCategory(recipe: Recipe, cat: CategoryFilter, wantToCookIds?: Se
   if (cat === "quick")        return recipe.totalTimeMinutes <= 30;
   if (cat === "thermomix")    return !!recipe.thermomixAvailable;
   if (cat === "freezable")    return recipe.tags.some(t => /freez/i.test(t));
-  if (cat === "high-protein") return (recipe.protein ?? 0) >= 20;
+  if (cat === "high-protein") return GOALS["high-protein"].matches(recipe);
   if (cat === "vegetarian")   return recipe.dietaryTags.includes("vegetarian" as DietaryTag);
   if (cat === "vegan")        return recipe.dietaryTags.includes("vegan" as DietaryTag);
   if (cat === "gluten-free")  return recipe.dietaryTags.includes("gluten-free" as DietaryTag);

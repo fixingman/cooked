@@ -1,11 +1,12 @@
 "use client";
+import { useMounted } from "@/hooks/useMounted";
+import { asGoal } from "@/lib/goals";
 import Image from "next/image";
 import { useState } from "react";
-import { Mic, Camera, Flame, Archive } from "lucide-react";
+import { Flame, Archive } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 import { UnitToggle } from "@/components/settings/UnitToggle";
 import { DietaryPreferences } from "@/components/settings/DietaryPreferences";
-import { PermissionToggle } from "@/components/settings/PermissionToggle";
 import { AIIntegrationToggle } from "@/components/settings/AIIntegrationToggle";
 import { ThermomixToggle } from "@/components/settings/ThermomixToggle";
 import { ThermomixEnrichSection } from "@/components/settings/ThermomixEnrichSection";
@@ -33,6 +34,7 @@ export default function SettingsPage() {
   const { settings, update, toggleDietary } = useSettings();
   const { items: pantryItems } = usePantry();
   const [pantryOpen, setPantryOpen] = useState(false);
+  const mounted = useMounted();
 
   return (
     <div className="px-4 py-6 md:px-8 max-w-lg mx-auto">
@@ -53,7 +55,13 @@ export default function SettingsPage() {
           <UnitToggle value={settings.units} onChange={(v) => update({ units: v })} />
         </div>
         <div className="border-t border-parchment-300 py-4">
-          <DietaryPreferences selected={settings.dietaryPreferences} onToggle={toggleDietary} />
+          <DietaryPreferences
+              selected={settings.dietaryPreferences}
+              onToggle={toggleDietary}
+              // read from localStorage, so only after mount: the server cannot know it
+              goal={mounted ? asGoal(settings.goal) : undefined}
+              onGoal={(goal) => update({ goal })}
+            />
         </div>
       </Section>
 
@@ -98,28 +106,6 @@ export default function SettingsPage() {
               Manage
             </button>
           </div>
-        </div>
-      </Section>
-
-      {/* Device — mic & camera permissions */}
-      <Section title="Device">
-        <PermissionToggle
-          icon={Mic}
-          label="Microphone"
-          description="Allow voice notes during cooking"
-          enabled={settings.microphoneEnabled}
-          onToggle={() => update({ microphoneEnabled: !settings.microphoneEnabled })}
-          comingSoon
-        />
-        <div className="border-t border-parchment-300">
-          <PermissionToggle
-            icon={Camera}
-            label="Camera"
-            description="Capture photos of your dishes"
-            enabled={settings.cameraEnabled}
-            onToggle={() => update({ cameraEnabled: !settings.cameraEnabled })}
-            comingSoon
-          />
         </div>
       </Section>
 

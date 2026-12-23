@@ -1,10 +1,12 @@
 import { normalizeForMatch } from "@/lib/ingredientUtils";
+import { GOALS, type Goal } from "@/lib/goals";
 import type { Recipe, RecipeState } from "@/types/recipe";
 
 export interface RankSignals {
   pantryNames: Set<string>;  // normalizeForMatch-normalised pantry item names
   favouriteIds: Set<string>;
   states: RecipeState[];
+  goal?: Goal;
 }
 
 function scoreRecipe(recipe: Recipe, signals: RankSignals): number {
@@ -17,6 +19,9 @@ function scoreRecipe(recipe: Recipe, signals: RankSignals): number {
     ).length;
     score += (matched / recipe.ingredients.length) * 4;
   }
+
+  // Fits the cook's goal — on a par with a favourite
+  if (signals.goal && GOALS[signals.goal].matches(recipe)) score += 2;
 
   // Favourited
   if (signals.favouriteIds.has(recipe.id)) score += 2;

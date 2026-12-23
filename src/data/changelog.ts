@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.40.0",
+    date: "2026-12-23",
+    notes: [
+      "Pick a goal in Settings (high protein, low carb or lighter). Matching recipes move up, and swaps and nutrition ideas respect it. The “High-protein” filter now means 30 g or more.",
+      "Cooking a dish again? Your note from last time now shows on the first step.",
+      "Fixed: some words could go missing from a method step on the recipe page.",
+      "In cooking mode, Thermomix settings are no longer written twice. The microphone and camera switches, which did nothing, are gone from Settings.",
+    ],
+  },
+
+  {
     version: "0.39.0",
     date: "2026-12-23",
     notes: ["Want more protein or less fat? Tap any nutrition value on your recipe, pick an idea, and the recipe adapts. “Restore original” brings it back."],

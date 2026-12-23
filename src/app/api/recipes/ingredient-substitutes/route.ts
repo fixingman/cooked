@@ -13,6 +13,7 @@ export async function POST(req: Request) {
     recipeTitle?: string;
     cuisine?: string;
     dietaryPreferences?: string[];
+    goal?: string;
   };
   try {
     body = await req.json();
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
       recipeTitle: body.recipeTitle,
       cuisine: body.cuisine,
       dietaryPreferences: body.dietaryPreferences,
+      goal: body.goal,
     },
     apiKey,
   );

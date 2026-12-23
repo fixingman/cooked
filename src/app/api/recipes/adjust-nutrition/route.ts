@@ -17,6 +17,7 @@ export async function POST(req: Request) {
     target?: NutrientKey;
     direction?: string;
     dietaryPreferences?: string[];
+    goal?: string;
   };
   try {
     body = await req.json();
@@ -53,6 +54,7 @@ export async function POST(req: Request) {
       nutrition,
       target,
       direction,
+      goal: body.goal,
       dietaryPreferences: Array.isArray(body.dietaryPreferences) ? body.dietaryPreferences.slice(0, 6).map(String) : [],
     },
     apiKey,

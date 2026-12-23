@@ -490,6 +490,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
             recipeTitle={recipe.title}
             cuisine={recipe.cuisine}
             dietaryPreferences={settings.dietaryPreferences}
+            goal={settings.goal}
             onApply={isUserRecipe ? handleApplySubstitute : undefined}
             onClose={() => setSubIngredient(null)}
           />
@@ -502,6 +503,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
             recipe={recipe}
             target={adjustTarget}
             dietaryPreferences={settings.dietaryPreferences}
+            goal={settings.goal}
             onApply={handleApplyAdjustment}
             onClose={() => setAdjustTarget(null)}
           />
