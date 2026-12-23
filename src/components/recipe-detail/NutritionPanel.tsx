@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { AlertTriangle, ArrowUpDown, ChevronDown, ChevronUp } from "lucide-react";
 import type { NutrientKey, Recipe } from "@/types/recipe";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 
 type NutritionKeys = "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" | "sodium" | "saturatedFat" | "cholesterol" | "transFat" | "servings" | "ingredients";
 type NutritionPanelProps = {
@@ -79,7 +80,7 @@ function Stat({
       )}
       <span className="flex items-center gap-1">
         <span className={`font-serif text-lg font-medium ${valCl}`}>
-          {estimated && "~"}{value}<span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>
+          {estimated && "~"}<RollingNumber value={value} /><span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>
         </span>
         {warning && <AlertTriangle size={11} className={iconCl} />}
       </span>

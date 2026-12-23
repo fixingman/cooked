@@ -36,11 +36,13 @@ export function TimerDoneBanner({
   stepNumber,
   silent,
   onGo,
+  onAddMinute,
   onDismiss,
 }: {
   stepNumber: number;
   silent: boolean;
   onGo: () => void;
+  onAddMinute: () => void;
   onDismiss: () => void;
 }) {
   return (
@@ -49,12 +51,13 @@ export function TimerDoneBanner({
       initial={{ y: -16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: -16, opacity: 0 }}
-      className="absolute top-16 inset-x-4 z-20 mx-auto max-w-md flex items-center gap-3 bg-saffron-500 text-white rounded-2xl px-4 py-3 shadow-card-lg"
+      className="absolute top-24 inset-x-4 z-20 mx-auto max-w-md flex items-center gap-3 bg-saffron-500 text-white rounded-2xl px-4 py-3 shadow-card-lg"
     >
       <BellRing size={18} className="shrink-0" />
       <p className="flex-1 text-sm font-medium">
         {silent ? `Step ${stepNumber} timer finished while you were away` : `Step ${stepNumber} timer is done`}
       </p>
+      <button onClick={onAddMinute} className="shrink-0 text-sm font-semibold bg-white/20 rounded-full px-2.5 py-1">+1 min</button>
       <button onClick={onGo} className="text-sm font-semibold underline underline-offset-2">Go</button>
       <button onClick={onDismiss} className="text-sm opacity-80">Dismiss</button>
     </motion.div>

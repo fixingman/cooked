@@ -19,6 +19,7 @@ import { useCookingHistory } from "@/hooks/useCookingHistory";
 import { lastNote } from "@/lib/cookNotes";
 import { StepNavControls } from "./StepNavControls";
 import { CompletionScreen } from "./CompletionScreen";
+import { StepProgress } from "./StepProgress";
 import { AllIngredientsSheet } from "./AllIngredientsSheet";
 import { RunningTimersStrip, TimerDoneBanner } from "./TimerBanners";
 
@@ -136,6 +137,13 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
     }))
     .filter((c) => c.stepIndex >= 0);
 
+  const timerSteps = new Set(
+    recipe.steps.flatMap((s, i) => {
+      const t = session.timers[s.id];
+      return (t && isRunning(t)) || session.alerts.some((a) => a.stepId === s.id) ? [i] : [];
+    })
+  );
+
   const alert = session.alerts[0];
   const alertStepIndex = alert ? recipe.steps.findIndex((s) => s.id === alert.stepId) : -1;
 
@@ -176,14 +184,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
         </div>
       </div>
 
-      {/* Progress bar */}
-      <div className="h-0.5 bg-parchment-300">
-        <motion.div
-          className="h-full bg-sage-500"
-          animate={{ width: `${((stepIndex + 1) / recipe.steps.length) * 100}%` }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
+      <StepProgress total={recipe.steps.length} current={stepIndex} timerSteps={timerSteps} onGo={jumpTo} />
 
       <RunningTimersStrip chips={otherRunning} onGo={jumpTo} />
 
@@ -263,6 +264,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
           onPrev={goPrev}
           onNext={onNextButton}
           onToggleTimer={toggleStepTimer}
+          onAddMinute={() => session.addMinute(step.id, timerTotal)}
         />
         <div className="pb-safe-bottom" />
       </div>
@@ -273,6 +275,10 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
             key={alert.stepId}
             stepNumber={alertStepIndex + 1}
             silent={alert.silent}
+            onAddMinute={() => {
+              const s = recipe.steps[alertStepIndex];
+              if (s) session.addMinute(s.id, stepTimerSeconds(s, thermomixMode));
+            }}
             onGo={() => { if (alertStepIndex >= 0) jumpTo(alertStepIndex); session.dismissAlert(alert.stepId); }}
             onDismiss={() => session.dismissAlert(alert.stepId)}
           />

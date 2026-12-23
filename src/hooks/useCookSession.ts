@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  clearSession, isRunning, loadSession, newTimer, pauseTimer, saveSession,
+  addTime, clearSession, isRunning, loadSession, newTimer, pauseTimer, saveSession,
   settleTimers, startTimer, timerRemaining, type CookTimer,
 } from "@/lib/cookSession";
 import { playChime, primeAudio } from "@/lib/timerAlert";
@@ -117,6 +117,15 @@ export function useCookSession(recipeId: string, stepCount: number) {
     setAlerts((prev) => prev.filter((a) => a.stepId !== stepId));
   }, []);
 
+  const addMinute = useCallback((stepId: string, total: number) => {
+    if (total <= 0) return;
+    primeAudio();
+    const t = Date.now();
+    setNow(t);
+    setTimers((prev) => ({ ...prev, [stepId]: addTime(prev[stepId] ?? newTimer(total), 60, t) }));
+    setAlerts((prev) => prev.filter((a) => a.stepId !== stepId));
+  }, []);
+
   const dismissAlert = useCallback((stepId: string) => {
     setAlerts((prev) => prev.filter((a) => a.stepId !== stepId));
   }, []);
@@ -151,7 +160,7 @@ export function useCookSession(recipeId: string, stepCount: number) {
 
   return {
     stepIndex, goTo, timers, alerts, dismissAlert, resumed, dismissResumed: () => setResumed(false),
-    toggleTimer, remainingFor, isTimerRunning: (stepId: string) => !!timers[stepId] && isRunning(timers[stepId]),
+    toggleTimer, addMinute, remainingFor, isTimerRunning: (stepId: string) => !!timers[stepId] && isRunning(timers[stepId]),
     startOver, finish, done, toggleDone,
   };
 }

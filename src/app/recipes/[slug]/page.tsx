@@ -37,6 +37,10 @@ import { formatMinutes } from "@/lib/formatTime";
 import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { Recipe, Ingredient } from "@/types/recipe";
 import { decodeEntities } from "@/lib/htmlEntities";
+import { DrainLine } from "@/components/ui/DrainLine";
+
+const UNDO_CHANGE_MS = 7000;
+const UNDO_DELETE_MS = 5000;
 
 interface PageProps {
   params: { slug: string };
@@ -177,16 +181,16 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const [subIngredient, setSubIngredient] = useState<Ingredient | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<NutrientKey | null>(null);
   // Last change to the recipe (swap, adjustment or restore), so a toast can undo it.
-  const [swapUndo, setSwapUndo] = useState<{ label: string; before: AdjustPatch } | null>(null);
+  const [swapUndo, setSwapUndo] = useState<{ label: string; before: AdjustPatch; at: number } | null>(null);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   function changeRecipe(patch: AdjustPatch, label: string) {
     const before = snapshotFields(recipe, patch);
     setRecipe(r => ({ ...r, ...patch }));
     updateRecipe(recipe.id, patch);
-    setSwapUndo({ label, before });
+    setSwapUndo({ label, before, at: Date.now() });
     clearTimeout(swapTimerRef.current);
-    swapTimerRef.current = setTimeout(() => setSwapUndo(null), 7000);
+    swapTimerRef.current = setTimeout(() => setSwapUndo(null), UNDO_CHANGE_MS);
   }
 
   function handleApplySubstitute(sub: Substitute) {
@@ -242,7 +246,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
       deleteRecipeHistory(recipe.id);
       deleteState(recipe.id);
       router.push("/recipes");
-    }, 5000);
+    }, UNDO_DELETE_MS);
   }
 
   function handleUndoDelete() {
@@ -519,8 +523,9 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full"
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full relative overflow-hidden"
             >
+              <DrainLine key={swapUndo.at} ms={UNDO_CHANGE_MS} />
               <span className="truncate">{swapUndo.label}</span>
               <button
                 onClick={handleUndoSwap}
@@ -542,8 +547,9 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md whitespace-nowrap"
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md whitespace-nowrap relative overflow-hidden"
             >
+              <DrainLine ms={UNDO_DELETE_MS} />
               <span>Recipe deleted</span>
               <button
                 onClick={handleUndoDelete}

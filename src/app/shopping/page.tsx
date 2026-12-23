@@ -12,6 +12,9 @@ import { inferCategory, CATEGORY_LABELS, CATEGORY_ORDER } from "@/data/ingredien
 import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { PantryCategory } from "@/data/ingredientCategories";
 import type { ShoppingItem } from "@/types/shoppingList";
+import { DrainLine } from "@/components/ui/DrainLine";
+
+const UNDO_MS = 6000;
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
 
@@ -83,17 +86,17 @@ export default function ShoppingPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const [undo, setUndo] = useState<{ name: string; run: () => void } | null>(null);
+  const [undo, setUndo] = useState<{ name: string; run: () => void; at: number } | null>(null);
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 6000);
+    const t = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [undo]);
 
   function checkOff(id: string) {
     const name = list.find(i => i.id === id)?.name;
     const run = toggleChecked(id);
-    if (run && name) setUndo({ name, run });
+    if (run && name) setUndo({ name, run, at: Date.now() });
   }
 
   // Live name → category map from the pantry. The pantry is the category
@@ -195,8 +198,9 @@ export default function ShoppingPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full whitespace-nowrap"
+              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md max-w-full whitespace-nowrap relative overflow-hidden"
             >
+              <DrainLine key={undo.at} ms={UNDO_MS} />
               <span className="truncate">{undo.name} moved to pantry</span>
               <button
                 onClick={() => { undo.run(); setUndo(null); }}

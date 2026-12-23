@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.41.0",
+    date: "2026-12-23",
+    notes: [
+      "Needs a bit longer? Tap +1 next to the cooking timer, or on the “timer is done” message.",
+      "When you adjust a recipe, the nutrition numbers now count to their new values, so you can see what changed.",
+      "In cooking mode, tap the bar at the top to jump to any step. Steps with a timer going show in orange.",
+      "“Undo” messages now have a shrinking line, so you can see how long you have.",
+    ],
+  },
+
+  {
     version: "0.40.0",
     date: "2026-12-23",
     notes: [

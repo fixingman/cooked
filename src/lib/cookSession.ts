@@ -46,6 +46,17 @@ export function pauseTimer(t: CookTimer, now: number): CookTimer {
   return { ...t, remaining: timerRemaining(t, now), endsAt: null };
 }
 
+/**
+ * "A bit longer": extends a running or paused timer; a finished one starts again with just the extra
+ * time. `total` stays the step's own length, so restarting it later is unchanged.
+ */
+export function addTime(t: CookTimer, seconds: number, now: number): CookTimer {
+  const left = timerRemaining(t, now);
+  if (t.endsAt != null && left > 0) return { ...t, endsAt: t.endsAt + seconds * 1000 };
+  if (left > 0) return { ...t, remaining: left + seconds };
+  return { ...t, remaining: seconds, endsAt: now + seconds * 1000 };
+}
+
 /** Stops every running timer whose time is up. Returns the ids that just finished. */
 export function settleTimers(
   timers: Record<string, CookTimer>,
