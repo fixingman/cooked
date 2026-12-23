@@ -55,7 +55,20 @@ export interface CookingStep {
   thermomix?: ThermomixStep;
 }
 
+/** The recipe as it was before the first nutrition adjustment — what "Restore original" puts back. */
+export interface OriginalVersion {
+  ingredients: Ingredient[];
+  steps: CookingStep[];
+  nutrition: Partial<Record<NutrientKey, number>>;
+  editedFields?: string[];
+}
+
+export type NutrientKey =
+  | "calories" | "protein" | "carbs" | "fat" | "fiber"
+  | "sugar" | "sodium" | "saturatedFat" | "cholesterol" | "transFat";
+
 export interface Recipe {
+  beforeAdjust?: OriginalVersion; // set while the recipe is nutrition-adjusted (lib/nutritionAdjust)
   id: string;
   updatedAt?: string;  // last-write-wins stamp (see lib/syncMerge)
   deletedAt?: string;  // tombstone: item was removed; kept so the removal syncs

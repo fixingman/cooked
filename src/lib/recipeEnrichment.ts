@@ -479,3 +479,57 @@ Return ONLY JSON: {"substitutes":[{"name":"...","ratio":"...","note":"..."}]}`;
     return null;
   }
 }
+
+export async function suggestAdjustments(
+  input: {
+    recipeTitle: string;
+    servings: number;
+    ingredients: { name: string; quantity: number; unit: string }[];
+    steps: string[];
+    nutrition: Record<string, number>;
+    target: string;
+    direction: "more" | "less";
+    dietaryPreferences?: string[];
+  },
+  apiKey: string,
+): Promise<unknown[] | null> {
+  const dietary = input.dietaryPreferences?.length
+    ? `\nEvery change must be ${input.dietaryPreferences.join(" and ")}-friendly.`
+    : "";
+  const prompt = `Recipe "${input.recipeTitle}", serves ${input.servings}.
+Ingredients:
+${input.ingredients.map((i, n) => `${n + 1}. ${i.quantity || ""} ${i.unit} ${i.name}`.replace(/ +/g, " ")).join("\n")}
+Steps:
+${input.steps.map((s, n) => `${n + 1}. ${s}`).join("\n")}
+Nutrition per serving: ${JSON.stringify(input.nutrition)}
+
+Suggest 2-3 alternative ways to get ${input.direction} ${input.target} per serving while the dish stays itself.${dietary}
+Each suggestion is used on its own. "changes" use the ingredient numbers above:
+{"op":"update","index":2,"name":"...","quantity":100,"unit":"g"} to replace or re-measure,
+{"op":"add","name":"...","quantity":150,"unit":"g"}, or {"op":"remove","index":3}.
+"steps": every step whose text must change, rewritten in full, keeping any machine settings it contains.
+"perServing": the estimated change (negative for less) in calories, protein, carbs, fat and any other value given above.
+"title": a short instruction, e.g. "Add 150 g chickpeas". "note": one line on how the dish changes.
+
+Return ONLY JSON: {"suggestions":[{"title":"","note":"","changes":[],"steps":[],"perServing":{}}]}`;
+
+  try {
+    const res = await fetch(API_BASE, {
+      method: "POST",
+      headers: HEADERS(apiKey),
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 2000,
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = (data?.content?.[0]?.text as string | undefined) ?? "";
+    const json = JSON.parse(text.match(/\{[\s\S]+\}/)?.[0] ?? text);
+    return Array.isArray(json.suggestions) ? json.suggestions : null;
+  } catch {
+    return null;
+  }
+}

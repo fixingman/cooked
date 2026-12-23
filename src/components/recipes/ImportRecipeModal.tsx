@@ -240,6 +240,10 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     if (isEditMode && initialDraft) {
       const editedFields = mergeEditedFields(initialDraft.editedFields, diffEditedFields(initialDraft, finalRecipe));
       if (editedFields) finalRecipe = { ...finalRecipe, editedFields };
+      // Edited ingredients or steps are the new baseline: restoring would throw the edit away.
+      if (diffEditedFields(initialDraft, finalRecipe).some(f => f === "ingredients" || f === "steps")) {
+        finalRecipe = { ...finalRecipe, beforeAdjust: undefined };
+      }
     }
     addRecipe(finalRecipe);
 

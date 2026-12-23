@@ -1,10 +1,15 @@
 "use client";
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
-import type { Recipe } from "@/types/recipe";
+import { AlertTriangle, ArrowUpDown, ChevronDown, ChevronUp } from "lucide-react";
+import type { NutrientKey, Recipe } from "@/types/recipe";
 
 type NutritionKeys = "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" | "sodium" | "saturatedFat" | "cholesterol" | "transFat" | "servings" | "ingredients";
-type NutritionPanelProps = { recipe: Pick<Recipe, NutritionKeys> };
+type NutritionPanelProps = {
+  recipe: Pick<Recipe, NutritionKeys | "beforeAdjust">;
+  /** When given, every value can be tapped to ask for more or less of it. */
+  onAdjust?: (key: NutrientKey) => void;
+  onRestore?: () => void;
+};
 
 const WEIGHT_TO_GRAMS: Record<string, number> = {
   g: 1, gram: 1, grams: 1,
@@ -43,9 +48,11 @@ function getWarning(key: string, value: number | undefined): WarningLevel | null
 }
 
 function Stat({
-  label, value, unit, warning,
+  label, value, unit, warning, estimated, onAdjust,
 }: {
   label: string; value: number; unit: string;
+  estimated?: boolean;
+  onAdjust?: () => void;
   warning?: WarningLevel | null;
 }) {
   const bg    = warning === "red"   ? "bg-red-50 border-red-200"
@@ -56,20 +63,34 @@ function Stat({
               : "text-ink-900";
   const iconCl = warning === "red" ? "text-red-500" : "text-amber-500";
 
+  const Tile = onAdjust ? "button" : "div";
   return (
-    <div className={`flex flex-col items-center border rounded-2xl px-3 py-3 min-w-[64px] flex-1 ${bg}`}>
-      <div className="flex items-center gap-1">
+    <Tile
+      onClick={onAdjust}
+      aria-label={onAdjust ? `${label} ${value} ${unit}, adjust` : undefined}
+      className={`group relative flex flex-col items-center border rounded-2xl px-1.5 sm:px-3 py-3 min-w-[64px] flex-1 ${bg} ${onAdjust ? "hover:border-saffron-400 transition-colors" : ""}`}
+    >
+      {onAdjust && (
+        // Always visible on touch screens, where there is no hover to reveal it.
+        <ArrowUpDown
+          size={10}
+          className="absolute top-1.5 right-1.5 text-ink-300 group-hover:text-saffron-600 [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 group-focus-visible:!opacity-100"
+        />
+      )}
+      <span className="flex items-center gap-1">
         <span className={`font-serif text-lg font-medium ${valCl}`}>
-          {value}<span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>
+          {estimated && "~"}{value}<span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>
         </span>
         {warning && <AlertTriangle size={11} className={iconCl} />}
-      </div>
+      </span>
       <span className="text-[10px] uppercase tracking-widest text-ink-400 font-semibold">{label}</span>
-    </div>
+    </Tile>
   );
 }
 
-export function NutritionPanel({ recipe }: NutritionPanelProps) {
+export function NutritionPanel({ recipe, onAdjust, onRestore }: NutritionPanelProps) {
+  const estimated = !!recipe.beforeAdjust;
+  const adjust = (key: NutrientKey) => (onAdjust ? () => onAdjust(key) : undefined);
   const { calories, protein, fat, carbs, fiber, sugar, sodium, saturatedFat, cholesterol, transFat } = recipe;
   const [expanded, setExpanded] = useState(false);
   const servingGrams = estimateServingGrams(recipe);
@@ -96,42 +117,54 @@ export function NutritionPanel({ recipe }: NutritionPanelProps) {
       </div>
 
       <div className="flex gap-2">
-        {calories && <Stat label="Cal"     value={calories} unit="kcal" />}
-        {protein  && <Stat label="Protein" value={protein}  unit="g" />}
-        {carbs    && <Stat label="Carbs"   value={carbs}    unit="g" />}
-        {fat      && <Stat label="Fat"     value={fat}      unit="g" />}
+        {!!calories && <Stat label="Cal"     value={calories} unit="kcal" estimated={estimated} onAdjust={adjust("calories")} />}
+        {!!protein  && <Stat label="Protein" value={protein}  unit="g"    estimated={estimated} onAdjust={adjust("protein")} />}
+        {!!carbs    && <Stat label="Carbs"   value={carbs}    unit="g"    estimated={estimated} onAdjust={adjust("carbs")} />}
+        {!!fat      && <Stat label="Fat"     value={fat}      unit="g"    estimated={estimated} onAdjust={adjust("fat")} />}
       </div>
 
-      {hasSecondary && (
-        <>
-          <button
-            onClick={() => setExpanded(e => !e)}
-            className="mt-3 flex items-center gap-1.5 text-xs font-medium text-ink-400 hover:text-ink-600 transition-colors"
-          >
-            {flagCount > 0 && !expanded && (
-              <AlertTriangle size={12} className="text-amber-500" />
-            )}
-            {expanded ? "Less" : "Show full breakdown"}
-            {flagCount > 0 && !expanded && (
-              <span className="text-amber-600">· {flagCount} to review</span>
-            )}
-            {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-
-          {expanded && (
-            <div className="flex gap-2 flex-wrap mt-2">
-              {secondary.map(s => (
-                <Stat
-                  key={s.key}
-                  label={s.label}
-                  value={s.value!}
-                  unit={s.unit}
-                  warning={getWarning(s.key, s.value)}
-                />
-              ))}
-            </div>
+      {(hasSecondary || estimated) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {hasSecondary && (
+            <button
+              onClick={() => setExpanded(e => !e)}
+              className="flex items-center gap-1.5 text-xs font-medium text-ink-400 hover:text-ink-600 transition-colors"
+            >
+              {flagCount > 0 && !expanded && (
+                <AlertTriangle size={12} className="text-amber-500" />
+              )}
+              {expanded ? "Less" : "Show full breakdown"}
+              {flagCount > 0 && !expanded && (
+                <span className="text-amber-600">· {flagCount} to review</span>
+              )}
+              {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
           )}
-        </>
+          {estimated && (
+            <span className="ml-auto text-xs text-ink-400">
+              {/* "~" on the values says it too, so phones keep just the link */}
+              <span className={onRestore ? "hidden sm:inline" : ""}>Adjusted{onRestore && " · "}</span>
+              {onRestore && (
+                <><button onClick={onRestore} className="font-medium text-saffron-600 hover:text-saffron-500">Restore original</button></>
+              )}
+            </span>
+          )}
+        </div>
+      )}
+      {hasSecondary && expanded && (
+        <div className="flex gap-2 flex-wrap mt-2">
+          {secondary.map(s => (
+            <Stat
+              key={s.key}
+              label={s.label}
+              value={s.value!}
+              unit={s.unit}
+              warning={getWarning(s.key, s.value)}
+              estimated={estimated}
+              onAdjust={adjust(s.key as NutrientKey)}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

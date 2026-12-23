@@ -19,6 +19,7 @@
 | F-10 | Bookmarklet / Web Share Target — one-click capture | ✅ Shipped | 0.20.16 |
 | F-11 | Collections / Folders — named recipe groups | 🔴 Not started | — |
 | F-12 | Ingredient Substitution (AI) — swap icon → Haiku suggestions | ✅ Shipped | 0.26.0 |
+| F-19 | Adjust nutrition (more protein, less fat…) from the recipe's nutrition values | ✅ Shipped | 0.39.0 |
 | F-12b | Apply a substitute to the recipe (confirm + undo, permanent) | ✅ Shipped | 0.37.0 |
 | F-13 | Branding — custom app icon, wordmark, visual delight | ✅ Shipped | 0.27.1 |
 | F-14 | AI recipe creation — FlavorGraph pairings, GeneratedRecipeModal | ✅ Shipped | 0.22.0 |

@@ -77,6 +77,7 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 | Highlight with Dropbox-only photos | ⚠️ | Needs a connected account |
 | Desktop dock vs Start-cooking bar | ✅ (v0.37.0) | Home + recipe page checked |
 | Cook-mode ingredient ticks: persist over reload, Hide done, no step change | ✅ (v0.38.0) | Headless Chromium |
+| Nutrition adjust: apply, persist, Restore original, Undo | ✅ (v0.39.0) | Phone-sized headless Chromium, mocked model; live model not tried |
 | Shopping check-off Undo restores line + pantry stock (low / new) | ✅ (v0.38.0) | Local only; not across two devices |
 | Boot / hydration (homepage greeting + recipes grid render) | smoke-boot | ✅ once `npm run smoke` wired |
 

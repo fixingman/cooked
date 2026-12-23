@@ -17,6 +17,12 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.39.0",
+    date: "2026-12-23",
+    notes: ["Want more protein or less fat? Tap any nutrition value on your recipe, pick an idea, and the recipe adapts. “Restore original” brings it back."],
+  },
+
+  {
     version: "0.38.6",
     date: "2026-12-23",
     notes: ["The method on a recipe page reads cleaner: no time tags under each step, and no Thermomix settings in the text. Cooking mode still has them."],
