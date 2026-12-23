@@ -8,6 +8,7 @@ import { FoodImage } from "@/components/ui/FoodImage";
 import { Badge } from "@/components/ui/Badge";
 import { useCookingHistory } from "@/hooks/useCookingHistory";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
+import { recentlyCooked } from "@/lib/recentlyCooked";
 import { recipes } from "@/data/recipes";
 import { formatDistanceToNow } from "date-fns";
 import { formatMinutes } from "@/lib/formatTime";
@@ -18,7 +19,7 @@ export function ContinueCooking() {
   const { recipes: userRecipes } = useUserRecipes();
   const allRecipes = useMemo(() => [...userRecipes, ...recipes], [userRecipes]);
   const items = useMemo(
-    () => history
+    () => recentlyCooked(history)
       .map((h) => ({ ...h, recipe: allRecipes.find((r) => r.id === h.recipeId) }))
       .filter((h) => h.recipe),
     [history, allRecipes]
@@ -66,7 +67,7 @@ export function ContinueCooking() {
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="font-serif text-sm font-medium text-ink-900 line-clamp-1 group-hover:text-saffron-600 transition-colors">
+                <h4 className="font-serif text-sm font-medium text-ink-900 line-clamp-2 group-hover:text-saffron-600 transition-colors">
                   {recipe!.title}
                 </h4>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
@@ -75,17 +76,15 @@ export function ContinueCooking() {
                     {formatMinutes(recipe!.totalTimeMinutes)}
                   </span>
                   <Badge label={recipe!.difficulty} variant="difficulty" className="text-[10px] px-1.5 py-px" />
+                  {rating && (
+                    <span className="flex items-center gap-0.5 text-saffron-500" aria-label={`${rating} stars`}>
+                      {Array.from({ length: rating }).map((_, j) => (
+                        <Star key={j} size={10} fill="currentColor" />
+                      ))}
+                    </span>
+                  )}
                 </div>
-              </div>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                {rating && (
-                  <div className="flex items-center gap-0.5 text-saffron-500">
-                    {Array.from({ length: rating }).map((_, j) => (
-                      <Star key={j} size={10} fill="currentColor" />
-                    ))}
-                  </div>
-                )}
-                <p className="text-[10px] text-ink-300">
+                <p className="text-[10px] text-ink-300 mt-1">
                   {formatDistanceToNow(new Date(cookedAt), { addSuffix: true })}
                 </p>
               </div>
