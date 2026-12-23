@@ -80,7 +80,7 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
       </div>
 
       {/* Top controls */}
-      <div className="fixed top-0 left-0 right-0 z-30 md:absolute flex items-center justify-between px-page-x pt-header-top pb-4">
+      <div data-hero-controls className="fixed top-0 left-0 right-0 z-30 md:absolute flex items-center justify-between px-page-x pt-header-top pb-4">
         <motion.button
           whileTap={{ scale: 0.92 }}
           onClick={goBack}
@@ -202,7 +202,7 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
       </AnimatePresence>
 
       {/* Bottom title overlay */}
-      <div className="absolute bottom-0 left-0 right-0 p-5 pb-6">
+      <div data-hero-title className="absolute bottom-0 left-0 right-0 p-5 pb-6">
         <div className="flex items-center gap-2 mb-2">
           {[
             recipe.cuisine && recipe.cuisine !== "any" ? { text: recipe.cuisine, cl: "text-parchment-300/90" } : null,

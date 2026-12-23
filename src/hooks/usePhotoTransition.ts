@@ -51,6 +51,8 @@ export function usePhotoTransition() {
       const frame = img.parentElement as HTMLElement; // the clipped box, not the zoomed image
       let hero: HTMLElement | null = null;
       frame.style.viewTransitionName = NAME;
+      // Lets CSS lift the title and buttons above the growing photo (globals.css).
+      document.documentElement.dataset.photoTransition = "true";
 
       const transition = doc.startViewTransition(async () => {
         frame.style.viewTransitionName = "";
@@ -64,6 +66,7 @@ export function usePhotoTransition() {
       });
 
       void transition.finished.finally(() => {
+        delete document.documentElement.dataset.photoTransition;
         frame.style.viewTransitionName = "";
         if (hero) hero.style.viewTransitionName = "";
       });

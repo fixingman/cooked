@@ -100,6 +100,13 @@ img { transition: opacity 0.3s ease; }
   height: 100%;
   object-fit: cover;
 }
+/* Anything with its own name is painted above the photo instead of being hidden behind it. */
+[data-photo-transition] [data-hero-title] {
+  view-transition-name: hero-title;
+}
+[data-photo-transition] [data-hero-controls] {
+  view-transition-name: hero-controls;
+}
 [data-hero-photo][data-placeholder] .skeleton {
   display: none;
 }

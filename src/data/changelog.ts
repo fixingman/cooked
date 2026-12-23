@@ -17,6 +17,12 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.43.1",
+    date: "2026-12-23",
+    notes: ["The recipe title and buttons now stay visible while the photo grows."],
+  },
+
+  {
     version: "0.43.0",
     date: "2026-12-23",
     notes: [
