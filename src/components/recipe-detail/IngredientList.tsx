@@ -6,6 +6,7 @@ import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { Ingredient } from "@/types/recipe";
 import { cn } from "@/lib/cn";
 import { Tick } from "@/components/ui/Tick";
+import { useRolledValue } from "@/hooks/useRolledValue";
 
 interface IngredientListProps {
   ingredients: Ingredient[];
@@ -20,6 +21,8 @@ interface IngredientListProps {
 }
 
 export function IngredientList({ ingredients, scale, units = "metric", pantryNames, onSubstitute, onToggleDone, done, hideDone }: IngredientListProps) {
+  // Amounts count to their new values when servings change.
+  const shownScale = useRolledValue(scale, 0.45);
   const groups = useMemo(
     () => groupIngredients(hideDone ? ingredients.filter((i) => !done?.has(i.id)) : ingredients),
     [ingredients, hideDone, done]
@@ -36,7 +39,7 @@ export function IngredientList({ ingredients, scale, units = "metric", pantryNam
           )}
           <ul className="space-y-2.5">
             {items.map((ing) => {
-              const { qty, unit: displayUnit, hasAmount } = formatIngredientAmount(ing, scale, units);
+              const { qty, unit: displayUnit, hasAmount } = formatIngredientAmount(ing, shownScale, units);
 
               const isDone = !!done?.has(ing.id);
               const content = (
