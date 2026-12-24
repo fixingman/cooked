@@ -55,7 +55,7 @@ export async function streamFetch(url: string, headers: Record<string, string>):
 
 export function friendlyFetchError(msg: string): string {
   if (msg.includes("403") || msg.includes("402") || msg.includes("451")) {
-    return "This site blocks automatic imports. Open the recipe, select all (⌘A), copy, and use the Paste tab — it works every time.";
+    return "This site blocks automatic imports. Open the recipe, select all, copy, and paste the text here instead — it works every time.";
   }
   if (msg.includes("401")) return "This page requires login.";
   if (msg.includes("404")) return "Page not found.";

@@ -3,8 +3,10 @@ import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, mergeEditedFields } from "@/lib/recipeRefresh";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Link2, Loader2, Check, AlertCircle, AlertTriangle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, ImagePlus, ClipboardPaste } from "lucide-react";
+import { X, Link2, Loader2, Check, AlertCircle, AlertTriangle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { detectImport, parseLink, unfetchableReason } from "@/lib/detectImport";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { findDuplicate, findSameTitle } from "@/lib/recipeIdentity";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
@@ -21,35 +23,42 @@ const MEAL_TIMES: { value: MealTime; label: string }[] = [
 ];
 
 type Stage = "input" | "loading" | "review" | "error";
+/** What is being read, for the loading and error wording. */
 type ImportMode = "url" | "photo" | "text";
+
+const SERVER_PHOTO_TYPES = /^data:image\/(jpeg|png|webp|gif);/;
+/** A function request tops out around 6 MB. */
+const MAX_UPLOAD_CHARS = 5_500_000;
 
 interface ImportRecipeModalProps {
   onClose: () => void;
   initialDraft?: Recipe;
   generatedDraft?: Recipe;
   onSave?: (recipe: Recipe) => void;
-  initialMode?: ImportMode;
   initialPasteUrl?: string;
   initialPasteText?: string;
   autoImport?: boolean;
 }
 
-export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialMode, initialPasteUrl, initialPasteText, autoImport }: ImportRecipeModalProps) {
+export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport }: ImportRecipeModalProps) {
   const router = useRouter();
   const { recipes, addRecipe, updateRecipe } = useUserRecipes();
   const { status: dropboxStatus, getValidAccessToken } = useDropboxAuth();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // isEditMode: existing recipe being edited (preserve ID, no TM enrichment, no nav)
   // generatedDraft: AI-created recipe — starts at review but saves like a fresh import
   const isEditMode = !!initialDraft;
   const seedDraft = initialDraft ?? generatedDraft ?? null;
   const [stage, setStage] = useState<Stage>(seedDraft ? "review" : "input");
-  const [importMode, setImportMode] = useState<ImportMode>(initialMode ?? "url");
-  const [url, setUrl] = useState(initialPasteUrl ?? "");
-  const [errorBlocked, setErrorBlocked] = useState(false); // site refused our fetch → offer the Paste tab
-  const [pasteText, setPasteText] = useState(initialPasteText ?? "");
-  const [urlError, setUrlError] = useState("");
+  const [importMode, setImportMode] = useState<ImportMode>("url");
+  // One box takes a link or recipe text. A link arriving with text, or alone without auto-import
+  // (the bookmarklet's "paste it" route), is the text's source.
+  const [input, setInput] = useState(initialPasteText ?? (autoImport ? initialPasteUrl ?? "" : ""));
+  // null = not edited by hand, so a link found in the text may fill it.
+  const [sourceEdit, setSourceEdit] = useState<string | null>(!autoImport && initialPasteUrl ? initialPasteUrl : null);
+  const [errorNeedsText, setErrorNeedsText] = useState(false); // the link can't be read → offer to paste the text
+  const [inputError, setInputError] = useState("");
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<(Recipe & { sourceUrl?: string }) | null>(seedDraft);
   const [editTitle, setEditTitle] = useState(seedDraft?.title ?? "");
@@ -75,13 +84,16 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
 
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
-    if (initialPasteText && initialPasteText.trim().length >= 50) {
-      handleTextImport();
-    } else if (autoImport && initialPasteUrl?.startsWith("http")) {
-      handleImport();
-    }
+    const given = detectImport(input);
+    if (initialPasteText && given.kind === "text" && given.ready) handleTextImport();
+    else if (autoImport && given.kind === "link") handleImport(given.url);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const detected = detectImport(input);
+  // A few typed letters may still be the start of a link, so the box only opens up once it reads as text.
+  const asText = detected.kind === "text" && (detected.ready || input.includes("\n"));
+  const source = sourceEdit ?? (detected.kind === "text" ? detected.source ?? "" : "");
 
   // Initialise synchronously from window so animation direction is correct on first render
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -101,44 +113,44 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  async function handleImport() {
-    const trimmed = url.trim();
-    if (!trimmed) { setUrlError("Please enter a URL."); return; }
-    try { new URL(trimmed); } catch {
-      setUrlError("That doesn't look like a valid URL. Try pasting the full address including https://");
+  /** Keep the link as the source and hand the box over to the recipe's text. */
+  function pasteInstead(link: string) {
+    setSourceEdit(link);
+    setInput("");
+    setInputError("");
+    setErrorNeedsText(false);
+    setStage("input");
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
+  function handleSubmit() {
+    if (detected.kind === "link") handleImport(detected.url);
+    else if (detected.kind === "text" && detected.ready) handleTextImport();
+  }
+
+  async function handleImport(link: string) {
+    if (unfetchableReason(link)) {
+      setInputError(unfetchableReason(link)!);
       return;
     }
-    const parsedUrl = new URL(trimmed);
-    const host = parsedUrl.hostname.replace(/^www\./, "");
-    if (host === "instagram.com" || host === "tiktok.com") {
-      setUrlError("Instagram and TikTok aren't supported yet — try copying the recipe text and using the Paste tab instead.");
-      return;
-    }
-    if (host.includes("cookidoo")) {
-      setUrlError("Cookidoo requires login — open the recipe, select all text (⌘A), copy, then paste it in the Paste tab.");
-      return;
-    }
-    if (host === "cooking.nytimes.com") {
-      setUrlError("NYT Cooking requires login — open the recipe, select all text (⌘A), copy, then paste it in the Paste tab.");
-      return;
-    }
-    setUrlError("");
+    setImportMode("url");
+    setInputError("");
+    setErrorNeedsText(false);
     setStage("loading");
     setError("");
     try {
       const res = await fetch("/api/recipes/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: trimmed }),
+        body: JSON.stringify({ url: link }),
       });
       const data = await res.json();
       if (!res.ok || !data.recipe) {
         setError(data.error ?? "Could not extract a recipe from this page.");
-        setErrorBlocked(data.code === "blocked");
+        setErrorNeedsText(true);
         setStage("error");
         return;
       }
-      setErrorBlocked(false);
       setDraft(data.recipe);
       setEditTitle(data.recipe.title);
       setEditDesc(data.recipe.description);
@@ -153,14 +165,15 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   }
 
   async function handleTextImport() {
-    if (!pasteText.trim()) return;
+    const sourceUrl = parseLink(source);
+    setImportMode("text");
     setStage("loading");
     setError("");
     try {
       const res = await fetch("/api/recipes/import-text", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: pasteText, ...(url.trim() ? { url: url.trim() } : {}) }),
+        body: JSON.stringify({ text: input, ...(sourceUrl ? { url: sourceUrl } : {}) }),
       });
       const data = await res.json();
       if (!res.ok || !data.recipe) {
@@ -182,14 +195,24 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   }
 
   const handlePhotoImport = useCallback(async (file: File) => {
-    if (!file.type.startsWith("image/")) return;
+    setImportMode("photo");
+    if (!file.type.startsWith("image/")) { setInputError("That file isn't a photo."); return; }
+    setInputError("");
     const reader = new FileReader();
     reader.onload = async (e) => {
-      const dataUrl = e.target?.result as string;
-      setPhotoPreview(dataUrl);
+      const original = e.target?.result as string;
+      setPhotoPreview(original);
+      setStage("loading");
+      setError("");
+      // Phone photos are too big to send as they are, and the reader doesn't need the extra pixels.
+      const dataUrl = await shrinkImage(original, { convert: !SERVER_PHOTO_TYPES.test(original) });
 
       const [, mimeType, base64] = dataUrl.match(/^data:([^;]+);base64,(.+)$/) ?? [];
-      if (!base64) { setError("Could not read image data."); setStage("error"); return; }
+      if (!base64 || !SERVER_PHOTO_TYPES.test(dataUrl) || dataUrl.length > MAX_UPLOAD_CHARS) {
+        setError("This photo couldn't be prepared. Try a JPEG or PNG, or a screenshot of it.");
+        setStage("error");
+        return;
+      }
 
       setStage("loading");
       setError("");
@@ -397,6 +420,14 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           "md:top-0 md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
         ].join(" ")}
         onClick={e => e.stopPropagation()}
+        onDragOver={e => { if (stage !== "input" || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDragging(false); }}
+        onDrop={e => {
+          if (stage !== "input" || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setIsDragging(false);
+          handlePhotoImport(e.dataTransfer.files[0]);
+        }}
       >
         {/* Mobile drag handle */}
         <div className="flex justify-center pt-3 pb-1 shrink-0 md:hidden">
@@ -474,154 +505,119 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
             {/* Input */}
             {stage === "input" && (
               <>
-                {/* Mode tabs */}
-                <div className="flex gap-1 p-1 bg-parchment-200 rounded-xl">
-                  {(["url", "photo", "text"] as ImportMode[]).map(mode => {
-                    const Icon = mode === "url" ? Link2 : mode === "photo" ? Camera : ClipboardPaste;
-                    const label = mode === "url" ? "URL" : mode === "photo" ? "Photo" : "Paste";
-                    return (
-                      <button
-                        key={mode}
-                        onClick={() => setImportMode(mode)}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                          importMode === mode
-                            ? "bg-parchment-100 text-ink-900 shadow-sm"
-                            : "text-ink-400 hover:text-ink-600"
-                        }`}
-                      >
-                        <Icon size={14} />
-                        {label}
-                      </button>
-                    );
-                  })}
+                <div
+                  className={`rounded-xl border bg-parchment-200 transition-colors focus-within:ring-1 ${
+                    isDragging
+                      ? "border-saffron-500 ring-1 ring-saffron-400/30"
+                      : "border-parchment-300 focus-within:border-saffron-400 focus-within:ring-saffron-400/30"
+                  }`}
+                >
+                  <textarea
+                    ref={inputRef}
+                    value={input}
+                    aria-label="Recipe link or text"
+                    onChange={e => { setInput(e.target.value); setInputError(""); }}
+                    onKeyDown={e => {
+                      // Enter sends a link; in recipe text it's a new line (⌘/Ctrl+Enter sends).
+                      if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                      if (e.metaKey || e.ctrlKey || (detected.kind === "link" && !e.shiftKey)) {
+                        e.preventDefault();
+                        handleSubmit();
+                      }
+                    }}
+                    onPaste={e => {
+                      // An image on the clipboard with no text is a photo or screenshot.
+                      const image = Array.from(e.clipboardData.files).find(f => f.type.startsWith("image/"));
+                      if (image && !e.clipboardData.getData("text/plain")) {
+                        e.preventDefault();
+                        handlePhotoImport(image);
+                      }
+                    }}
+                    placeholder={sourceEdit ? "Paste the recipe text…" : "Paste a link or a recipe…"}
+                    rows={asText ? 9 : 2}
+                    autoFocus={isDesktop}
+                    className="block w-full px-3 pt-3 bg-transparent text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none resize-none leading-relaxed"
+                  />
+                  <div className="px-2 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-parchment-100 text-xs font-medium text-ink-700 shadow-sm hover:bg-parchment-300 transition-colors"
+                    >
+                      <Camera size={14} />
+                      Photo
+                    </button>
+                  </div>
                 </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = ""; // so the same photo can be picked again
+                    if (file) handlePhotoImport(file);
+                  }}
+                />
 
-                {importMode === "text" ? (
-                  <>
-                    <p className="text-sm text-ink-500">
-                      Paste a full recipe, a copied page, or even informal notes — Claude will extract and structure it.
-                      Works in any language.
-                    </p>
-                    <textarea
-                      value={pasteText}
-                      onChange={e => setPasteText(e.target.value)}
-                      placeholder="Paste recipe text here…"
-                      rows={9}
-                      autoFocus
-                      className="w-full px-3 py-2.5 bg-parchment-200 border border-parchment-300 rounded-xl text-sm text-ink-800 placeholder:text-ink-300 focus:outline-none focus:border-saffron-400 focus:ring-1 focus:ring-saffron-400/30 resize-none font-mono leading-relaxed"
-                    />
+                {inputError && (
+                  <div role="alert" className="text-xs text-red-500 space-y-2">
+                    <p>{inputError}</p>
+                    {detected.kind === "link" && (
+                      <button type="button" onClick={() => pasteInstead(detected.url)} className="font-medium text-saffron-700 underline">
+                        Paste the recipe text instead
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {(asText || (detected.kind !== "link" && sourceEdit)) && (
+                  <div>
                     <div className="relative">
                       <Link2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300 pointer-events-none" />
                       <input
                         type="url"
-                        value={url}
-                        onChange={e => setUrl(e.target.value)}
-                        placeholder="Source URL (optional) — helps grab image & attribution"
+                        value={source}
+                        onChange={e => setSourceEdit(e.target.value)}
+                        aria-label="Source link"
+                        placeholder="Source link (optional) — adds the photo and credit"
                         className="w-full pl-8 pr-3 py-2 bg-parchment-200 border border-parchment-300 rounded-xl text-sm text-ink-800 placeholder:text-ink-300 focus:outline-none focus:border-saffron-400 focus:ring-1 focus:ring-saffron-400/30"
                       />
                     </div>
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      onClick={handleTextImport}
-                      disabled={pasteText.trim().length < 50}
-                      className="w-full py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 disabled:opacity-40 transition-colors"
-                    >
-                      Import from text
-                    </motion.button>
-                    <p className="text-xs text-ink-300">All pasted content is private for you.</p>
-                  </>
-                ) : importMode === "url" ? (
-                  <>
-                    <p className="text-sm text-ink-500">
-                      Paste a link from any recipe website — we&apos;ll extract the ingredients and steps for you.
-                    </p>
-                    <div className="flex gap-2">
-                      <div className="flex-1 relative">
-                        <Link2 size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" />
-                        <input
-                          ref={inputRef}
-                          type="url"
-                          value={url}
-                          onChange={e => { setUrl(e.target.value); if (urlError) setUrlError(""); }}
-                          onKeyDown={e => e.key === "Enter" && handleImport()}
-                          placeholder="https://example.com/recipe"
-                          autoFocus
-                          className={[
-                            "w-full pl-9 pr-3 py-2.5 bg-parchment-200 border rounded-xl text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none focus:ring-1 transition-colors",
-                            urlError
-                              ? "border-red-300 focus:border-red-400 focus:ring-red-400/30"
-                              : "border-parchment-300 focus:border-saffron-400 focus:ring-saffron-400/30",
-                          ].join(" ")}
-                        />
-                      </div>
-                      <motion.button
-                        whileTap={{ scale: 0.95 }}
-                        onClick={handleImport}
-                        className="px-4 py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 transition-colors shrink-0"
-                      >
-                        Import
-                      </motion.button>
-                    </div>
-                    {urlError && <p className="text-xs text-red-500">{urlError}</p>}
-                    <p className="text-xs text-ink-300">
-                      Works with BBC Good Food, Allrecipes, Food52, Serious Eats, and more.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm text-ink-500">
-                      Take a photo of a cookbook page, handwritten card, or recipe screenshot.
-                    </p>
-                    {/* Drop zone */}
-                    <motion.div
-                      onClick={() => fileInputRef.current?.click()}
-                      onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-                      onDragLeave={() => setIsDragging(false)}
-                      onDrop={e => {
-                        e.preventDefault();
-                        setIsDragging(false);
-                        const file = e.dataTransfer.files[0];
-                        if (file) handlePhotoImport(file);
-                      }}
-                      animate={{ borderColor: isDragging ? "#E8890C" : "#EDE5D8" }}
-                      className="relative flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-parchment-300 bg-parchment-200 py-10 cursor-pointer hover:border-saffron-400 hover:bg-parchment-300/50 transition-colors overflow-hidden"
-                    >
-                      {photoPreview ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photoPreview} alt="preview" className="absolute inset-0 w-full h-full object-cover opacity-30" />
-                      ) : null}
-                      <div className="relative z-10 flex flex-col items-center gap-2">
-                        <div className="w-12 h-12 bg-parchment-100 rounded-full flex items-center justify-center shadow-sm">
-                          <ImagePlus size={22} className="text-ink-400" />
-                        </div>
-                        <p className="text-sm font-medium text-ink-700">
-                          {photoPreview ? "Change photo" : "Drop photo here"}
-                        </p>
-                        <p className="text-xs text-ink-400">or tap to browse / use camera</p>
-                      </div>
-                    </motion.div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (file) handlePhotoImport(file);
-                      }}
-                    />
-                    <p className="text-xs text-ink-300">JPEG, PNG, or WebP · Max ~5MB · Powered by Claude vision</p>
-                  </>
+                    {source.trim() && !parseLink(source) && (
+                      <p className="text-xs text-ink-500 mt-1">That doesn&apos;t look like a link, so it will be left out.</p>
+                    )}
+                  </div>
                 )}
+
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={handleSubmit}
+                  disabled={!(detected.kind === "link" || (detected.kind === "text" && detected.ready))}
+                  className="w-full py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 disabled:opacity-40 transition-colors"
+                >
+                  {detected.kind === "link" ? "Import from link" : asText ? "Import from text" : "Import"}
+                </motion.button>
+                <p className="text-xs text-ink-400">
+                  {detected.kind === "text" && !detected.ready && /\s/.test(input.trim())
+                    ? "A bit more text is needed to find a recipe."
+                    : asText
+                      ? "All pasted content is private for you."
+                      : "Recipe sites, copied text, or a photo of a page. Any language."}
+                </p>
               </>
             )}
 
             {/* Loading */}
             {stage === "loading" && (
               <div className="flex flex-col items-center gap-4 py-20 text-center">
-                <div className="w-14 h-14 bg-parchment-200 rounded-full flex items-center justify-center">
-                  <Loader2 size={24} className="text-saffron-500 animate-spin" />
+                <div className="relative w-14 h-14 bg-parchment-200 rounded-full overflow-hidden flex items-center justify-center">
+                  {importMode === "photo" && photoPreview && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photoPreview} alt="" className="absolute inset-0 w-full h-full object-cover opacity-40" />
+                  )}
+                  <Loader2 size={24} className="relative text-saffron-500 animate-spin" />
                 </div>
                 <div>
                   <p className="font-serif text-ink-900">
@@ -639,21 +635,21 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                   <AlertCircle size={18} className="text-red-400 shrink-0 mt-0.5" />
                   <p className="text-sm text-red-700">{error}</p>
                 </div>
-                {errorBlocked && (
+                {errorNeedsText && detected.kind === "link" && (
                   <motion.button
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => { setErrorBlocked(false); setImportMode("text"); setStage("input"); }}
+                    onClick={() => pasteInstead(detected.url)}
                     className="w-full py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 transition-colors"
                   >
-                    Open the Paste tab
+                    Paste the recipe text instead
                   </motion.button>
                 )}
                 <motion.button
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => { setErrorBlocked(false); setStage("input"); setPhotoPreview(null); }}
+                  onClick={() => { setErrorNeedsText(false); setStage("input"); setPhotoPreview(null); }}
                   className="w-full py-2.5 bg-parchment-200 text-ink-700 rounded-xl text-sm font-medium hover:bg-parchment-300 transition-colors"
                 >
-                  {importMode === "photo" ? "Try a different photo" : importMode === "text" ? "Try again" : "Try a different URL"}
+                  {importMode === "photo" ? "Try a different photo" : importMode === "text" ? "Try again" : "Try a different link"}
                 </motion.button>
               </>
             )}

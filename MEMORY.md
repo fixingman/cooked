@@ -127,3 +127,5 @@ Icons: `public/icons/` 192px, 512px (maskable), 180px apple-touch
 SW disabled in dev. **Caching rules live in `next.config.mjs` → `workboxOptions.runtimeCaching`** (a top-level `runtimeCaching` is ignored by the plugin). Page documents: NetworkFirst, 600 entries / 60 d, 3 s timeout, query-less cache key; `next-image` 300 / 30 d; offline fallback `app/~offline/page.tsx`. `useOfflineWarmup` (AppShell) pre-fetches six static documents once per release (`/`, `/recipes`, `/shopping`, `/settings`, `/recipe`, `/recipe/cook`) — constant cost regardless of library size; the query string is ignored by the cache key so `/recipe?slug=X` is served by the one cached `/recipe`. `useOfflineLinks` (AppShell) converts link taps to hard navigations while `navigator.onLine` is false (the router can't fetch RSC payloads offline — BUG-018). Custom runtimeCaching entries are registered *before* the plugin defaults — keep matchers narrow.
 
 Every model call logs token counts via `lib/aiUsage.logUsage` (`[ai]` lines in function logs); add it to new calls.
+
+Import window: one box (link or text, `lib/detectImport`) plus Photo; photos are shrunk before upload.

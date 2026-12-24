@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.44.0",
+    date: "2026-12-24",
+    notes: [
+      "Importing is now one box: paste a link or a recipe, or add a photo, and it works out which.",
+      "Photos can come from your library as well as the camera, and large ones no longer get stuck.",
+      "If a site won't open from its link, you can paste the recipe text and the link is kept.",
+    ],
+  },
+  {
     version: "0.43.6",
     date: "2026-12-24",
     notes: ["Importing a recipe is a little quicker."],

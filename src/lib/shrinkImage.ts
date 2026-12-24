@@ -8,9 +8,12 @@ export function fitWithin(width: number, height: number, max: number): { width: 
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-/** A JPEG data URL no larger than MAX_PHOTO_EDGE. Returns the input if it's small or can't be read. */
-export async function shrinkImage(dataUrl: string): Promise<string> {
-  if (dataUrl.length <= SMALL_ENOUGH_CHARS || typeof createImageBitmap !== "function") return dataUrl;
+/**
+ * A JPEG data URL no larger than MAX_PHOTO_EDGE. Returns the input if it's small or can't be read.
+ * `convert` turns it into a JPEG whatever its size (for formats the server doesn't take, like HEIC).
+ */
+export async function shrinkImage(dataUrl: string, { convert = false } = {}): Promise<string> {
+  if ((!convert && dataUrl.length <= SMALL_ENOUGH_CHARS) || typeof createImageBitmap !== "function") return dataUrl;
   try {
     const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
     const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_PHOTO_EDGE);
@@ -24,7 +27,7 @@ export async function shrinkImage(dataUrl: string): Promise<string> {
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
     const out = canvas.toDataURL("image/jpeg", 0.85);
-    return out.length < dataUrl.length ? out : dataUrl;
+    return convert || out.length < dataUrl.length ? out : dataUrl;
   } catch {
     return dataUrl;
   }

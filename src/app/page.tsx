@@ -240,13 +240,11 @@ export default function HomePage() {
       <AnimatePresence>
         {importModalOpen && (
           <ImportRecipeModal
-            initialMode="url"
             onClose={() => setImportModalOpen(false)}
           />
         )}
         {bookmarkletImport.open && (
           <ImportRecipeModal
-            initialMode="text"
             initialPasteUrl={bookmarkletImport.url}
             initialPasteText={bookmarkletImport.text}
             onClose={() => setBookmarkletImport({ open: false, url: "" })}
@@ -254,7 +252,6 @@ export default function HomePage() {
         )}
         {shareImport.open && (
           <ImportRecipeModal
-            initialMode="url"
             initialPasteUrl={shareImport.url}
             autoImport
             onClose={() => setShareImport({ open: false, url: "" })}

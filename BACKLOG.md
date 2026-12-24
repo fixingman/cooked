@@ -32,7 +32,7 @@
 | F-19 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-23 | Quick-bookmark from recipe card (long-press / hover) | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | 🔴 Not started | — |
-| U-31 | Unified import input — single field, auto-detected mode | 🔴 Not started | — |
+| U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |
 | U-32 | Recipe timeline view — phase bar + ingredient×step matrix | 🔴 Not started | — |
 | U-25 | Richer greeting variety — 10–12 per time slot, daily rotation | ✅ Shipped | 0.18.0 |
 | U-29 | Homepage improvements — carousels, empty states, sparse-library | ✅ Shipped | 0.27.0 |
@@ -69,11 +69,8 @@ Non-English pages are listed separately in Refresh; "Translate & refresh…" sho
 ### ✅ U-33 — Cook mode overhaul (shipped 0.33.0)
 Resumable progress (step + absolute-end-time timer, device-local), shared ingredient row component (honours metric/imperial, groups, optional, pinch/handful), whole-word ingredient matching + "all ingredients" toggle, timer finish alert + timers that survive step changes + Thermomix step timers, zero-step guard, remove dead code.
 
-### 🔴 U-31 — Unified Import Input
-**What:** Collapse the three-tab import modal (URL / Paste / Photo) into a single input field — "Paste a recipe, a link, or drop a photo" — that auto-detects the mode. Small mode pills below (Link · Text · Photo) appear as indicators of what was detected, not as tabs to switch between. Photo mode still needs an explicit button/drop target since there's no text to detect.
-**Why:** Tabbed import adds friction, especially on mobile where switching tabs and scrolling back to the field breaks flow. Single-field UX is faster and matches how people actually think ("I have a thing, I want to import it").
-**Decisions needed:** What happens when auto-detection is wrong (URL pasted but user wanted text)? Probably: allow manual override via the mode pills. Bookmarklet/Share Target flow still routes to same modal — confirm params still work. Edge case: YouTube URLs (currently intercepted early) still need the URL path.
-**Scope:** Import modal UI only — no backend changes needed.
+### ✅ U-31 — Unified Import Input (shipped 0.44.0)
+One box for link or text, a Photo button, no mode pills (the button label says what was detected).
 
 ### 🔴 U-32 — Recipe Timeline View
 **What:** A horizontal timeline bar on the recipe detail page (not in cook mode). Collapsed: a single pill row showing main phases (Prep · Cook · Rest) with time durations. Tap/click to expand into a lightweight matrix — ingredients appear as small tags on the left and "enter" the timeline at the step where they're first used. Reveals parallelism: what can happen simultaneously, which ingredients appear late.
@@ -102,7 +99,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 | # | Description | Area | Notes |
 |---|-------------|------|-------|
 | U-30 | Cooking tip of the day | Homepage | Small daily tip section on the homepage — technique, substitution, or pantry trick. Rotates daily. Decisions needed: static curated list vs AI-generated; placement (below greeting or bottom of page); Wallpaper Test applies. |
-| U-31 | Unified import input | Import modal | Collapse URL/Paste/Photo tabs into one field with auto-detected mode pills. See Open features for full spec. |
 | U-32 | Recipe timeline view | Recipe detail | Collapsed phase bar → expandable ingredient×step matrix. See Open features for full spec. |
 | U-23 | Quick-bookmark from recipe card | Recipe list | Long-press / hover bookmark action. Bookmark currently only on detail page. (Note: card hover already has "add to shopping" as of 0.25.0.) |
 

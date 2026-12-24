@@ -90,14 +90,14 @@ export async function POST(req: Request) {
     }
     if (!videoData.description) {
       return Response.json({
-        error: "This video has no description. Try copying the recipe text and using Paste import instead.",
+        error: "This video has no description. Copy the recipe text and paste it here instead.",
       }, { status: 422 });
     }
     const videoText = `Video: ${videoData.title}\nChannel: ${videoData.channelName}\n\n${videoData.description}`;
     const lower = videoText.toLowerCase();
     if (!RECIPE_SIGNAL_WORDS.some(w => lower.includes(w))) {
       return Response.json({
-        error: "This video description doesn't appear to contain a recipe. Try copying the text and using Paste import instead.",
+        error: "This video description doesn't appear to contain a recipe. Copy the recipe text and paste it here instead.",
       }, { status: 422 });
     }
     try {
@@ -187,7 +187,7 @@ export async function POST(req: Request) {
   }
 
   return Response.json(
-    { error: "Couldn't find a recipe on this page — it may load its content with JavaScript. Try the Paste tab: copy the recipe text from the page and paste it in." },
+    { error: "Couldn't find a recipe on this page — it may load its content with JavaScript. Copy the recipe text from the page and paste it here instead." },
     { status: 422 }
   );
 }

@@ -23,7 +23,9 @@
 | Thermomix cook mode — chips, inferred note, bowl heading | browser | ✅ (v0.35.0) | |
 | Favourites/states/history/settings last-write-wins | unit + browser (single device) | ⚠️ (v0.35.0) | Two-device convergence verified at merge-function level only |
 | Notion tables / numbering / pagination | unit (mocked API) | ⚠️ (v0.35.0) | Needs a real long public Notion page |
-| Blocked-site import → Paste tab | manual | ⚠️ (v0.35.0) | |
+| Blocked or login-only link → paste the text, link kept as source | headless (mocked) | ✅ (v0.44.0) | |
+| Import box: link vs text detection | unit (`detectImport`) | ✅ (v0.44.0) | |
+| Photo import with a large phone photo / HEIC | manual | ⚠️ not on a real phone | |
 | Recipe search — accents + ingredients | unit | ✅ (v0.33.0) | |
 | Refresh imported recipes — plan/merge rules | unit | ✅ (v0.34.0) | Edited fields preserved, Thermomix carry-over, nutrition fill-only, non-English skip |
 | Boot smoke — `/`, `/recipes`, `/settings`, hydration warnings fatal | script | ✅ (v0.34.0) | `npm run smoke` |
