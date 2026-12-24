@@ -96,6 +96,7 @@ function changeIngredients(list: Ingredient[], changes: Change[], stamp: string)
       ...before,
       name: c.name,
       quantity: c.quantity,
+      quantityMax: undefined, // the new amount is a single figure
       unit: c.unit,
       // imperial figures described the old amount
       unitImperial: undefined,

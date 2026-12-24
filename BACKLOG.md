@@ -29,9 +29,9 @@
 | F-17b | Refresh with AI re-translate — opt-in for non-English imports (confirmed, one AI call per recipe) | ✅ Shipped | 0.34.0 |
 | U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
-| F-19 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
+| F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-23 | Quick-bookmark from recipe card (long-press / hover) | 🔴 Not started | — |
-| U-30 | Cooking tip of the day — homepage section | 🔴 Not started | — |
+| U-30 | Cooking tip of the day — homepage section | ✅ Shipped | 0.45.0 |
 | U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |
 | U-32 | Recipe timeline view — phase bar + ingredient×step matrix | 🔴 Not started | — |
 | U-25 | Richer greeting variety — 10–12 per time slot, daily rotation | ✅ Shipped | 0.18.0 |
@@ -47,14 +47,14 @@
 - **Works in tested Chromium production build:** warmed recipe/cook routes, foreground timer, local pantry/shopping edits, and complete browser restart with local data intact. Warm-session reconnect uploaded the final snapshots.
 - **Blockers (both fixed):** ~~saved-but-unvisited recipe cannot open offline~~ (v0.32.9, warm-up + PWA cache config); ~~offline restart + reconnect resurrects checked-off items / reverts pantry flags~~ (v0.32.8, last-write-wins + tombstones).
 - **Configuration finding (fixed v0.32.9):** `runtimeCaching` now under `workboxOptions`; emitted `sw.js` verified.
-- **Still open:** real iOS standalone test (waiting on a device); offline recipe photos (cache raised to 300 / 30 d, untested); ~~cooking step/timer progress resets on reload~~ (fixed 0.33.0); favourites/history/states/settings sync still union/remote-wins.
+- **Still open:** real iOS standalone test (waiting on a device); offline recipe photos (cache raised to 300 / 30 d, untested); ~~cooking step/timer progress resets on reload~~ (fixed 0.33.0); ~~favourites/history/states/settings sync union/remote-wins~~ (fixed 0.35.0).
 - **Deferred:** import/AI queues until this saved-recipe and local-data foundation passes. No queue implementation added during verification.
 - **Limits:** synthetic Dropbox transport, desktop Chromium; live Dropbox, actual installed iOS PWA, OS suspension/eviction and remote recipe image availability remain unverified.
 
 ### ✅ F-18 — Constant-cost offline documents (shipped 0.36.0)
 User recipes are client-rendered from localStorage, so `/recipe?slug=…` and `/recipe/cook?slug=…` are two static shells; the SW cache key ignores the query, so one cached document serves the whole library. Warm-up is 6 static documents per release per device regardless of library size, zero function invocations (was 2 server-rendered requests per recipe). Old `/recipes/[slug]` URLs still work. In-app link taps while offline use plain page loads (BUG-018, fixed in the same release).
 
-### 🔴 F-19 — Browser-side capture for blocked sites
+### 🔴 F-21 — Browser-side capture for blocked sites
 Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot walls is not attempted; the honest message + Paste tab exist. A legitimate fix is capturing the page from the user's own browser (extension or share target). The bookmarklet approach failed on Dia/Chromium (see 0.20.31).
 
 ### 🔴 F-16 — Apple home-hub app (curiosity)
@@ -98,7 +98,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 | # | Description | Area | Notes |
 |---|-------------|------|-------|
-| U-30 | Cooking tip of the day | Homepage | Small daily tip section on the homepage — technique, substitution, or pantry trick. Rotates daily. Decisions needed: static curated list vs AI-generated; placement (below greeting or bottom of page); Wallpaper Test applies. |
 | U-32 | Recipe timeline view | Recipe detail | Collapsed phase bar → expandable ingredient×step matrix. See Open features for full spec. |
 | U-23 | Quick-bookmark from recipe card | Recipe list | Long-press / hover bookmark action. Bookmark currently only on detail page. (Note: card hover already has "add to shopping" as of 0.25.0.) |
 
@@ -113,7 +112,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 Found by the Dec 2026 scraper/Thermomix/list audit; verified in code, not yet fixed.
 
-- **Range quantities** (`1-2 tsk`) keep only the lower bound; showing the range needs a model change (`quantityMax`).
 - **Sites that bot-wall Netlify's IPs** (Food Network 403; Dotdash 402) — no fix by design; the app now says so and offers the Paste tab (0.35.0).
 
 ## Not Implementing
@@ -136,6 +134,7 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 
 | Surface | Decision to revisit | Check |
 |---------|--------------------|-------|
+| Daily line (U-30) | One fixed line a day between Home rows | Day-14: is it still read, or skipped over? Then: more lines, an "Another", or remove. |
 | Greeting variety (U-25) | 10–12 greetings per slot, daily rotation — does it still feel fresh, or has it become wallpaper? | Day-14: do the greetings still land, or should they pull in real context (what you cooked, what's in the pantry)? |
 | Homepage carousels (U-29) | "For You" / "Ready to Cook" / meal-time rails — do they surface genuinely useful picks or the same recipes every visit? | Re-check ranking signal quality once the library is larger; watch for the same 3 recipes always topping "For You". |
 | AI suggestion prompt (F-3 / F-14) | Prompt bar + example prompts — do users return to it, or ignore after first try? | Watch usage; if ignored, reconsider placement or whether it earns homepage real estate. |

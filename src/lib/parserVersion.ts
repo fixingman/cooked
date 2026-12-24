@@ -7,6 +7,6 @@
  * Don't bump for UI-only or unrelated changes: each bump makes every URL import eligible again.
  *
  * History: 1 = Dec 2026 scraper audit (v0.32.6–v0.33.0). 2 = Dec 2026 HTML-entity decoding (`&quot;`, `&eacute;`… no longer turned into spaces in
- * ingredients/steps). Recipes with no stamp count as 0.
+ * ingredients/steps). 3 = ranges keep both ends ("1-2 tsp", "2 to 3"). Recipes with no stamp count as 0.
  */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;

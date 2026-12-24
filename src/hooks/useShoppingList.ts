@@ -95,9 +95,9 @@ export function useShoppingList() {
       const key = `${norm}|${ing.unit}`;
       const hit = perKey.get(key);
       if (hit) {
-        hit.source.quantity += ing.quantity;
+        hit.source.quantity += ing.quantityMax ?? ing.quantity;
       } else {
-        perKey.set(key, { name: ing.name, source: { recipeId, recipeTitle, quantity: ing.quantity, unit: ing.unit } });
+        perKey.set(key, { name: ing.name, source: { recipeId, recipeTitle, quantity: ing.quantityMax ?? ing.quantity, unit: ing.unit } });
       }
     }
 

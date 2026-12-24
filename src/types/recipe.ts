@@ -13,6 +13,8 @@ export interface Ingredient {
   id: string;
   name: string;
   quantity: number;
+  /** Upper bound of a range ("1–2 tsp"): `quantity` is the lower bound. Only set when higher. */
+  quantityMax?: number;
   unit: string;
   group?: string;
   optional?: boolean;

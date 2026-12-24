@@ -86,7 +86,7 @@ export function carryThermomix(oldSteps: CookingStep[], newSteps: CookingStep[])
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 function ingredientKey(i: Ingredient): string {
-  return [norm(i.name), i.quantity, norm(i.unit ?? ""), norm(i.group ?? ""), i.optional ? "o" : ""].join("|");
+  return [norm(i.name), i.quantity, i.quantityMax ?? "", norm(i.unit ?? ""), norm(i.group ?? ""), i.optional ? "o" : ""].join("|");
 }
 
 export function sameIngredients(a: Ingredient[], b: Ingredient[]): boolean {

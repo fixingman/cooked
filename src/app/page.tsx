@@ -3,6 +3,7 @@ import { useMemo, useState, useEffect, useRef, Suspense } from "react";
 import { AnimatePresence } from "framer-motion";
 import { TimeGreeting } from "@/components/home/TimeGreeting";
 import { AIPromptBar } from "@/components/home/AIPromptBar";
+import { DailyTip } from "@/components/home/DailyTip";
 import { PantryWidget } from "@/components/home/PantryWidget";
 import { ForYouSection } from "@/components/home/ForYouSection";
 import { HomeHighlight, HIGHLIGHT_COUNT } from "@/components/home/HomeHighlight";
@@ -217,6 +218,7 @@ export default function HomePage() {
             illustration={{ src: "/illustrations/whisk.svg?v=2", width: 472, height: 300 }}
           />
           <MealTimeSection recipes={carousels.primaryRecipes} label={primary.label} mealTime={primary.mealTime} illustration={{ src: "/illustrations/frying_pan.svg?v=2", width: 482, height: 325 }} />
+          <DailyTip diets={settings.dietaryPreferences} />
           <MealTimeSection
             recipes={carousels.readyToCook}
             label="Ready to Cook"

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { formatQuantityRange } from "@/lib/ingredientDisplay";
 import { motion } from "framer-motion";
 import { X, Sparkles, Minus, Plus, RefreshCw } from "lucide-react";
 import Image from "next/image";
@@ -166,7 +167,7 @@ export function GeneratedRecipeModal({ draft, onClose, onSave, onRegenerate }: P
                     {ings.map(ing => (
                       <div key={ing.id} className="flex items-baseline gap-2 text-sm">
                         <span className="text-ink-500 shrink-0 min-w-[3rem] text-right tabular-nums">
-                          {ing.quantity > 0 ? ing.quantity : ""}
+                          {ing.quantity > 0 ? formatQuantityRange(ing.quantity, ing.quantityMax) : ""}
                           {ing.unit ? <span className="italic text-ink-400"> {ing.unit}</span> : null}
                         </span>
                         <span className="text-ink-800">{ing.name}</span>

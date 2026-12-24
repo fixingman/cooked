@@ -150,13 +150,14 @@ const LINK_PARTICLE_RE = /^(?:(?:of|de|du|des|van|af|av|von)\s+|d['’])/i;
 const COUNT_WORDS = new Set(["st", "stycken", "styck", "kpl", "stk", "stück"]);
 
 // Number token for an ingredient line: fractions, decimals with "." or "," (Swedish "0,5"),
-// slash fractions, and ranges ("1-2", "1–2") — a range keeps its lower bound.
+// slash fractions, and ranges ("1-2", "1–2", "2 to 3") — both ends are kept (quantity, quantityMax).
 // Comma followed by exactly three digits after a non-zero integer is a thousands
 // separator only for small units ("1,000 g", "1,500 ml"). For kg/l/dl/spoons/no unit it is a
 // decimal ("1,250 kg" = 1.25 kg) — 1000+ of those is implausible.
 const QTY_TOKEN = String.raw`[½¼¾⅓⅔⅛\d]+(?:[.,/]\d+)?`;
+const RANGE_SEP = String.raw`(?:\s?[-–—]\s?|\s(?:to|till)\s)`;
 const INGREDIENT_RE = new RegExp(
-  String.raw`^(${QTY_TOKEN})(?:\s?[-–]\s?${QTY_TOKEN})?\s*(?:([\p{L}]+)\.?)?(?:\s+(.+))?$`,
+  String.raw`^(${QTY_TOKEN})(?:${RANGE_SEP}(${QTY_TOKEN}))?\s*(?:([\p{L}]+)\.?)?(?:\s+(.+))?$`,
   "u",
 );
 
@@ -194,26 +195,32 @@ function parseIngredients(strs: string[]): Ingredient[] {
       .replace(/(\d)\s+([½¼¾⅓⅔⅛])/g, "$1$2")
       // Leading mixed number with a slash fraction: "1 1/2 cups" → "1.5 cups" (was qty 1, name "1/2 cups …")
       .replace(/^(\d+)\s+(\d+)\/(\d+)\b/, (whole, w, n, d) =>
-        Number(d) ? String(Math.round((Number(w) + Number(n) / Number(d)) * 1000) / 1000) : whole);
+        Number(d) ? String(Math.round((Number(w) + Number(n) / Number(d)) * 1000) / 1000) : whole)
+      .replace(/^([\d.,½¼¾⅓⅔⅛]+(?:\s?[-–—]\s?|\s(?:to|till)\s))(\d+)\s+(\d+)\/(\d+)\b/, (whole, head, w, n, d) =>
+        Number(d) ? head + String(Math.round((Number(w) + Number(n) / Number(d)) * 1000) / 1000) : whole);
     s = SPOON_PHRASES.reduce((acc, [re, to]) => acc.replace(re, to), s);
     let quantity = 0;
+    let quantityMax = 0;
     let unit = "";
     let name = s;
 
     const m = s.match(INGREDIENT_RE);
     if (m) {
-      const potentialUnit = (m[2] ?? "").toLowerCase().replace(/[.,]$/, "");
+      const potentialUnit = (m[3] ?? "").toLowerCase().replace(/[.,]$/, "");
       if (UNIT_WORDS.has(potentialUnit)) {
         unit = UNIT_NORMALISE[potentialUnit] ?? potentialUnit;
-        name = m[3] ? m[3].replace(LINK_PARTICLE_RE, "") || m[3] : potentialUnit;
-      } else if (COUNT_WORDS.has(potentialUnit) && m[3]) {
-        name = m[3];
+        name = m[4] ? m[4].replace(LINK_PARTICLE_RE, "") || m[4] : potentialUnit;
+      } else if (COUNT_WORDS.has(potentialUnit) && m[4]) {
+        name = m[4];
       } else {
-        name = [m[2], m[3]].filter(Boolean).join(" ") || s;
+        name = [m[3], m[4]].filter(Boolean).join(" ") || s;
       }
     }
 
-    if (m) quantity = parseQuantityToken(m[1], unit);
+    if (m) {
+      quantity = parseQuantityToken(m[1], unit);
+      if (m[2]) quantityMax = parseQuantityToken(m[2], unit);
+    }
 
     // Quantity AFTER the name (giallozafferano.it: "Spaghetti 320 g", "Tuorli (di uova medie) 6").
     // Only when there is no leading quantity.
@@ -231,7 +238,9 @@ function parseIngredients(strs: string[]): Ingredient[] {
     const lead = name.match(/^\(([^)]*)\)\s+(.+)$/);
     if (lead) name = `${lead[2]} (${lead[1]})`;
 
-    return { id: `ing-${i}`, name: name.trim() || s, quantity, unit };
+    // "1-1/2 cups" and other descending pairs are not ranges: keep the first number only.
+    const range = quantity > 0 && quantityMax > quantity ? { quantityMax } : {};
+    return { id: `ing-${i}`, name: name.trim() || s, quantity, ...range, unit };
   });
 }
 

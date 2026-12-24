@@ -17,6 +17,20 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.45.0",
+    date: "2026-12-24",
+    notes: [
+      "A small kitchen line on Home, new each day. One you haven't scrolled to waits for you, and it respects your dietary settings.",
+    ],
+  },
+  {
+    version: "0.44.1",
+    date: "2026-12-24",
+    notes: [
+      "Amounts like “1–2 tsp” now keep both numbers instead of showing only the first. For recipes you already imported, use Settings → Refresh.",
+    ],
+  },
+  {
     version: "0.44.0",
     date: "2026-12-24",
     notes: [

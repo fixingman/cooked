@@ -1,5 +1,6 @@
 "use client";
 import { Tick } from "@/components/ui/Tick";
+import { formatQuantityRange } from "@/lib/ingredientDisplay";
 import React from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -702,7 +703,7 @@ function AddToListPanel({
                 <Tick checked={checked} />
                 <span className="text-sm text-ink-800 flex-1">{cleanForPantry(ing.name)}</span>
                 {ing.quantity > 0 && (
-                  <span className="text-xs text-ink-400 tabular-nums">{ing.quantity}{ing.unit ? ` ${ing.unit}` : ""}</span>
+                  <span className="text-xs text-ink-400 tabular-nums">{formatQuantityRange(ing.quantity, ing.quantityMax)}{ing.unit ? ` ${ing.unit}` : ""}</span>
                 )}
               </button>
             </li>

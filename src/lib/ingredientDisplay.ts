@@ -40,6 +40,14 @@ export interface IngredientAmount {
   hasAmount: boolean;
 }
 
+/** "1–2" for a range, one number when both ends read the same after scaling. */
+export function formatQuantityRange(min: number, max: number | undefined, scale = 1): string {
+  const low = scaleQuantity(min, scale);
+  if (!max || max <= min) return low;
+  const high = scaleQuantity(max, scale);
+  return low && high && low !== high ? `${low}–${high}` : low || high;
+}
+
 export function formatIngredientAmount(
   ing: Ingredient,
   scale: number,
@@ -52,11 +60,14 @@ export function formatIngredientAmount(
     qty = scaleQuantity(ing.quantityImperial ?? 0, scale);
     unit = ing.unitImperial;
   } else if (units === "imperial" && ing.unit) {
-    const conv = convertToImperial(ing.quantity * scale, ing.unit);
-    qty = conv ? scaleQuantity(conv.qty, 1) : scaleQuantity(ing.quantity, scale);
+    // The top of a range picks the unit, so both ends are stated in the same one.
+    const top = (ing.quantityMax ?? ing.quantity) * scale;
+    const conv = convertToImperial(top, ing.unit);
+    const factor = conv && top ? conv.qty / top : 1;
+    qty = formatQuantityRange(ing.quantity, ing.quantityMax, scale * factor);
     unit = conv ? conv.unit : ing.unit;
   } else {
-    qty = scaleQuantity(ing.quantity, scale);
+    qty = formatQuantityRange(ing.quantity, ing.quantityMax, scale);
     unit = ing.unit;
   }
 
