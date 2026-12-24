@@ -90,23 +90,7 @@ img { transition: opacity 0.3s ease; }
   }
 }
 
-/* Recipe photo growing from card to page (hooks/usePhotoTransition) */
-::view-transition-group(recipe-photo) {
-  animation-duration: 0.35s;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-::view-transition-old(recipe-photo),
-::view-transition-new(recipe-photo) {
-  height: 100%;
-  object-fit: cover;
-}
-/* Anything with its own name is painted above the photo instead of being hidden behind it. */
-[data-photo-transition] [data-hero-title] {
-  view-transition-name: hero-title;
-}
-[data-photo-transition] [data-hero-controls] {
-  view-transition-name: hero-controls;
-}
+/* Recipe photo growing from card to page (lib/growPhoto): the hero shows the card's copy meanwhile */
 [data-hero-photo][data-placeholder] .skeleton {
   display: none;
 }

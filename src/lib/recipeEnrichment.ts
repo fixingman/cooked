@@ -1,6 +1,7 @@
 import { goalPromptLine } from "@/lib/goals";
 import { reconcileThermomix } from "@/lib/thermomixNotation";
 import type { CookingStep, DietaryTag, MealTime, ThermomixAccessory, ThermomixMode, ThermomixStep } from "@/types/recipe";
+import { logUsage } from "@/lib/aiUsage";
 
 const TYPE_TAGS = ["soup", "pasta", "bake", "salad", "freezable"] as const;
 
@@ -74,6 +75,7 @@ Return ONLY valid JSON matching the input structure exactly.`;
     });
     if (!res.ok) return null;
     const data = await res.json();
+    logUsage("translate", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -116,6 +118,7 @@ Both must sum close to ${totalTimeMinutes}. Use multiples of 5.`;
     });
     if (!res.ok) return null;
     const data = await res.json();
+    logUsage("time-split", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -156,6 +159,7 @@ Use multiples of 5. totalTimeMinutes should equal prep + cook (plus any passive 
     });
     if (!res.ok) return null;
     const data = await res.json();
+    logUsage("times", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -209,6 +213,7 @@ Use 0 for transFat if negligible. sodium is in mg, cholesterol is in mg, all oth
     });
     if (!res.ok) return {};
     const data = await res.json();
+    logUsage("nutrition", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -280,6 +285,7 @@ Return [] only if truly no steps involve the Thermomix.`;
   });
   if (!res.ok) throw new Error(`Claude API error ${res.status}`);
   const data = await res.json();
+  logUsage("thermomix", data);
   const text = (data?.content?.[0]?.text as string | undefined) ?? "";
   const raw = text.match(/\[[\s\S]*\]/)?.[0] ?? text.trim();
   const items: unknown = JSON.parse(raw);
@@ -404,6 +410,7 @@ Return ONLY valid JSON: {"typeTags": [...], "dietaryTags": [...], "mealTimes": [
     });
     if (!res.ok) return { typeTags: [], dietaryTags: [], mealTimes: [], thermomixSuitable: true };
     const data = await res.json();
+    logUsage("classify", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -463,6 +470,7 @@ Return ONLY JSON: {"substitutes":[{"name":"...","ratio":"...","note":"..."}]}`;
     });
     if (!res.ok) return null;
     const data = await res.json();
+    logUsage("substitutes", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
@@ -528,6 +536,7 @@ Return ONLY JSON: {"suggestions":[{"title":"","note":"","changes":[],"steps":[],
     });
     if (!res.ok) return null;
     const data = await res.json();
+    logUsage("adjust-nutrition", data);
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const json = JSON.parse(text.match(/\{[\s\S]+\}/)?.[0] ?? text);
     return Array.isArray(json.suggestions) ? json.suggestions : null;

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { FeaturedHero } from "@/components/home/FeaturedHero";
 import { SmearCarousel } from "@/components/home/SmearCarousel";
 import { useDropboxImage } from "@/hooks/useDropboxImage";
+import { growPhoto } from "@/lib/growPhoto";
 import { recipeHref } from "@/lib/recipeLinks";
 import { formatMinutes } from "@/lib/formatTime";
 import type { Recipe } from "@/types/recipe";
@@ -78,7 +79,9 @@ export function HomeHighlight({ picks, label }: HomeHighlightProps) {
       <SmearCarousel
         items={items}
         className="font-serif text-ink-900"
-        onSelect={(i) => router.push(recipeHref(slugs[i]))}
+        onSelect={(i, rect, radius) =>
+          growPhoto({ rect, src: items[i].src, radius: `${radius}px`, navigate: () => router.push(recipeHref(slugs[i])) })
+        }
         onUnsupported={() => setUnsupported(true)}
         onPhotoError={(src) => setFailed((f) => (f.includes(src) ? f : [...f, src]))}
       />

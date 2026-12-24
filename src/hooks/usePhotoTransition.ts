@@ -1,42 +1,30 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { growPhoto } from "@/lib/growPhoto";
 
-const NAME = "recipe-photo";
-/** Longest we hold the old screen waiting for the recipe page to appear. */
-const WAIT_MS = 800;
-
-type TransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> };
-};
-
-function waitForHero(): Promise<HTMLElement | null> {
-  const started = Date.now();
-  return new Promise((resolve) => {
-    // Timers, not animation frames: frames are paused while the browser holds the old screen.
-    const check = () => {
-      const hero = document.querySelector<HTMLElement>("[data-hero-photo]");
-      if (hero || Date.now() - started > WAIT_MS) resolve(hero);
-      else window.setTimeout(check, 16);
-    };
-    check();
-  });
+/** The radius of the box that clips the photo: the image itself has square corners. */
+function clippedRadius(from: HTMLElement, to: HTMLElement) {
+  for (let el: HTMLElement | null = from; el; el = el === to ? null : el.parentElement) {
+    const s = getComputedStyle(el);
+    const corners = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
+    if (corners.some((c) => parseFloat(c) > 0)) return corners.join(" ");
+  }
+  return "0px";
 }
 
 /**
- * Tapping a recipe's photo card grows that photo into the top of the recipe page (View
- * Transitions). Browsers without it, reduced motion and offline taps navigate as before.
+ * Tapping a recipe's photo card grows that photo into the top of the recipe page (lib/growPhoto).
+ * Reduced motion and offline taps navigate as before.
  * Must run after useOfflineLinks, which claims offline taps first.
  */
 export function usePhotoTransition() {
   const router = useRouter();
 
   useEffect(() => {
-    const doc = document as TransitionDocument;
     const onClick = (e: MouseEvent) => {
-      if (!doc.startViewTransition || e.defaultPrevented || e.button !== 0) return;
+      if (e.defaultPrevented || e.button !== 0) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const target = e.target as Element | null;
       if (target?.closest("button")) return; // buttons inside a card keep their own job
       const a = target?.closest("a");
@@ -47,28 +35,12 @@ export function usePhotoTransition() {
 
       e.preventDefault();
       e.stopPropagation();
-      const loaded = img.currentSrc;
       const frame = img.parentElement as HTMLElement; // the clipped box, not the zoomed image
-      let hero: HTMLElement | null = null;
-      frame.style.viewTransitionName = NAME;
-      // Lets CSS lift the title and buttons above the growing photo (globals.css).
-      document.documentElement.dataset.photoTransition = "true";
-
-      const transition = doc.startViewTransition(async () => {
-        frame.style.viewTransitionName = "";
-        router.push(url.pathname + url.search);
-        hero = await waitForHero();
-        if (!hero) return;
-        hero.style.viewTransitionName = NAME;
-        // The card's copy is already loaded: show it until the large one arrives.
-        hero.style.backgroundImage = `url("${loaded}")`;
-        hero.dataset.placeholder = "true";
-      });
-
-      void transition.finished.finally(() => {
-        delete document.documentElement.dataset.photoTransition;
-        frame.style.viewTransitionName = "";
-        if (hero) hero.style.viewTransitionName = "";
+      growPhoto({
+        rect: frame.getBoundingClientRect(),
+        src: img.currentSrc,
+        radius: clippedRadius(frame, a),
+        navigate: () => router.push(url.pathname + url.search),
       });
     };
     document.addEventListener("click", onClick, true);

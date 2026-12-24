@@ -161,6 +161,8 @@ vec2 cover(vec2 uv, vec2 box, vec2 img) {
 
 export type SmearItem = { src: string; alt: string; title?: string; caption?: React.ReactNode };
 
+export type CardRect = { left: number; top: number; width: number; height: number };
+
 export type SmearCarouselProps = {
   items: SmearItem[];
   /** How far the cards smear out into the edges of the screen, 0 to 1. */
@@ -174,8 +176,8 @@ export type SmearCarouselProps = {
   /** Corner radius of a resting card, in CSS pixels. */
   radius?: number;
   className?: string;
-  /** The middle card was tapped, or Enter pressed. */
-  onSelect?: (index: number) => void;
+  /** The middle card was tapped, or Enter pressed; `rect` is where that card sits on screen. */
+  onSelect?: (index: number, rect: CardRect, radius: number) => void;
   /** No WebGL2, or reduced motion: the caller should show something else. */
   onUnsupported: () => void;
   /** A photo couldn't be loaded. */
@@ -271,7 +273,7 @@ void main() {
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
-type Engine = { step: (dir: number) => void; go: (index: number) => void };
+type Engine = { step: (dir: number) => void; go: (index: number) => void; middle: () => CardRect };
 
 export function SmearCarousel({ items, smear = 0.35, flare = 0.4, depth = 0, spacing = 1.1, radius = 14, className = "", onSelect, onUnsupported, onPhotoError }: SmearCarouselProps) {
   const select = useRef(onSelect);
@@ -458,6 +460,11 @@ export function SmearCarousel({ items, smear = 0.35, flare = 0.4, depth = 0, spa
         row.target = Math.round(row.target) + dir;
         wake();
       },
+      middle: () => {
+        const box = el.getBoundingClientRect();
+        const { cardW, cardH } = measure();
+        return { left: box.left + (box.width - cardW) / 2, top: box.top + (box.height - cardH) / 2, width: cardW, height: cardH };
+      },
       // The shortest way round to a copy of that item.
       go: (index) => {
         const here = Math.round(row.target);
@@ -516,7 +523,7 @@ export function SmearCarousel({ items, smear = 0.35, flare = 0.4, depth = 0, spa
             return x >= Math.min(left, right) && x <= Math.max(left, right) && Math.abs(y) <= ((m.cardH * c.s) / 2) * (1 + settings.current.flare * 3 * t * t);
           });
         row.target = Math.round(row.pos) + (hit ? Math.round(hit.off) : 0);
-        if (hit && Math.round(hit.off) === 0) select.current?.(hit.k % n);
+        if (hit && Math.round(hit.off) === 0) select.current?.(hit.k % n, engine.current!.middle(), settings.current.radius);
       } else {
         // A throw carries on for a while, then lands on a card.
         row.target = Math.round(row.pos + row.vel * 0.32);
@@ -566,7 +573,7 @@ export function SmearCarousel({ items, smear = 0.35, flare = 0.4, depth = 0, spa
       aria-label="Picks for you"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && e.target === e.currentTarget) select.current?.(active);
+        if (e.key === "Enter" && e.target === e.currentTarget && engine.current) select.current?.(active, engine.current.middle(), radius);
         if (e.key === "ArrowRight") engine.current?.step(1);
         if (e.key === "ArrowLeft") engine.current?.step(-1);
       }}

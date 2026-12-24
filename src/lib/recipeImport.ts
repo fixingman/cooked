@@ -8,6 +8,7 @@ import {
 } from "@/lib/recipeEnrichment";
 import { resolveRecipeImage } from "@/lib/imageUtils";
 import { withStepsSignals } from "@/lib/stepSignals";
+import { logUsage } from "@/lib/aiUsage";
 import type { Recipe, DietaryTag, MealTime } from "@/types/recipe";
 
 export async function extractWithClaude(
@@ -67,6 +68,7 @@ ${pageText.slice(0, 40_000)}`;
   if (!res.ok) return null;
 
   const data = await res.json();
+  logUsage("extract", data);
   const text = data?.content?.[0]?.text as string | undefined;
   if (!text) return null;
 

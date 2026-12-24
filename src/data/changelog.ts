@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.43.5",
+    date: "2026-12-24",
+    notes: ["Photo imports are quicker, and AI recipe ideas use less behind the scenes."],
+  },
+  {
+    version: "0.43.4",
+    date: "2026-12-24",
+    notes: [
+      "Tapping a photo now moves that one picture smoothly into the recipe, without the ghostly fade.",
+      "The big photos at the top of Home do the same.",
+    ],
+  },
+  {
     version: "0.43.3",
     date: "2026-12-24",
     notes: ["“Recently cooked” shows each recipe once, with room for its whole name."],

@@ -219,3 +219,6 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Pantry combines matching ingredients during Dropbox sync and keeps the latest stock status. Clearing the low flag removes matching shopping lines | 0.36.3 |
 | Home highlight carousel (top picks, swipeable) + desktop floating bottom dock | 0.37.0 |
 | Cook-mode ingredient ticks, shopping check-off Undo, shared round tick | 0.38.0 |
+
+## AI cost: cheaper-model trial
+Compare Haiku 5.5 on tagging, nutrition and time estimates against the current models on real recipes before switching (response shape and `max_tokens` need adjusting). Needs an API key; spends a little money. Use the `[ai]` log lines (v0.43.5) to see which calls cost most first.

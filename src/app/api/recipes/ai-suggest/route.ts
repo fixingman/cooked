@@ -1,5 +1,6 @@
 import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
 import { resolveRecipeImage } from "@/lib/imageUtils";
+import { logUsage } from "@/lib/aiUsage";
 
 export const maxDuration = 30;
 
@@ -12,6 +13,27 @@ interface RecipeSummary {
   mealTimes: string[];
   tags: string[];
   dietaryTags: string[];
+}
+
+/** Enough of a description to match on. */
+const DESCRIPTION_CHARS = 100;
+
+/**
+ * One recipe per line, empty fields left out, and a line number instead of the long id: indented
+ * JSON cost far more tokens for the same facts.
+ */
+function compactLibrary(recipes: RecipeSummary[]) {
+  return recipes
+    .map((r, i) => JSON.stringify({
+      id: String(i + 1),
+      title: r.title,
+      description: r.description?.slice(0, DESCRIPTION_CHARS) || undefined,
+      cuisine: r.cuisine && r.cuisine !== "any" ? r.cuisine : undefined,
+      mealTimes: r.mealTimes?.length ? r.mealTimes : undefined,
+      tags: r.tags?.length ? r.tags : undefined,
+      dietaryTags: r.dietaryTags?.length ? r.dietaryTags : undefined,
+    }))
+    .join("\n");
 }
 
 export async function POST(req: Request) {
@@ -56,6 +78,7 @@ Return ONLY valid JSON (no markdown fences):
       });
       if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
       const data = await res.json();
+      logUsage("concepts", data);
       const text = data?.content?.[0]?.text as string | undefined;
       if (!text) return Response.json({ error: "Empty AI response" }, { status: 502 });
       const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
@@ -69,13 +92,12 @@ Return ONLY valid JSON (no markdown fences):
     }
   }
 
-  const hasLibrary = recipes?.length > 0;
-  const librarySection = hasLibrary
-    ? `\n\nUser's recipe library (${recipes.length} recipes):\n${JSON.stringify(
-        recipes.map(r => ({ id: r.id, title: r.title, description: r.description, cuisine: r.cuisine, mealTimes: r.mealTimes, tags: r.tags, dietaryTags: r.dietaryTags })),
-        null, 2
-      )}`
-    : "\n\nThe user's recipe library is empty.";
+  // A forced "generate" never picks from the library, so don't pay to send it.
+  const librarySection = forceGenerate
+    ? ""
+    : recipes?.length
+      ? `\n\nUser's recipe library (${recipes.length} recipes):\n${compactLibrary(recipes)}`
+      : "\n\nThe user's recipe library is empty.";
 
   const pantrySection = pantryItems?.length
     ? `\n\nUser's pantry: ${pantryItems.join(", ")}.`
@@ -127,6 +149,7 @@ Generate format:
     if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
 
     const data = await res.json();
+    logUsage("suggest-or-generate", data);
     const text = data?.content?.[0]?.text as string | undefined;
     if (!text) return Response.json({ error: "Empty AI response" }, { status: 502 });
 
@@ -134,7 +157,12 @@ Generate format:
     const json = JSON.parse(raw);
 
     if (json.mode === "suggest" && Array.isArray(json.results)) {
-      return Response.json({ mode: "suggest", results: json.results });
+      // Line numbers back to real ids; anything the model made up is dropped.
+      const results = (json.results as { id: unknown; reason: string }[]).flatMap(r => {
+        const id = recipes?.[Number(r.id) - 1]?.id;
+        return id ? [{ ...r, id }] : [];
+      });
+      return Response.json({ mode: "suggest", results });
     }
 
     if (json.mode === "generate" && json.recipe) {

@@ -1,5 +1,6 @@
 import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
-import { estimateNutrition, generateThermomixSteps, classifyRecipe } from "@/lib/recipeEnrichment";
+import { logUsage } from "@/lib/aiUsage";
+import { estimateNutrition, classifyRecipe } from "@/lib/recipeEnrichment";
 
 export const maxDuration = 30;
 
@@ -66,6 +67,7 @@ Return ONLY the JSON object, no explanation, no markdown fences.`;
   if (!res.ok) return null;
 
   const data = await res.json();
+  logUsage("photo", data);
   const text = data?.content?.[0]?.text as string | undefined;
   if (!text) return null;
 
@@ -122,16 +124,15 @@ export async function POST(req: Request) {
   const recipeWithSource = { ...recipe, sourceType: "image" as const };
   const needsNutrition = !recipeWithSource.calories && !recipeWithSource.protein;
 
-  const [nutrition, thermomixSteps, classification] = await Promise.all([
+  // Thermomix steps are generated once, by the client after save (as for link imports).
+  const [nutrition, classification] = await Promise.all([
     needsNutrition
       ? estimateNutrition(recipeWithSource as Parameters<typeof estimateNutrition>[0], apiKey)
       : Promise.resolve({}),
-    generateThermomixSteps(recipeWithSource.steps, apiKey),
     classifyRecipe(recipeWithSource as Parameters<typeof classifyRecipe>[0], apiKey),
   ]);
 
   const nutritionAdded = Object.keys(nutrition).length > 0;
-  const thermomixAdded = thermomixSteps !== null;
 
   const mergedTags = Array.from(new Set([...recipeWithSource.tags, ...classification.typeTags]));
   const mergedDietary = Array.from(new Set([...recipeWithSource.dietaryTags, ...classification.dietaryTags]));
@@ -146,12 +147,11 @@ export async function POST(req: Request) {
     imageSource: "photo-import" as const,
     imageQuality: "ok" as const,
     ...(classification.chefNotes ? { chefNotes: classification.chefNotes } : {}),
-    ...(thermomixSteps ? { steps: thermomixSteps, thermomixAvailable: true } : {}),
   };
 
   return Response.json({
     recipe: enriched,
     heroImageBase64: `data:${mimeType};base64,${imageBase64}`,
-    enrichments: { nutrition: nutritionAdded, thermomix: thermomixAdded, thermomixSuitable: classification.thermomixSuitable },
+    enrichments: { nutrition: nutritionAdded, thermomix: false, thermomixSuitable: classification.thermomixSuitable },
   });
 }

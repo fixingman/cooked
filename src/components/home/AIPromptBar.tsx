@@ -80,7 +80,7 @@ export function AIPromptBar() {
     setError("");
     setResults([]);
 
-    const summaries = recipes.map(r => ({
+    const summaries = forceGenerate ? [] : recipes.map(r => ({
       id: r.id, slug: r.slug, title: r.title, description: r.description,
       cuisine: r.cuisine, mealTimes: r.mealTimes, tags: r.tags, dietaryTags: r.dietaryTags,
     }));

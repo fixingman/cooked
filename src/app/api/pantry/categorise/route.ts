@@ -1,4 +1,5 @@
 import type { PantryCategory } from "@/data/ingredientCategories";
+import { logUsage } from "@/lib/aiUsage";
 
 export const maxDuration = 30;
 
@@ -62,6 +63,7 @@ Respond with a JSON array only, no explanation. Example:
     if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
 
     const data = await res.json();
+    logUsage("categorise", data);
     const text: string = data.content?.[0]?.text ?? "";
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) return Response.json({ error: "Could not parse AI response" }, { status: 502 });
