@@ -402,8 +402,11 @@ Return ONLY valid JSON: {"typeTags": [...], "dietaryTags": [...], "mealTimes": [
       method: "POST",
       headers: HEADERS(apiKey),
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 320,
+        model: "claude-haiku-5-5",
+        max_tokens: 512,
+        // Haiku 5.5 thinks by default: that would use up the limit before any JSON is written.
+        thinking: { type: "disabled" },
+        output_config: { effort: "low" },
         messages: [{ role: "user", content: prompt }],
       }),
       signal: AbortSignal.timeout(12_000),
@@ -411,7 +414,7 @@ Return ONLY valid JSON: {"typeTags": [...], "dietaryTags": [...], "mealTimes": [
     if (!res.ok) return { typeTags: [], dietaryTags: [], mealTimes: [], thermomixSuitable: true };
     const data = await res.json();
     logUsage("classify", data);
-    const text = (data?.content?.[0]?.text as string | undefined) ?? "";
+    const text = (data?.content as { type: string; text?: string }[] | undefined)?.find(c => c.type === "text")?.text ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
     const json = JSON.parse(raw);
     const MEAL_TIMES = ["breakfast", "lunch", "dinner", "snack", "dessert"] as const;

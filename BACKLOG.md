@@ -221,4 +221,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Cook-mode ingredient ticks, shopping check-off Undo, shared round tick | 0.38.0 |
 
 ## AI cost: cheaper-model trial
-Compare Haiku 5.5 on tagging, nutrition and time estimates against the current models on real recipes before switching (response shape and `max_tokens` need adjusting). Needs an API key; spends a little money. Use the `[ai]` log lines (v0.43.5) to see which calls cost most first.
+Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Not tested: Thermomix steps and recipe extraction, the costliest calls (Sonnet 4.6); try them only if the `[ai]` log lines show the spend matters.
