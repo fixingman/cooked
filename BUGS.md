@@ -24,6 +24,7 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-017 | `/settings` logs React hydration errors #418/#422 in production builds | ✅ Resolved | v0.34.0 |
 | BUG-018 | In-app link taps do nothing while offline (hard loads fine) | ✅ Resolved | v0.36.0 |
 | BUG-019 | Words missing from a method step on the recipe page | ✅ Resolved | v0.40.0 |
+| BUG-020 | Cook mode on phones hides the instruction on steps with many ingredients and a timer | ✅ Resolved | v0.45.1 |
 | BUG-014 | Homepage greeting hydration mismatch (server time ≠ client time) | ✅ Resolved | v0.29.1 |
 
 ---

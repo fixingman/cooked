@@ -113,6 +113,10 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
     };
   }, []);
 
+  // A new step starts at its instruction, not where the last one was scrolled to.
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { contentRef.current?.scrollTo(0, 0); }, [stepIndex]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -219,10 +223,11 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
         </div>
       )}
 
-      {/* Main content — splits into 2 columns on iPad landscape */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        {/* Left panel: ingredients + optional timer */}
-        <div className="md:w-1/2 flex flex-col items-center justify-center p-6 gap-6 border-b md:border-b-0 md:border-r border-parchment-300">
+      {/* Main content — two columns from md. On a phone it is one scrolling column with the
+          instruction first, so ingredients and timer can never push it off screen. */}
+      <div ref={contentRef} className="flex-1 min-h-0 flex flex-col md:flex-row overflow-x-hidden overflow-y-auto md:overflow-hidden">
+        {/* Left panel: ingredients + optional timer (below the instruction on a phone) */}
+        <div className={`${stepIngredients.length > 0 || hasTimer || (!hasTmStep && step.temperature) ? "flex" : "hidden md:flex"} order-2 md:order-none shrink-0 md:shrink md:w-1/2 flex-col items-center justify-center p-6 gap-6 border-t md:border-t-0 md:border-r border-parchment-300`}>
           <StepIngredients
             ingredients={stepIngredients}
             stepId={step.id}
@@ -238,13 +243,15 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
             </p>
           )}
           {hasTimer && (
-            <TimerBlock remaining={remaining} label={hasTmStep ? undefined : step.timerLabel} /* the Thermomix panel already names the step */ />
+            <div className="order-first md:order-none">
+              <TimerBlock remaining={remaining} label={hasTmStep ? undefined : step.timerLabel} /* the Thermomix panel already names the step */ />
+            </div>
           )}
         </div>
 
         {/* Right panel: step instruction */}
-        <div className="flex-1 flex flex-col p-6 md:p-8">
-          <div className="flex-1 overflow-hidden">
+        <div className="order-1 md:order-none grow shrink-0 md:flex-1 flex flex-col justify-center md:justify-start p-6 md:p-8">
+          <div className="md:flex-1 md:overflow-hidden">
             <StepDisplay
               step={step}
               direction={direction}

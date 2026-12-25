@@ -27,10 +27,10 @@
 | F-16 | Apple home-hub app — kitchen display companion (curiosity, not urgent) | 🔴 Not started | — |
 | F-17 | Refresh imported recipes — manual re-parse of URL imports after parser changes | ✅ Shipped | 0.34.0 |
 | F-17b | Refresh with AI re-translate — opt-in for non-English imports (confirmed, one AI call per recipe) | ✅ Shipped | 0.34.0 |
+| F-22 | Update a blocked recipe by pasting its text (needs explaining to the user first) | 🔴 Not started | — |
 | U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
 | F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
-| U-23 | Quick-bookmark from recipe card (long-press / hover) | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | ✅ Shipped | 0.45.0 |
 | U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |
 | U-32 | Recipe timeline view — phase bar + ingredient×step matrix | 🔴 Not started | — |
@@ -56,6 +56,11 @@ User recipes are client-rendered from localStorage, so `/recipe?slug=…` and `/
 
 ### 🔴 F-21 — Browser-side capture for blocked sites
 Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot walls is not attempted; the honest message + Paste tab exist. A legitimate fix is capturing the page from the user's own browser (extension or share target). The bookmarklet approach failed on Dia/Chromium (see 0.20.31).
+
+### 🔴 F-22 — Update a blocked recipe by pasting
+**Problem:** Settings → Refresh re-reads a saved recipe from its page, so parser fixes reach old imports. Sites that block our server (Food Network, Dotdash) can't be re-read, and pasting the recipe's text into the import box is stopped as a duplicate. Those recipes can't be updated without deleting them first.
+**Idea:** on a duplicate, offer "Update the saved recipe" next to "View recipe". Keeps hand edits, rating and cooking history.
+**Status:** user wants to understand it better before deciding (Dec 2026). Walk through an example first; don't build yet.
 
 ### 🔴 F-16 — Apple home-hub app (curiosity)
 Idea parked by the user (Dec 2026): a kitchen-display companion for an Apple home hub, to be developed further once they own the device. Not urgent. Details to be added by the user. Related: real iOS standalone PWA testing is also waiting on a device.
@@ -99,7 +104,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 | # | Description | Area | Notes |
 |---|-------------|------|-------|
 | U-32 | Recipe timeline view | Recipe detail | Collapsed phase bar → expandable ingredient×step matrix. See Open features for full spec. |
-| U-23 | Quick-bookmark from recipe card | Recipe list | Long-press / hover bookmark action. Bookmark currently only on detail page. (Note: card hover already has "add to shopping" as of 0.25.0.) |
 
 ---
 
@@ -120,6 +124,7 @@ Explicit rejections — recorded so we don't relitigate them. Reopen only with a
 
 | Idea | Why not |
 |------|---------|
+| Quick-bookmark from the recipe card (was U-23) | User: no need (Dec 2026). Bookmarking stays on the recipe page. |
 | Microphone / camera switches in Settings (was U-24) | Removed in 0.40.0: they did nothing. Add a permission control with the feature that needs it. |
 | Social — comments, follows, shares, public profiles | Cooked is a *private* cooking journal (Principle 7). No social graph until the personal experience is complete. |
 | Gamification — streaks, points, badges, challenges | Pulls against "the cook is the hero, not the app" (Principle 1). Attention-seeking, not cooking-serving. |

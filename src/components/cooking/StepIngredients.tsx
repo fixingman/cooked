@@ -65,7 +65,7 @@ export function StepIngredients({
         <p className="text-label text-ink-400 uppercase tracking-widest text-[10px] mb-3">
           {heading}
         </p>
-        <div className="flex flex-col gap-2 overflow-y-auto max-h-[40vh]">
+        <div className="flex flex-col gap-2 md:overflow-y-auto md:max-h-[40vh]">
           {groups.map(([name, items]) => (
             <div key={name} className="contents">
               {showGroups && name && (

@@ -140,8 +140,9 @@ export function StepDisplay({ step, direction, overrideInstruction }: StepDispla
   const isTm = !!overrideInstruction;
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      <div className="flex-1 relative overflow-hidden min-h-0">
+    // Phone: natural height, the page scrolls. From md: fills its own column and scrolls inside it.
+    <div className="flex flex-col md:h-full md:overflow-hidden">
+      <div className="relative md:flex-1 md:overflow-hidden md:min-h-0">
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={step.id + (isTm ? "-tm" : "")}
@@ -151,7 +152,7 @@ export function StepDisplay({ step, direction, overrideInstruction }: StepDispla
             animate="center"
             exit="exit"
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 overflow-y-auto"
+            className="md:absolute md:inset-0 md:overflow-y-auto"
           >
             {isTm ? (
               <div className="flex flex-col items-center gap-5 min-h-full justify-center py-2">
