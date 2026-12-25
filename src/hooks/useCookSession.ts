@@ -19,11 +19,11 @@ interface Init {
   resumed: boolean;
 }
 
-function readInit(recipeId: string, stepCount: number): Init {
+function readInit(recipeId: string, order: number[]): Init {
   const empty: Init = { stepIndex: 0, timers: {}, done: [], alerts: [], resumed: false };
   if (typeof window === "undefined") return empty;
   const now = Date.now();
-  const saved = loadSession(recipeId, stepCount, now, window.localStorage);
+  const saved = loadSession(recipeId, order, now, window.localStorage);
   if (!saved) return empty;
   const { timers, finished } = settleTimers(saved.timers, now);
   return {
@@ -41,8 +41,9 @@ function readInit(recipeId: string, stepCount: number): Init {
  * - Timers use absolute end times; the 500 ms ticker only runs while one is running.
  * - Every step keeps its own timer, so moving on never discards a running one.
  */
-export function useCookSession(recipeId: string, stepCount: number) {
-  const [init] = useState(() => readInit(recipeId, stepCount));
+export function useCookSession(recipeId: string, order: number[]) {
+  const stepCount = order.length;
+  const [init] = useState(() => readInit(recipeId, order));
   const [stepIndex, setStepIndex] = useState(init.stepIndex);
   const [timers, setTimers] = useState(init.timers);
   const [done, setDone] = useState(init.done);
@@ -102,8 +103,8 @@ export function useCookSession(recipeId: string, stepCount: number) {
   // Persist.
   useEffect(() => {
     if (clearedRef.current) return;
-    saveSession(recipeId, { stepIndex, timers, done }, Date.now(), window.localStorage);
-  }, [recipeId, stepIndex, timers, done]);
+    saveSession(recipeId, { stepIndex, timers, done, order }, Date.now(), window.localStorage);
+  }, [recipeId, stepIndex, timers, done, order]);
 
   const toggleTimer = useCallback((stepId: string, total: number) => {
     if (total <= 0) return;

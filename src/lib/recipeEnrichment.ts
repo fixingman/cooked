@@ -2,6 +2,7 @@ import { goalPromptLine } from "@/lib/goals";
 import { reconcileThermomix } from "@/lib/thermomixNotation";
 import type { CookingStep, DietaryTag, MealTime, ThermomixAccessory, ThermomixMode, ThermomixStep } from "@/types/recipe";
 import { logUsage } from "@/lib/aiUsage";
+import { sanitizeFacts, type StepFact } from "@/lib/cookPlan";
 
 const TYPE_TAGS = ["soup", "pasta", "bake", "salad", "freezable"] as const;
 
@@ -543,6 +544,54 @@ Return ONLY JSON: {"suggestions":[{"title":"","note":"","changes":[],"steps":[],
     const text = (data?.content?.[0]?.text as string | undefined) ?? "";
     const json = JSON.parse(text.match(/\{[\s\S]+\}/)?.[0] ?? text);
     return Array.isArray(json.suggestions) ? json.suggestions : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Timing facts for the cooking strip (lib/cookPlan), one small call per recipe. The model only says
+ * how long each step takes and what it needs; the order is worked out in code. Returns null when the
+ * answer is unusable, throws when the call itself failed (worth trying again later).
+ */
+export async function estimateCookPlan(
+  recipe: { title: string; steps: { instruction: string }[] },
+  apiKey: string,
+): Promise<StepFact[] | null> {
+  const prompt = `For each numbered step of this recipe, estimate the timing for one home cook.
+
+Recipe: "${recipe.title}"
+Steps:
+${recipe.steps.map((s, i) => `${i + 1}. ${s.instruction}`).join("\n")}
+
+Return ONLY a JSON array with exactly ${recipe.steps.length} objects, one per step, in order:
+[{"n":1,"on":10,"off":30,"do":"Cut and mix the chicken","wait":"the chicken marinates","needs":[],"fresh":false}]
+
+"on": minutes the cook is busy, including chopping the step implies. Frying, stirring constantly, kneading and assembling are busy time. At least 1.
+"off": minutes it then goes on by itself while the cook can do something else: simmering, baking, marinating, resting, water coming to a boil. 0 if none. Use the lower end of a stated range.
+"do": what the cook does, 2 to 5 English words, sentence case.
+"wait": what happens during "off", as a short English clause that can follow "while" ("the sauce simmers"). "" when off is 0.
+"needs": numbers of the earlier steps whose result this step uses, or that must be finished first. Include a step when it uses the same pan or oven at another temperature. Leave out steps that are independent.
+"fresh": true only if the result must be used right away and cannot wait (boiled pasta, warm tortillas, dressed salad).`;
+
+  const res = await fetch(API_BASE, {
+    method: "POST",
+    headers: HEADERS(apiKey),
+    body: JSON.stringify({
+      model: "claude-haiku-5-5",
+      max_tokens: 3000,
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
+      messages: [{ role: "user", content: prompt }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Claude API error ${res.status}`);
+  const data = await res.json();
+  logUsage("cook-plan", data);
+  const text = (data?.content as { type: string; text?: string }[] | undefined)?.find((c) => c.type === "text")?.text ?? "";
+  try {
+    return sanitizeFacts(JSON.parse(text.match(/\[[\s\S]*\]/)?.[0] ?? ""), recipe.steps.length);
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 "use client";
 import { motion, AnimatePresence } from "framer-motion";
 import type { CookingStep, ThermomixStep } from "@/types/recipe";
+import { TmIcon } from "@/components/ui/TmIcon";
 
 interface StepDisplayProps {
   step: CookingStep;
@@ -22,16 +23,6 @@ function StatBadge({ label, value }: { label: string; value: string }) {
       <span className="font-serif text-xl font-medium text-ink-900">{value}</span>
       <span className="text-label text-ink-400 uppercase tracking-widest text-[10px]">{label}</span>
     </div>
-  );
-}
-
-function TmIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-sage-500 shrink-0">
-      <path d="M6 4h12l1 4H5L6 4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M5 8c0 6 2 10 7 10s7-4 7-10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M12 8v6M9.5 11h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
   );
 }
 
@@ -67,7 +58,7 @@ function TmSettingsPanel({ tm }: { tm: ThermomixStep }) {
     <div className="flex flex-col items-center gap-3 pb-1">
       {/* Identity */}
       <div className="flex items-center gap-1.5">
-        <TmIcon />
+        <TmIcon className="text-sage-500 shrink-0" />
         <span className="text-label text-sage-600 uppercase tracking-widest text-[11px] font-semibold">
           {tm.label ?? "Thermomix"}
         </span>
@@ -117,7 +108,7 @@ function TmInstructions({ text }: { text: string }) {
         isSettingsLine(sentence) ? (
           // Machine command — sage tint, matches StatBadge identity colour
           <div key={i} className="flex items-center gap-2.5 bg-sage-50 border border-sage-200 rounded-xl px-4 py-3">
-            <TmIcon />
+            <TmIcon className="text-sage-500 shrink-0" />
             <p className="text-sage-700 text-sm font-medium leading-snug">{sentence}</p>
           </div>
         ) : (

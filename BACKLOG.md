@@ -33,7 +33,7 @@
 | F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | ✅ Shipped | 0.45.0 |
 | U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |
-| U-32 | Recipe timeline view — phase bar + ingredient×step matrix | 🔴 Not started | — |
+| U-32 | Cooking strip — when you are busy, what cooks by itself, faster order | ✅ Shipped | 0.46.0 |
 | U-25 | Richer greeting variety — 10–12 per time slot, daily rotation | ✅ Shipped | 0.18.0 |
 | U-29 | Homepage improvements — carousels, empty states, sparse-library | ✅ Shipped | 0.27.0 |
 
@@ -77,11 +77,8 @@ Resumable progress (step + absolute-end-time timer, device-local), shared ingred
 ### ✅ U-31 — Unified Import Input (shipped 0.44.0)
 One box for link or text, a Photo button, no mode pills (the button label says what was detected).
 
-### 🔴 U-32 — Recipe Timeline View
-**What:** A horizontal timeline bar on the recipe detail page (not in cook mode). Collapsed: a single pill row showing main phases (Prep · Cook · Rest) with time durations. Tap/click to expand into a lightweight matrix — ingredients appear as small tags on the left and "enter" the timeline at the step where they're first used. Reveals parallelism: what can happen simultaneously, which ingredients appear late.
-**Why:** Cooked's step list hides dependency structure. The Cooking for Engineers table format (and RecipeTables) shows it clearly — but too dense and engineer-brained for Cooked's warmth. This is the inspired, lighter version: scannable at a glance, warm in aesthetics.
-**Constraints:** Detail page only. Must pass the Wallpaper Test — someone should want to glance at this every cook, not just once. Avoid Gantt-chart feel. AI-structured data (steps with timing) is already stored; matrix mapping (which ingredient enters at which step) requires a new inference pass either at import time or on demand.
-**Decisions needed:** Static collapse/expand vs always-expanded on desktop? Where on the page (above steps, or tab alongside them)? Ingredient tags: show qty or name-only? Generate the matrix via AI on import or parse from step text at render time?
+### ✅ U-32 — Cooking strip (0.46.0)
+One strip by Method and in cook mode; splits only where you work while something cooks. Ingredient matrix dropped (too much space). **Still to do:** check live AI timings on the 12 starters against the hand-written facts, and try it on a real phone.
 
 ### 🔴 F-11 — Collections / Folders
 Group recipes into named collections ("Sunday roasts", "Quick weeknight"). A recipe can belong to multiple collections. "Add to collection" from the recipe ··· menu. Dropbox-synced.
@@ -103,7 +100,6 @@ Supabase Postgres. Server-side querying, multi-user, recipe search at scale. **D
 
 | # | Description | Area | Notes |
 |---|-------------|------|-------|
-| U-32 | Recipe timeline view | Recipe detail | Collapsed phase bar → expandable ingredient×step matrix. See Open features for full spec. |
 
 ---
 

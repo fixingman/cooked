@@ -22,6 +22,8 @@ function memoryStorage() {
   };
 }
 
+const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
+
 describe("step ingredient matching", () => {
   const names = (list: Ingredient[]) => list.map((i) => i.name);
 
@@ -134,40 +136,40 @@ describe("cook session & timers", () => {
     const m = new Map<string, string>();
     const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
     saveSession("r1", { stepIndex: 0, timers: {}, done: ["i2"] }, 1000, store);
-    expect(loadSession("r1", 3, 2000, store)!.done).toEqual(["i2"]);
+    expect(loadSession("r1", seq(3), 2000, store)!.done).toEqual(["i2"]);
     saveSession("r1", { stepIndex: 0, timers: {}, done: [] }, 3000, store);
-    expect(loadSession("r1", 3, 4000, store)).toBeNull();
+    expect(loadSession("r1", seq(3), 4000, store)).toBeNull();
   });
 
   it("saves, loads and clears a session; trivial state is not stored", () => {
     const s = memoryStorage();
     const now = 10_000_000;
     saveSession("r1", { stepIndex: 0, timers: {} }, now, s);
-    expect(loadSession("r1", 5, now, s)).toBeNull();
+    expect(loadSession("r1", seq(5), now, s)).toBeNull();
 
     saveSession("r1", { stepIndex: 3, timers: { s3: startTimer(newTimer(300), now) } }, now, s);
-    const back = loadSession("r1", 5, now + 60_000, s)!;
+    const back = loadSession("r1", seq(5), now + 60_000, s)!;
     expect(back.stepIndex).toBe(3);
     expect(timerRemaining(back.timers.s3, now + 60_000)).toBe(240);
 
     clearSession("r1", s);
-    expect(loadSession("r1", 5, now, s)).toBeNull();
+    expect(loadSession("r1", seq(5), now, s)).toBeNull();
   });
 
   it("drops expired sessions and clamps the step to the recipe length", () => {
     const s = memoryStorage();
     const now = 10_000_000;
     saveSession("r1", { stepIndex: 9, timers: {} }, now, s);
-    expect(loadSession("r1", 4, now, s)!.stepIndex).toBe(3);
-    expect(loadSession("r1", 4, now + SESSION_TTL_MS + 1, s)).toBeNull();
+    expect(loadSession("r1", seq(4), now, s)!.stepIndex).toBe(3);
+    expect(loadSession("r1", seq(4), now + SESSION_TTL_MS + 1, s)).toBeNull();
   });
 
   it("survives corrupt storage and bad timer entries", () => {
     const s = memoryStorage();
     s.setItem(COOK_SESSION_KEY, "{not json");
-    expect(loadSession("r1", 3, 1, s)).toBeNull();
+    expect(loadSession("r1", seq(3), 1, s)).toBeNull();
     s.setItem(COOK_SESSION_KEY, JSON.stringify({ r1: { stepIndex: 1, savedAt: 1, timers: { a: "x", b: { total: 5, endsAt: null, remaining: 5 } } } }));
-    const l = loadSession("r1", 3, 2, s)!;
+    const l = loadSession("r1", seq(3), 2, s)!;
     expect(Object.keys(l.timers)).toEqual(["b"]);
   });
 
@@ -733,5 +735,15 @@ describe("homepage highlight rotation", () => {
     for (const d of [21, 22]) expect(pickFeatured(list.slice(0, 2), [cooked("a")], day(d))!.id).toBe("b");
     expect(pickFeatured(list.slice(0, 1), [cooked("a")], day(21))!.id).toBe("a");
     expect(pickFeatured([], [], day(21))).toBeNull();
+  });
+});
+
+describe("resuming in another order", () => {
+  it("returns to the same step, not the same position", () => {
+    const map = new Map<string, string>();
+    const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+    saveSession("r1", { stepIndex: 1, timers: {}, order: [0, 2, 3, 1] }, 1000, store); // on step 3 as written
+    expect(loadSession("r1", [0, 1, 2, 3], 2000, store)!.stepIndex).toBe(2);
+    expect(loadSession("r1", [0, 2, 3, 1], 2000, store)!.stepIndex).toBe(1);
   });
 });

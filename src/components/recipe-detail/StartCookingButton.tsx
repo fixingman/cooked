@@ -4,28 +4,49 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChefHat } from "lucide-react";
-import { useSettings } from "@/hooks/useSettings";
+import { TmIcon } from "@/components/ui/TmIcon";
+import { cn } from "@/lib/cn";
+import { extraCost, formatSpan, thermomixIsEasier, type PlanView } from "@/lib/cookPlan";
 
 interface StartCookingButtonProps {
   slug: string;
-  thermomixAvailable?: boolean;
   servings?: number;
+  /** The schedules as shown on the page (chosen order included). */
+  standard: PlanView;
+  thermomix?: PlanView;
+  /** Cook in the recipe's own order although a faster one exists. */
+  original: boolean;
 }
 
-const TmIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="shrink-0">
-    <path d="M6 4h12l1 4H5L6 4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M5 8c0 6 2 10 7 10s7-4 7-10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    <path d="M12 8v6M9.5 11h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-  </svg>
-);
+function CookButton({ href, name, time, easier, tm }: { href: string; name: string; time: string; easier: boolean; tm?: boolean }) {
+  const icon = cn("absolute top-1/2 -translate-y-1/2", easier ? "right-[calc(100%+7px)]" : "right-[calc(100%+4px)]");
+  return (
+    <Link href={href} className={cn("basis-0 min-w-0", easier ? "grow-[1.4]" : "grow")}>
+      <motion.div
+        whileTap={{ scale: 0.97 }}
+        className={cn(
+          "w-full min-h-[58px] rounded-2xl px-1 py-2 flex flex-col items-center justify-center gap-0.5 border transition-colors",
+          easier
+            ? "bg-sage-500 border-sage-500 text-white hover:bg-sage-600 shadow-sage-cta"
+            : "bg-parchment-200 border-parchment-400 text-ink-700 hover:bg-parchment-300",
+        )}
+      >
+        {/* The icon hangs beside the name, so name and time stay centred on each other. */}
+        <span className={cn("relative font-bold leading-tight", easier ? "text-[17px]" : "text-[15px]")}>
+          {tm ? <TmIcon size={easier ? 19 : 15} className={icon} /> : <ChefHat size={easier ? 19 : 15} className={icon} />}
+          {name}
+        </span>
+        <span className="text-[13px] min-[360px]:text-sm font-medium leading-tight whitespace-nowrap">{time}</span>
+      </motion.div>
+    </Link>
+  );
+}
 
-export function StartCookingButton({ slug, thermomixAvailable, servings }: StartCookingButtonProps) {
-  const { settings } = useSettings();
-  const showTm = settings.thermomixEnabled && thermomixAvailable;
-  const cookUrl = (thermomix = false) => {
+export function StartCookingButton({ slug, servings, standard, thermomix, original }: StartCookingButtonProps) {
+  const cookUrl = (tm: boolean) => {
     const extra: Record<string, string> = {};
-    if (thermomix) extra.tm = "1";
+    if (tm) extra.tm = "1";
+    if (original) extra.order = "original";
     if (servings !== undefined && Number.isFinite(servings) && servings > 0) {
       extra.servings = String(servings);
     }
@@ -40,6 +61,8 @@ export function StartCookingButton({ slug, thermomixAvailable, servings }: Start
     return () => window.removeEventListener("scroll", check);
   }, []);
 
+  const tmEasier = !!thermomix && thermomixIsEasier(standard, thermomix);
+
   return (
     <AnimatePresence>
       {visible && (
@@ -51,38 +74,23 @@ export function StartCookingButton({ slug, thermomixAvailable, servings }: Start
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           className="sticky bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] md:bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] left-0 right-0 p-4 bg-gradient-to-t from-parchment-100 via-parchment-100/95 to-transparent pt-8 -mx-4 md:-mx-6"
         >
-          {showTm ? (
-            <div className="flex gap-2.5">
-              <Link href={cookUrl()} className="flex-1" title="Start cooking without Thermomix">
-                <motion.div
-                  whileTap={{ scale: 0.97 }}
-                  className="w-full bg-parchment-200 border border-parchment-300 text-ink-700 rounded-2xl py-3.5 px-4 flex items-center justify-center gap-2 font-medium text-sm hover:bg-parchment-300 transition-colors"
-                >
-                  <ChefHat size={17} />
-                  Standard
-                </motion.div>
-              </Link>
-              <Link href={cookUrl(true)} className="flex-[1.6]" title="Start cooking with Thermomix">
-                <motion.div
-                  whileTap={{ scale: 0.97 }}
-                  className="w-full bg-sage-500 text-white rounded-2xl py-3.5 px-4 flex items-center justify-center gap-2 font-semibold text-sm hover:bg-sage-600 transition-colors shadow-sage-cta"
-                >
-                  <TmIcon />
-                  Cook with Thermomix
-                </motion.div>
-              </Link>
-            </div>
-          ) : (
-            <Link href={cookUrl()} className="block" title="Start step-by-step cooking mode">
-              <motion.div
-                whileTap={{ scale: 0.97 }}
-                className="w-full bg-sage-500 text-white rounded-2xl py-4 px-6 flex items-center justify-center gap-3 font-semibold text-base shadow-sage-cta-lg"
-              >
-                <ChefHat size={20} />
-                Start Cooking
-              </motion.div>
-            </Link>
-          )}
+          <div className="flex gap-2.5">
+            <CookButton
+              href={cookUrl(false)}
+              name={thermomix ? "Standard" : "Start Cooking"}
+              time={tmEasier ? extraCost(thermomix, standard) : formatSpan(standard.total)}
+              easier={!tmEasier}
+            />
+            {thermomix && (
+              <CookButton
+                tm
+                href={cookUrl(true)}
+                name="Thermomix"
+                time={tmEasier ? formatSpan(thermomix.total) : extraCost(standard, thermomix)}
+                easier={tmEasier}
+              />
+            )}
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

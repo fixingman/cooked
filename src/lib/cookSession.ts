@@ -18,6 +18,8 @@ export interface CookSession {
   timers: Record<string, CookTimer>;
   /** Ids of ingredients ticked off as gathered. */
   done?: string[];
+  /** Order the steps were cooked in (indexes into the recipe's own list); absent = as written. */
+  order?: number[];
   savedAt: number;
 }
 
@@ -101,18 +103,18 @@ function isTrivial(s: CookSession): boolean {
 
 export function loadSession(
   recipeId: string,
-  stepCount: number,
+  order: number[],
   now: number,
   storage: StorageLike
 ): CookSession | null {
   const s = readMap(storage)[recipeId];
   if (!s || typeof s !== "object" || !Number.isFinite(s.savedAt)) return null;
-  if (now - s.savedAt > SESSION_TTL_MS || stepCount <= 0) return null;
+  if (now - s.savedAt > SESSION_TTL_MS || order.length === 0) return null;
   const timers: Record<string, CookTimer> = {};
   for (const [id, t] of Object.entries(s.timers ?? {})) if (isTimer(t)) timers[id] = t;
-  const stepIndex = Number.isInteger(s.stepIndex)
-    ? Math.min(Math.max(0, s.stepIndex), stepCount - 1)
-    : 0;
+  // Resuming in another order: go to the same step, wherever it now sits.
+  const at = Number.isInteger(s.stepIndex) ? Math.min(Math.max(0, s.stepIndex), order.length - 1) : 0;
+  const stepIndex = Math.max(0, order.indexOf(Array.isArray(s.order) ? s.order[at] : at));
   const done = Array.isArray(s.done) ? s.done.filter((x) => typeof x === "string") : [];
   return { stepIndex, timers, done, savedAt: s.savedAt };
 }

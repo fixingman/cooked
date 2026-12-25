@@ -16,7 +16,7 @@ import { AdjustSheet } from "@/components/recipe-detail/AdjustSheet";
 import { applyAdjustment, restoreOriginal, snapshotFields, type Adjustment, type AdjustPatch } from "@/lib/nutritionAdjust";
 import type { NutrientKey } from "@/types/recipe";
 import type { Substitute } from "@/lib/recipeEnrichment";
-import { InstructionSteps } from "@/components/recipe-detail/InstructionSteps";
+import { MethodSection } from "@/components/recipe-detail/MethodSection";
 import { StartCookingButton } from "@/components/recipe-detail/StartCookingButton";
 import { NutritionPanel } from "@/components/recipe-detail/NutritionPanel";
 import { CookedStatus } from "@/components/recipe-detail/CookedStatus";
@@ -28,6 +28,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useCookingHistory } from "@/hooks/useCookingHistory";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
+import { useAskForPlan, useCookPlan } from "@/hooks/useCookPlan";
+import { thermomixIsEasier } from "@/lib/cookPlan";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useDropboxImage } from "@/hooks/useDropboxImage";
 import { usePantry } from "@/hooks/usePantry";
@@ -171,6 +173,24 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const { addEntry, deleteLastEntry, deleteRecipeHistory } = useCookingHistory();
   const { deleteState, markCooked, unmarkCooked, hasCooked, getState } = useRecipeStates();
   const { settings } = useSettings();
+
+  // Timing strip: one plan per recipe, in up to four versions (standard/Thermomix × original/faster).
+  const plan = useCookPlan(recipe);
+  const tmPair = settings.thermomixEnabled && recipe.thermomixAvailable ? plan.thermomix : null;
+  // Decided once, when the page opens: steps never reorder under someone who is reading them.
+  const [faster, setFaster] = useState(() => plan.known && !plan.prefersOriginal);
+  const [tmView, setTmView] = useState(() => {
+    const pick = (p: typeof plan.standard) => (faster && p.faster) || p.original;
+    return !!tmPair && thermomixIsEasier(pick(plan.standard), pick(tmPair));
+  });
+  const pair = tmView && tmPair ? tmPair : plan.standard;
+  const shownPlan = (p: typeof plan.standard) => (faster && p.faster) || p.original;
+  useAskForPlan(recipe, plan, {
+    enabled: isUserRecipe && settings.aiEnabled,
+    thermomix: !!tmPair,
+    onNew: () => setFaster(false),
+  });
+
   const { servings, scale, increment, decrement } = useServingsScale(recipe.servings);
   const { items: pantryItems, addItem: addToPantry } = usePantry();
   const { addFromRecipe } = useShoppingList();
@@ -246,6 +266,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
       removeRecipe(recipe.id);
       deleteRecipeHistory(recipe.id);
       deleteState(recipe.id);
+      plan.remove();
       router.push("/recipes");
     }, UNDO_DELETE_MS);
   }
@@ -432,10 +453,15 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
         <Divider className="mb-1" />
         {/* Method */}
-        <div className="py-5">
-          <h2 className="font-serif text-lg font-semibold text-ink-900 mb-5">Method</h2>
-          <InstructionSteps steps={recipe.steps} units={settings.units} />
-        </div>
+        <MethodSection
+          steps={recipe.steps}
+          units={settings.units}
+          pair={pair}
+          faster={faster}
+          onFaster={(f) => { setFaster(f); plan.patch({ order: f ? "faster" : "original" }); }}
+          thermomix={tmPair ? tmView : undefined}
+          onThermomix={setTmView}
+        />
 
         {/* Thermomix enrichment pending */}
         {enriching && !recipe.thermomixAvailable && recipe.steps.length > 0 && (
@@ -456,7 +482,13 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
         <CookedStatus recipeId={recipe.id} />
 
         {recipe.steps.length > 0 && (
-          <StartCookingButton slug={recipe.slug} thermomixAvailable={recipe.thermomixAvailable} servings={servings} />
+          <StartCookingButton
+            slug={recipe.slug}
+            servings={servings}
+            standard={shownPlan(plan.standard)}
+            thermomix={tmPair ? shownPlan(tmPair) : undefined}
+            original={!faster}
+          />
         )}
       </div>
 

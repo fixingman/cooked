@@ -51,7 +51,7 @@ export function TimerDoneBanner({
       initial={{ y: -16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: -16, opacity: 0 }}
-      className="absolute top-24 inset-x-4 z-20 mx-auto max-w-md flex items-center gap-3 bg-saffron-500 text-white rounded-2xl px-4 py-3 shadow-card-lg"
+      className="absolute top-40 inset-x-4 z-20 mx-auto max-w-md flex items-center gap-3 bg-saffron-500 text-white rounded-2xl px-4 py-3 shadow-card-lg"
     >
       <BellRing size={18} className="shrink-0" />
       <p className="flex-1 text-sm font-medium">

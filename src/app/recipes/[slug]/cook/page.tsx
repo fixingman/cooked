@@ -59,5 +59,12 @@ export default function CookingPage({ params }: PageProps) {
   const thermomixMode = searchParams.get("tm") === "1" && !!recipe.thermomixAvailable;
   const scale = getServingScale(recipe.servings, Number(searchParams.get("servings")));
 
-  return <CookingShell recipe={recipe} thermomixMode={thermomixMode} scale={scale} />;
+  return (
+    <CookingShell
+      recipe={recipe}
+      thermomixMode={thermomixMode}
+      scale={scale}
+      originalOrder={searchParams.get("order") === "original"}
+    />
+  );
 }

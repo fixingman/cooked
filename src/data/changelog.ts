@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.46.0",
+    date: "2026-12-26",
+    notes: [
+      "See how a dish will go before you start: a strip by the method shows when you're busy, when it cooks by itself, and what fits inside a wait. Tap a block, or slide along it, to light up its steps.",
+      "When another order saves 10 minutes or more, the steps come in that order. Switch to Original for the recipe as written; the app remembers. Needs AI features on, except for the starter recipes.",
+      "Got a Thermomix? The round icon by the method shows that version, and the bigger cook button is the easier way, with what the other one costs you extra.",
+      "The strip is in cook mode too, with how long is left and when your next break is.",
+    ],
+  },
+  {
     version: "0.45.1",
     date: "2026-12-25",
     notes: [

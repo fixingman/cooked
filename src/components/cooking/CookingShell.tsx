@@ -17,9 +17,11 @@ import { hideRepeatedSettings } from "@/lib/stepDisplayText";
 import { StepIngredients } from "./StepIngredients";
 import { useCookingHistory } from "@/hooks/useCookingHistory";
 import { lastNote } from "@/lib/cookNotes";
+import { formatSpan } from "@/lib/cookPlan";
 import { StepNavControls } from "./StepNavControls";
 import { CompletionScreen } from "./CompletionScreen";
-import { StepProgress } from "./StepProgress";
+import { CookStrip } from "./CookStrip";
+import { useCookPlan } from "@/hooks/useCookPlan";
 import { AllIngredientsSheet } from "./AllIngredientsSheet";
 import { RunningTimersStrip, TimerDoneBanner } from "./TimerBanners";
 
@@ -27,15 +29,26 @@ interface CookingShellProps {
   recipe: Recipe;
   thermomixMode?: boolean;
   scale?: number;
+  /** Follow the recipe's own order although a faster one exists. */
+  originalOrder?: boolean;
 }
 
-export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale = 1 }: CookingShellProps) {
+export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale = 1, originalOrder = false }: CookingShellProps) {
   const router = useRouter();
   // Recipes saved before step signals existed get timers/temperatures derived from the text here.
-  const recipe = useMemo(() => ({ ...rawRecipe, steps: withStepsSignals(rawRecipe.steps) }), [rawRecipe]);
+  // The order is fixed when cook mode opens; a sync can't reshuffle a dish that is on the stove.
+  const plan = useCookPlan(rawRecipe);
+  const [view] = useState(() => {
+    const pair = (thermomixMode && plan.thermomix) || plan.standard;
+    return (!originalOrder && !plan.prefersOriginal && pair.faster) || pair.original;
+  });
+  const recipe = useMemo(
+    () => ({ ...rawRecipe, steps: withStepsSignals(view.order.map((i) => rawRecipe.steps[i])) }),
+    [rawRecipe, view],
+  );
   const { settings } = useSettings();
   const units = settings.units;
-  const session = useCookSession(recipe.id, recipe.steps.length);
+  const session = useCookSession(recipe.id, view.order);
   const { history } = useCookingHistory();
   const note = useMemo(() => lastNote(history, recipe.id), [history, recipe.id]);
   const { stepIndex } = session;
@@ -141,12 +154,17 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
     }))
     .filter((c) => c.stepIndex >= 0);
 
-  const timerSteps = new Set(
-    recipe.steps.flatMap((s, i) => {
-      const t = session.timers[s.id];
-      return (t && isRunning(t)) || session.alerts.some((a) => a.stepId === s.id) ? [i] : [];
-    })
-  );
+  // What is cooking by itself while you do this step. A running timer knows better than the plan.
+  const startsAt = view.parts.find((p) => p.step === stepIndex)?.start ?? 0;
+  const meanwhile = view.parts.flatMap((p) => {
+    if (p.kind !== "off" || p.step === stepIndex || p.start > startsAt || p.start + p.minutes <= startsAt) return [];
+    const timer = session.timers[recipe.steps[p.step].id];
+    if (timer && !isRunning(timer) && timer.remaining <= 0) return [];
+    const minutes = timer && isRunning(timer)
+      ? Math.max(1, Math.ceil(timerRemaining(timer, Date.now()) / 60))
+      : p.start + p.minutes - startsAt;
+    return [{ wait: p.wait, minutes }];
+  });
 
   const alert = session.alerts[0];
   const alertStepIndex = alert ? recipe.steps.findIndex((s) => s.id === alert.stepId) : -1;
@@ -173,9 +191,9 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
             </motion.div>
           </button>
           <div className="text-center">
-            <p className="font-serif text-sm font-medium text-ink-900 line-clamp-1 max-w-[180px]">
-              {recipe.title}
-              {thermomixMode && <span className="ml-1.5 text-sage-500 font-sans text-xs">· TM</span>}
+            <p className="font-serif text-sm font-medium text-ink-900 flex items-baseline max-w-[200px] md:max-w-md">
+              <span className="truncate">{recipe.title}</span>
+              {thermomixMode && <span className="ml-1.5 shrink-0 text-sage-600 font-sans text-xs">· TM</span>}
             </p>
           </div>
           <button
@@ -188,7 +206,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
         </div>
       </div>
 
-      <StepProgress total={recipe.steps.length} current={stepIndex} timerSteps={timerSteps} onGo={jumpTo} />
+      {recipe.steps.length > 1 && <CookStrip view={view} current={stepIndex} onGo={jumpTo} />}
 
       <RunningTimersStrip chips={otherRunning} onGo={jumpTo} />
 
@@ -251,6 +269,11 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
 
         {/* Right panel: step instruction */}
         <div className="order-1 md:order-none grow shrink-0 md:flex-1 flex flex-col justify-center md:justify-start p-6 md:p-8">
+          {meanwhile.length > 0 && (
+            <p className="self-center mb-5 text-sm font-medium text-center text-balance text-sage-700 bg-sage-100 rounded-2xl px-3.5 py-1.5">
+              While {meanwhile.map((m) => m.wait).join(" and ")}, about {formatSpan(Math.min(...meanwhile.map((m) => m.minutes)))} left
+            </p>
+          )}
           <div className="md:flex-1 md:overflow-hidden">
             <StepDisplay
               step={step}

@@ -87,6 +87,8 @@ Remove it or replace it with something that earns its place. Do not add a "dismi
 | Conflict resolution | Union-by-id then name-dedup for shopping | Prevents data loss on multi-device; dedup pass cleans up pre-existing duplicates on next sync |
 | AI enrichment timing | Deferred post-save (Thermomix, nutrition, time) | Netlify 30s budget; import must complete; enrichment failure leaves recipe usable |
 | AI model selection | Haiku for numeric/fast tasks; Sonnet for extraction/generation | Cost and latency; Haiku is sufficient for structured output where schema is tight |
+| Cooking strip | One strip, two rows only where work overlaps a wait; Faster order by default, Original one tap away | Shows when you can walk away without a chart to study; the recipe as written is never lost |
+| Easier way to cook | Bigger button = lowest total + hands-on time, near tie goes to Standard | Busy minutes cost more than waiting; no bowl to wash |
 | Concept picker | 4 concepts before full generation | Avoids committing Sonnet budget to a recipe the user might not want; Haiku concepts are cheap |
 | Dietary preferences | Silent always-on filter, not a chip | User stated a preference once; re-stating it per session is friction; chip state is for browsing, not identity |
 | Substitute sheet | Right-panel slide-in, all screen sizes | Consistent with PantryModal; bottom-sheet-on-mobile / modal-on-desktop was two patterns masquerading as one |

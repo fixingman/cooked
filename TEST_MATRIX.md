@@ -101,6 +101,16 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 | Tap targets ≥ 44px | ⚠️ | |
 | Hover-only affordances have a touch path (card actions) | ⚠️ | Principle #9 red flag |
 
+## Cooking strip (0.46.0)
+
+| Check | Status | Notes |
+|-------|--------|-------|
+| Schedules respect what each step needs; one cook, one bowl | ✅ | `cookPlan.test.ts`, all starters |
+| Asked once; AI off = no call; unusable answer not repeated | ✅ | Headless Chrome, mocked reply |
+| Order stays put when the timing arrives; Original remembered | ✅ | Headless Chrome |
+| Phone 320/390 and desktop layout, slide to read | ✅ | Headless Chrome, not a real phone |
+| Quality of live AI timings | ⚠️ | Not run |
+
 ---
 
 ### How to extend coverage

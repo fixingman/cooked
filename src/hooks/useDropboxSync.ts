@@ -68,6 +68,14 @@ export function useDropboxSync<T>({
   const valueRef = useRef<T>(value);
   valueRef.current = value;
 
+  // A background result (import enrichment, cooking times) can arrive after its page is gone. That
+  // instance no longer hears about other changes, so it has to look again before it writes.
+  const goneRef = useRef(false);
+  useEffect(() => {
+    goneRef.current = false;
+    return () => { goneRef.current = true; };
+  }, []);
+
   const [syncing, setSyncing] = useState(false);
   const debounceRef    = useRef<NodeJS.Timeout | null>(null);
   const pendingRef     = useRef<string | null>(null); // value waiting to upload (queued while offline)
@@ -164,6 +172,12 @@ export function useDropboxSync<T>({
       // write to localStorage immediately — before React processes the state
       // update. This prevents data loss when the calling component unmounts
       // (e.g. modal closing) before React runs the setValueState updater.
+      if (goneRef.current) {
+        try {
+          const stored = localStorage.getItem(localStorageKey);
+          if (stored) valueRef.current = JSON.parse(stored) as T;
+        } catch {}
+      }
       const next = typeof updater === "function" ? (updater as (p: T) => T)(valueRef.current) : updater;
       valueRef.current = next;
 
