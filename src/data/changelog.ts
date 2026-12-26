@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.48.0",
+    date: "2026-12-26",
+    notes: [
+      "Is a step's timing wrong? Tap Timing off? under the strip and say whether you're busy or it cooks by itself. Your fix stays with the recipe.",
+      "Settings keeps a list of the timings you corrected, ready to copy. It is saved with your recipes and never sent to anyone.",
+      "Updated a saved recipe and changed your mind? There's now an Undo for a few seconds.",
+      "Pasted text without its link? If you already have a recipe by that name, you can update it instead of saving a second one.",
+    ],
+  },
+  {
     version: "0.47.0",
     date: "2026-12-26",
     notes: [

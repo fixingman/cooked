@@ -1,6 +1,8 @@
 "use client";
 import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, freshFromDraft, mergeEditedFields, planRefresh } from "@/lib/recipeRefresh";
+import { offerUndo } from "@/lib/pendingUndo";
+import { snapshotFields } from "@/lib/nutritionAdjust";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -68,6 +70,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [editDesc, setEditDesc] = useState(seedDraft?.description ?? "");
   const [editMealTimes, setEditMealTimes] = useState<MealTime[]>(seedDraft?.mealTimes ?? []);
   const [saving, setSaving] = useState(false);
+  const [chosenId, setChosenId] = useState<string | null>(null); // same-named recipe picked to be updated
   const [heroImageBase64, setHeroImageBase64] = useState<string | null>(null);
   const [enrichments, setEnrichments] = useState<{ nutritionSource?: "ai" | "json-ld" | "none"; thermomix: boolean; thermomixSuitable?: boolean; translationFailed?: boolean } | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -82,10 +85,15 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const candidate = stage === "review" && !isEditMode && !saving && draft
     ? { ...draft, title: editTitle.trim() || draft.title }
     : null;
-  const duplicateOf = candidate ? updateOf ?? findDuplicate(candidate, recipes) : null;
+  const targetId = updateOf?.id ?? chosenId;
+  const duplicateOf = candidate ? recipes.find(r => r.id === targetId) ?? findDuplicate(candidate, recipes) : null;
   const freshData = duplicateOf && draft ? freshFromDraft(draft, enrichments?.translationFailed) : null;
   const updatePlan = duplicateOf && freshData ? planRefresh(duplicateOf, freshData) : null;
   const sameName = candidate && !duplicateOf ? findSameTitle(candidate, recipes) : null;
+  // Text pasted without its link may still be the saved recipe. Two different links are two recipes.
+  const sameNameFresh = sameName && draft && !generatedDraft && !(draft.sourceUrl && sameName.sourceUrl)
+    ? freshFromDraft(draft, enrichments?.translationFailed) : null;
+  const canUpdateSameName = !!sameName && !!sameNameFresh && planRefresh(sameName, sameNameFresh).kind === "updated";
 
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
@@ -258,7 +266,9 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   /** Bring the saved recipe up to date; name, photo, rating, history and hand edits stay. */
   function handleUpdateSaved() {
     if (!duplicateOf || updatePlan?.kind !== "updated") return;
-    updateRecipe(duplicateOf.id, { ...updatePlan.patch, parserVersion: PARSER_VERSION });
+    const patch = { ...updatePlan.patch, parserVersion: PARSER_VERSION };
+    offerUndo({ recipeId: duplicateOf.id, label: "Recipe updated", before: snapshotFields(duplicateOf, patch) });
+    updateRecipe(duplicateOf.id, patch);
     onClose();
     router.push(recipeHref(duplicateOf.slug));
   }
@@ -452,7 +462,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           <div className="flex items-center gap-2">
             {stage === "review" && !isEditMode && (
               <button
-                onClick={() => { setStage("input"); setDraft(null); setPhotoPreview(null); }}
+                onClick={() => { setStage("input"); setDraft(null); setPhotoPreview(null); setChosenId(null); }}
                 className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-parchment-200 transition-colors -ml-1"
               >
                 <ArrowLeft size={17} className="text-ink-500" />
@@ -476,7 +486,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
             <div role="alert" className="m-5 flex items-start gap-3 bg-amber-100 border border-amber-400 rounded-xl px-4 py-3">
               <AlertTriangle size={20} className="text-amber-600 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-amber-900">Already in your collection</p>
+                <p className="text-sm font-bold text-amber-900">{chosenId ? "Updating your saved recipe" : "Already in your collection"}</p>
                 {updatePlan?.kind === "updated" ? (
                   <>
                     <p className="text-xs text-amber-800 mt-0.5">
@@ -484,6 +494,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     </p>
                     <p className="text-xs font-medium text-amber-900 mt-1.5">{updatePlan.summary.join(" · ")}</p>
                     {updatePlan.kept.length > 0 && <p className="text-xs text-amber-800 mt-0.5">Kept: {updatePlan.kept.join("; ")}</p>}
+                    {chosenId && (
+                      <button onClick={() => setChosenId(null)} className="mt-1.5 text-xs font-medium text-amber-900 underline underline-offset-2">
+                        Save as a separate recipe
+                      </button>
+                    )}
                   </>
                 ) : (
                   <p className="text-xs text-amber-800 mt-0.5">
@@ -498,7 +513,15 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
 
           {sameName && (
             <p className="m-5 text-xs text-ink-500">
-              You already have a recipe called &ldquo;{sameName.title}&rdquo;. This one is different, so you can save both.
+              You already have a recipe called &ldquo;{sameName.title}&rdquo;. {canUpdateSameName ? "This one looks different, so it will be saved separately." : "This one is different, so you can save both."}
+              {canUpdateSameName && (
+                <>
+                  {" "}
+                  <button onClick={() => setChosenId(sameName.id)} className="font-medium text-ink-800 underline underline-offset-2">
+                    Update that one instead
+                  </button>
+                </>
+              )}
             </p>
           )}
 

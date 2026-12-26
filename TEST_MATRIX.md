@@ -32,7 +32,8 @@
 | Refresh — opt-in translate (confirm, one call/recipe, failure leaves recipe unchanged) | unit + browser (translate endpoint intercepted) | ⚠️ (v0.34.0) | Live Claude translation not exercised — check on deployed dev |
 | translateRecipe — length/type validation, token scaling | unit | ✅ (v0.34.0) | |
 | Refresh imported recipes — Settings flow | browser (local fixture page) | ✅ (v0.34.0) | Check → review → Apply; unreachable page left unstamped; photo import ignored. Real third-party sites not exercised (bot walls). |
-| Update a saved recipe from a pasted import (import box + Settings → Refresh) | unit + browser (import mocked) | ✅ (v0.47.0) | Hand edits, name, times, rating, history kept; nothing offered when unchanged or untranslated. Real blocked site not exercised |
+| Update a saved recipe from a pasted import (import box + Settings → Refresh) | unit + browser (import mocked) | ✅ (v0.47.0) | Undo restores the old version; same name without a link can update or save separately (v0.48.0). Hand edits, name, times, rating, history kept; nothing offered when unchanged or untranslated. Real blocked site not exercised |
+| Correct a step timing + log + copy from Settings | unit + browser (AI mocked) | ✅ (v0.48.0) | Survives reopening, a late AI answer and a newer copy from another device (unit); taking it back clears the log. Real two-device sync not exercised |
 | Cook mode — adjusted servings | unit + browser verification | ✅ | v0.32.4: standard and Thermomix entry links, refresh, fractional/doubled amounts, invalid URL fallback, 20→1 reduction, unknown yield. Browser check: `.context/check-cooking-servings.mjs` (local, gitignored). |
 | Mark as cooked + rating + notes | manual | ⚠️ | |
 | Undo mark as cooked | manual | ⚠️ | |

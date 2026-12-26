@@ -8,6 +8,7 @@ import { AnimatePresence } from "framer-motion";
 import { UnitToggle } from "@/components/settings/UnitToggle";
 import { DietaryPreferences } from "@/components/settings/DietaryPreferences";
 import { AIIntegrationToggle } from "@/components/settings/AIIntegrationToggle";
+import { TimingLogSection } from "@/components/settings/TimingLogSection";
 import { ThermomixToggle } from "@/components/settings/ThermomixToggle";
 import { ThermomixEnrichSection } from "@/components/settings/ThermomixEnrichSection";
 import { DropboxConnect } from "@/components/settings/DropboxConnect";
@@ -75,6 +76,7 @@ export default function SettingsPage() {
           enabled={settings.aiEnabled}
           onToggle={() => update({ aiEnabled: !settings.aiEnabled })}
         />
+        <TimingLogSection />
       </Section>
 
       {/* Thermomix — toggle + retroactive enrichment */}

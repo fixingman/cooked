@@ -47,10 +47,18 @@ export interface PlanPair {
 
 export const MIN_SAVING = 10;
 const NEAR_TIE = 5;
-const MAX_ON = 240;
-const MAX_OFF = 72 * 60;
+export const MAX_ON = 240;
+export const MAX_OFF = 72 * 60;
 export const MAX_PLAN_STEPS = 40;
 export const MAX_PLAN_CHARS = 12_000;
+
+/** One press of + or −: single minutes when short, bigger round steps when long. */
+export function nudgeMinutes(n: number, direction: 1 | -1, max: number): number {
+  const near = direction > 0 ? n : n - 1;
+  const by = near < 10 ? 1 : near < 60 ? 5 : near < 180 ? 15 : 60;
+  const next = direction > 0 ? (Math.floor(n / by) + 1) * by : (Math.ceil(n / by) - 1) * by;
+  return Math.min(max, Math.max(1, next));
+}
 
 /** Identifies the step texts a set of facts was worked out from: edited steps need new facts. */
 export function planKey(steps: Pick<CookingStep, "instruction">[]): string {

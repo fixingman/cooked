@@ -7,6 +7,7 @@ import {
 } from "@/lib/cookSession";
 import { matchesQuery, foldText } from "@/lib/recipeSearch";
 import { applyTranslation, carryThermomix, similarity, diffEditedFields, freshFromDraft, isRefreshable, mergeEditedFields, needsRefresh, planRefresh, type FreshRecipeData } from "@/lib/recipeRefresh";
+import { offerUndo, takeUndo } from "@/lib/pendingUndo";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import type { CookingStep, Ingredient, Recipe } from "@/types/recipe";
 
@@ -278,6 +279,15 @@ describe("refresh imported recipes", () => {
     if (out.kind !== "updated") return;
     expect(Object.keys(out.patch).sort()).toEqual(["ingredients", "protein", "steps"]);
     expect(out.summary).toEqual(["Ingredients 1 → 2", "Steps reworded", "Nutrition details"]);
+  });
+
+  it("hands the Undo to the updated recipe's page once, and to no other", () => {
+    offerUndo({ recipeId: "r", label: "Recipe updated", before: { servings: 2 } });
+    expect(takeUndo("r")?.before).toEqual({ servings: 2 });
+    expect(takeUndo("r")).toBeNull();
+    offerUndo({ recipeId: "r", label: "Recipe updated", before: {} });
+    expect(takeUndo("x")).toBeNull();
+    expect(takeUndo("r")).toBeNull();
   });
 
   it("offers no update from an untranslated or incomplete import", () => {

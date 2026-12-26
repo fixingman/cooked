@@ -28,6 +28,7 @@
 | F-17 | Refresh imported recipes — manual re-parse of URL imports after parser changes | ✅ Shipped | 0.34.0 |
 | F-17b | Refresh with AI re-translate — opt-in for non-English imports (confirmed, one AI call per recipe) | ✅ Shipped | 0.34.0 |
 | F-22 | Update a blocked recipe by pasting its text | ✅ Shipped | 0.47.0 |
+| F-23 | Fix a wrong step timing by hand + keep a report | ✅ Shipped | 0.48.0 |
 | U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
 | F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
@@ -59,6 +60,9 @@ Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot wa
 
 ### ✅ F-22 — Update a blocked recipe by pasting (shipped 0.47.0)
 Importing a recipe that is already saved offers "Update the saved recipe" with a summary of the changes. Hand edits, name, photo, rating and cooking history stay. Settings → Refresh has "Paste its text" on pages it couldn't re-read.
+
+### ✅ F-23 — Fix a wrong timing, and keep a report of it (shipped 0.48.0)
+"Timing off?" by the strip: switch a step between busy and cooks by itself, change its minutes. Saved with the recipe and synced. Each correction goes into a log in the user's own Dropbox (`/timing-log.json`); Settings → AI copies it as text to improve the prompt. Nothing is sent automatically. Which steps depend on each other can't be corrected.
 
 ### 🔴 F-16 — Apple home-hub app (curiosity)
 Idea parked by the user (Dec 2026): a kitchen-display companion for an Apple home hub, to be developed further once they own the device. Not urgent. Details to be added by the user. Related: real iOS standalone PWA testing is also waiting on a device.
@@ -134,6 +138,7 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Surface | Decision to revisit | Check |
 |---------|--------------------|-------|
 | Daily line (U-30) | One fixed line a day between Home rows | Day-14: is it still read, or skipped over? Then: more lines, an "Another", or remove. |
+| "Eat at 19:00" (idea, parked Dec 2026) | Pick a time, see when to start (counted back from the total). Not built: the total is already on the page | After cooking with the strip a few times: do you catch yourself counting backwards? If so, build it. |
 | Greeting variety (U-25) | 10–12 greetings per slot, daily rotation — does it still feel fresh, or has it become wallpaper? | Day-14: do the greetings still land, or should they pull in real context (what you cooked, what's in the pantry)? |
 | Homepage carousels (U-29) | "For You" / "Ready to Cook" / meal-time rails — do they surface genuinely useful picks or the same recipes every visit? | Re-check ranking signal quality once the library is larger; watch for the same 3 recipes always topping "For You". |
 | AI suggestion prompt (F-3 / F-14) | Prompt bar + example prompts — do users return to it, or ignore after first try? | Watch usage; if ignored, reconsider placement or whether it earns homepage real estate. |

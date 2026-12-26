@@ -40,6 +40,8 @@ import { formatMinutes } from "@/lib/formatTime";
 import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { Recipe, Ingredient } from "@/types/recipe";
 import { decodeEntities } from "@/lib/htmlEntities";
+import { TimingSheet } from "@/components/recipe-detail/TimingSheet";
+import { takeUndo } from "@/lib/pendingUndo";
 import { DrainLine } from "@/components/ui/DrainLine";
 
 const UNDO_CHANGE_MS = 7000;
@@ -200,18 +202,27 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const [showAddToList, setShowAddToList] = useState(false);
   const [listAdded, setListAdded] = useState(false);
   const [subIngredient, setSubIngredient] = useState<Ingredient | null>(null);
+  const [timingOpen, setTimingOpen] = useState(false);
   const [adjustTarget, setAdjustTarget] = useState<NutrientKey | null>(null);
   // Last change to the recipe (swap, adjustment or restore), so a toast can undo it.
   const [swapUndo, setSwapUndo] = useState<{ label: string; before: AdjustPatch; at: number } | null>(null);
-  const swapTimerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    const undo = takeUndo(initialRecipe.id); // updated from the import review just now
+    if (undo) setSwapUndo({ label: undo.label, before: undo.before, at: Date.now() });
+  }, [initialRecipe.id]);
+
+  useEffect(() => {
+    if (!swapUndo) return;
+    const t = setTimeout(() => setSwapUndo(null), UNDO_CHANGE_MS);
+    return () => clearTimeout(t);
+  }, [swapUndo]);
 
   function changeRecipe(patch: AdjustPatch, label: string) {
     const before = snapshotFields(recipe, patch);
     setRecipe(r => ({ ...r, ...patch }));
     updateRecipe(recipe.id, patch);
     setSwapUndo({ label, before, at: Date.now() });
-    clearTimeout(swapTimerRef.current);
-    swapTimerRef.current = setTimeout(() => setSwapUndo(null), UNDO_CHANGE_MS);
   }
 
   function handleApplySubstitute(sub: Substitute) {
@@ -236,13 +247,10 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
   function handleUndoSwap() {
     if (!swapUndo) return;
-    clearTimeout(swapTimerRef.current);
     setRecipe(r => ({ ...r, ...swapUndo.before }));
     updateRecipe(recipe.id, swapUndo.before);
     setSwapUndo(null);
   }
-
-  useEffect(() => () => clearTimeout(swapTimerRef.current), []);
 
   const cooked = hasCooked(recipe.id);
   const state = getState(recipe.id);
@@ -461,6 +469,8 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
           onFaster={(f) => { setFaster(f); plan.patch({ order: f ? "faster" : "original" }); }}
           thermomix={tmPair ? tmView : undefined}
           onThermomix={setTmView}
+          corrected={plan.fixed}
+          onCorrect={() => { if (!pair.faster) setFaster(false); setTimingOpen(true); }} // a fix may make a faster order possible: offer it, don't jump to it
         />
 
         {/* Thermomix enrichment pending */}
@@ -545,6 +555,10 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
             onClose={() => setAdjustTarget(null)}
           />
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {timingOpen && <TimingSheet recipe={recipe} plan={plan} thermomix={pair === tmPair} onClose={() => setTimingOpen(false)} />}
       </AnimatePresence>
 
       {/* Undo toast for recipe changes */}

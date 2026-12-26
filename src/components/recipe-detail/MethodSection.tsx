@@ -17,6 +17,9 @@ interface Props {
   /** undefined = this recipe has no Thermomix version */
   thermomix?: boolean;
   onThermomix: (on: boolean) => void;
+  /** The times include corrections made by hand. */
+  corrected: boolean;
+  onCorrect: () => void;
 }
 
 function Stat({ value, label, saved }: { value: string; label: string; saved?: boolean }) {
@@ -28,7 +31,7 @@ function Stat({ value, label, saved }: { value: string; label: string; saved?: b
   );
 }
 
-export function MethodSection({ steps, units, pair, faster, onFaster, thermomix, onThermomix }: Props) {
+export function MethodSection({ steps, units, pair, faster, onFaster, thermomix, onThermomix, corrected, onCorrect }: Props) {
   const view = faster && pair.faster ? pair.faster : pair.original;
   const blocks = useMemo(() => segments(view), [view]);
   // A picked block belongs to one version of the strip: another version starts with none.
@@ -109,6 +112,13 @@ export function MethodSection({ steps, units, pair, faster, onFaster, thermomix,
                 ? "Where it splits, do the top part while the bottom one cooks."
                 : blocks.some((b) => b.off.length) ? "Orange is hands-on, green cooks by itself." : "Hands-on all the way."}
           </p>
+          <button
+            type="button"
+            onClick={onCorrect}
+            className="relative text-xs text-ink-500 hover:text-ink-900 underline underline-offset-2 after:absolute after:-inset-2.5"
+          >
+            {corrected ? "Timing corrected by you" : "Timing off?"}
+          </button>
         </div>
       )}
 
