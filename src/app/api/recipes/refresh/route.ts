@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     html = await fetchPage(url);
   } catch (err) {
     const message = friendlyFetchError(err instanceof Error ? err.message : "Network error");
-    // The import advice (paste the page) doesn't work here: a saved recipe would be flagged as a duplicate.
+    // The import wording ("paste the text here") doesn't fit: Settings shows its own "Paste its text" button.
     const error = message.startsWith("This site blocks") ? "This site blocks re-reading, so your copy is unchanged." : message;
     return Response.json({ error, code: "fetch" }, { status: 422 });
   }

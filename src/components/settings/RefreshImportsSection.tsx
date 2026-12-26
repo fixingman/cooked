@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { recipeHref } from "@/lib/recipeLinks";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
@@ -7,6 +8,7 @@ import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useMounted } from "@/hooks/useMounted";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import { applyTranslation, needsRefresh, planRefresh, type FreshRecipeData, type RefreshOutcome } from "@/lib/recipeRefresh";
+import { ImportRecipeModal } from "@/components/recipes/ImportRecipeModal";
 import type { Recipe } from "@/types/recipe";
 
 interface Row {
@@ -27,6 +29,7 @@ export function RefreshImportsSection() {
   const [applied, setApplied] = useState<number | null>(null);
   const [translating, setTranslating] = useState<{ done: number; total: number } | null>(null);
   const [confirmTranslate, setConfirmTranslate] = useState(false);
+  const [pasteFor, setPasteFor] = useState<Recipe | null>(null);
   const cancelRef = useRef(false);
   const mounted = useMounted(); // recipes live in localStorage — nothing to render on the server
 
@@ -255,6 +258,14 @@ export function RefreshImportsSection() {
                           </a>
                         </>
                       )}
+                      {outcome.kind === "failed" && (
+                        <>
+                          {" · "}
+                          <button onClick={() => setPasteFor(recipe)} className="whitespace-nowrap text-ink-600 underline underline-offset-2">
+                            Paste its text
+                          </button>
+                        </>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -274,6 +285,10 @@ export function RefreshImportsSection() {
             <button onClick={() => setRows(null)} className="text-xs text-ink-500 px-2">Close</button>
           </div>
         </div>
+      )}
+      {pasteFor && createPortal(
+        <ImportRecipeModal updateOf={pasteFor} initialPasteUrl={pasteFor.sourceUrl} onClose={() => setPasteFor(null)} />,
+        document.body,
       )}
     </div>
   );

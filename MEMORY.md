@@ -39,7 +39,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/recipes/enrich-thermomix` | Route | Post-save Thermomix step generation |
 | `/api/recipes/estimate-nutrition` | Route | Deferred macro estimation (Haiku) |
 | `/api/recipes/estimate-times` | Route | Deferred prep/cook time split (Haiku) |
-| `/api/recipes/refresh` | Route | Settings "Refresh imported recipes": fetch + JSON-LD parse only (no AI); see `lib/recipeRefresh.ts`, `lib/parserVersion.ts` (bump on parser changes), `lib/fetchPage.ts` (shared fetch layer) |
+| `/api/recipes/refresh` | Route | Settings "Refresh imported recipes": fetch + JSON-LD parse only (no AI); see `lib/recipeRefresh.ts`, `lib/parserVersion.ts` (bump on parser changes), `lib/fetchPage.ts` (shared fetch layer). The import review reuses `planRefresh` via `freshFromDraft` to update a duplicate |
 | `/api/recipes/ingredient-substitutes` | Route | AI substitution suggestions (Haiku). Tapping one applies it to the recipe (`lib/ingredientSwap.ts` → `Ingredient.substitution`, marks `editedFields`, Undo toast) |
 | `/api/recipes/refresh-image` | Route | Manual image refresh — HF upscale + Unsplash fallback |
 | `/api/recipes/search-images` | Route | Unsplash search for image picker |

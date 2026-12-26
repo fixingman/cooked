@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.47.0",
+    date: "2026-12-26",
+    notes: [
+      "Importing a recipe you already have can now update the saved one: paste its text and choose Update the saved recipe. Your name for it, photo, rating, cooking history and hand edits stay.",
+      "When Settings can't re-read a recipe's page, you can paste the text right there.",
+    ],
+  },
+  {
     version: "0.46.1",
     date: "2026-12-26",
     notes: [

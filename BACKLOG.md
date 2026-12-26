@@ -27,7 +27,7 @@
 | F-16 | Apple home-hub app — kitchen display companion (curiosity, not urgent) | 🔴 Not started | — |
 | F-17 | Refresh imported recipes — manual re-parse of URL imports after parser changes | ✅ Shipped | 0.34.0 |
 | F-17b | Refresh with AI re-translate — opt-in for non-English imports (confirmed, one AI call per recipe) | ✅ Shipped | 0.34.0 |
-| F-22 | Update a blocked recipe by pasting its text (needs explaining to the user first) | 🔴 Not started | — |
+| F-22 | Update a blocked recipe by pasting its text | ✅ Shipped | 0.47.0 |
 | U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
 | F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
@@ -57,10 +57,8 @@ User recipes are client-rendered from localStorage, so `/recipe?slug=…` and `/
 ### 🔴 F-21 — Browser-side capture for blocked sites
 Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot walls is not attempted; the honest message + Paste tab exist. A legitimate fix is capturing the page from the user's own browser (extension or share target). The bookmarklet approach failed on Dia/Chromium (see 0.20.31).
 
-### 🔴 F-22 — Update a blocked recipe by pasting
-**Problem:** Settings → Refresh re-reads a saved recipe from its page, so parser fixes reach old imports. Sites that block our server (Food Network, Dotdash) can't be re-read, and pasting the recipe's text into the import box is stopped as a duplicate. Those recipes can't be updated without deleting them first.
-**Idea:** on a duplicate, offer "Update the saved recipe" next to "View recipe". Keeps hand edits, rating and cooking history.
-**Status:** user wants to understand it better before deciding (Dec 2026). Walk through an example first; don't build yet.
+### ✅ F-22 — Update a blocked recipe by pasting (shipped 0.47.0)
+Importing a recipe that is already saved offers "Update the saved recipe" with a summary of the changes. Hand edits, name, photo, rating and cooking history stay. Settings → Refresh has "Paste its text" on pages it couldn't re-read.
 
 ### 🔴 F-16 — Apple home-hub app (curiosity)
 Idea parked by the user (Dec 2026): a kitchen-display companion for an Apple home hub, to be developed further once they own the device. Not urgent. Details to be added by the user. Related: real iOS standalone PWA testing is also waiting on a device.

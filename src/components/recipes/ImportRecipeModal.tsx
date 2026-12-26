@@ -1,6 +1,7 @@
 "use client";
 import { recipeHref } from "@/lib/recipeLinks";
-import { diffEditedFields, mergeEditedFields } from "@/lib/recipeRefresh";
+import { diffEditedFields, freshFromDraft, mergeEditedFields, planRefresh } from "@/lib/recipeRefresh";
+import { PARSER_VERSION } from "@/lib/parserVersion";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Link2, Loader2, Check, AlertCircle, AlertTriangle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, } from "lucide-react";
@@ -38,9 +39,11 @@ interface ImportRecipeModalProps {
   initialPasteUrl?: string;
   initialPasteText?: string;
   autoImport?: boolean;
+  /** Saved recipe this import is meant to update (Settings → Refresh, for pages that can't be re-read). */
+  updateOf?: Recipe;
 }
 
-export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport }: ImportRecipeModalProps) {
+export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport, updateOf }: ImportRecipeModalProps) {
   const router = useRouter();
   const { recipes, addRecipe, updateRecipe } = useUserRecipes();
   const { status: dropboxStatus, getValidAccessToken } = useDropboxAuth();
@@ -79,7 +82,9 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const candidate = stage === "review" && !isEditMode && !saving && draft
     ? { ...draft, title: editTitle.trim() || draft.title }
     : null;
-  const duplicateOf = candidate ? findDuplicate(candidate, recipes) : null;
+  const duplicateOf = candidate ? updateOf ?? findDuplicate(candidate, recipes) : null;
+  const freshData = duplicateOf && draft ? freshFromDraft(draft, enrichments?.translationFailed) : null;
+  const updatePlan = duplicateOf && freshData ? planRefresh(duplicateOf, freshData) : null;
   const sameName = candidate && !duplicateOf ? findSameTitle(candidate, recipes) : null;
 
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
@@ -248,6 +253,14 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     setEditMealTimes(prev =>
       prev.includes(mt) ? prev.filter(m => m !== mt) : [...prev, mt]
     );
+  }
+
+  /** Bring the saved recipe up to date; name, photo, rating, history and hand edits stay. */
+  function handleUpdateSaved() {
+    if (!duplicateOf || updatePlan?.kind !== "updated") return;
+    updateRecipe(duplicateOf.id, { ...updatePlan.patch, parserVersion: PARSER_VERSION });
+    onClose();
+    router.push(recipeHref(duplicateOf.slug));
   }
 
   async function handleSave() {
@@ -464,7 +477,21 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
               <AlertTriangle size={20} className="text-amber-600 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-amber-900">Already in your collection</p>
-                <p className="text-xs text-amber-800 mt-0.5">&ldquo;{duplicateOf.title}&rdquo; was added before, so this one won&rsquo;t be saved again.</p>
+                {updatePlan?.kind === "updated" ? (
+                  <>
+                    <p className="text-xs text-amber-800 mt-0.5">
+                      You can update &ldquo;{duplicateOf.title}&rdquo; with this version. Its name, photo, rating and cooking history stay.
+                    </p>
+                    <p className="text-xs font-medium text-amber-900 mt-1.5">{updatePlan.summary.join(" · ")}</p>
+                    {updatePlan.kept.length > 0 && <p className="text-xs text-amber-800 mt-0.5">Kept: {updatePlan.kept.join("; ")}</p>}
+                  </>
+                ) : (
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    {updatePlan?.kind === "current"
+                      ? <>&ldquo;{duplicateOf.title}&rdquo; has nothing to update{updatePlan.kept.length > 0 ? `. Kept: ${updatePlan.kept.join("; ")}` : ""}.</>
+                      : <>&ldquo;{duplicateOf.title}&rdquo; was added before, so this one won&rsquo;t be saved again.</>}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -791,12 +818,21 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
               <div className="flex gap-3">
                 <motion.button
                   whileTap={{ scale: 0.95 }}
-                  onClick={onClose}
+                  onClick={() => { onClose(); if (duplicateOf && updatePlan?.kind === "updated") router.push(recipeHref(duplicateOf.slug)); }}
                   className="flex-1 py-3 bg-parchment-200 text-ink-700 rounded-xl text-sm font-medium hover:bg-parchment-300 transition-colors"
                 >
-                  {duplicateOf ? "Close" : "Cancel"}
+                  {updatePlan?.kind === "updated" ? "View recipe" : duplicateOf ? "Close" : "Cancel"}
                 </motion.button>
-                {duplicateOf ? (
+                {updatePlan?.kind === "updated" ? (
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleUpdateSaved}
+                    className="flex-[2] py-3 bg-sage-500 text-white rounded-xl text-sm font-medium hover:bg-sage-600 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Check size={15} />
+                    Update the saved recipe
+                  </motion.button>
+                ) : duplicateOf ? (
                   <motion.button
                     whileTap={{ scale: 0.95 }}
                     onClick={() => { onClose(); router.push(recipeHref(duplicateOf.slug)); }}

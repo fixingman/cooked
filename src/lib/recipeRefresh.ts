@@ -119,6 +119,28 @@ export type RefreshOutcome =
   | { kind: "current"; kept: string[] }
   | { kind: "skipped"; reason: string };
 
+/**
+ * A freshly imported draft (pasted text, photo, link) as refresh data for the recipe already saved.
+ * Null when it isn't good enough to replace anything: untranslated, or missing ingredients/steps.
+ */
+export function freshFromDraft(draft: Recipe, translationFailed = false): FreshRecipeData | null {
+  if (translationFailed || draft.ingredients.length === 0 || draft.steps.length === 0) return null;
+  return {
+    ingredients: draft.ingredients,
+    steps: draft.steps,
+    servings: draft.servings,
+    prepTimeMinutes: draft.prepTimeMinutes,
+    cookTimeMinutes: draft.cookTimeMinutes,
+    totalTimeMinutes: draft.totalTimeMinutes,
+    hasTimes: false, // an import fills in missing times with a guess, which must not replace saved ones
+    nutrition: Object.fromEntries(NUTRITION_KEYS.map((k) => [k, draft[k]])),
+    nonEnglish: false, // imports are translated already
+  };
+}
+
+const countChange = (label: string, before: number, after: number) =>
+  before === after ? `${label} reworded` : `${label} ${before} → ${after}`;
+
 /** Decide what a refresh would change for one recipe. Never overwrites user-edited fields. */
 export function planRefresh(recipe: Recipe, fresh: FreshRecipeData): RefreshOutcome {
   // All or nothing: a half-refreshed recipe (new servings, old ingredients) is worse than an
@@ -139,7 +161,7 @@ export function planRefresh(recipe: Recipe, fresh: FreshRecipeData): RefreshOutc
   if (edited.has("ingredients")) kept.push("ingredients (edited by you)");
   else if (!sameIngredients(recipe.ingredients, fresh.ingredients)) {
     patch.ingredients = fresh.ingredients;
-    summary.push(`Ingredients ${recipe.ingredients.length} → ${fresh.ingredients.length}`);
+    summary.push(countChange("Ingredients", recipe.ingredients.length, fresh.ingredients.length));
   }
 
   // Steps — keep Thermomix settings on steps whose wording is unchanged
@@ -158,12 +180,12 @@ export function planRefresh(recipe: Recipe, fresh: FreshRecipeData): RefreshOutc
       );
     }
     patch.steps = steps;
-    summary.push(`Steps ${recipe.steps.length} → ${fresh.steps.length}`);
+    summary.push(countChange("Steps", recipe.steps.length, fresh.steps.length));
   }
 
-  // Servings
+  // Servings — tied to the amounts, so they stay when the ingredients do
   if (edited.has("servings")) kept.push("servings (edited by you)");
-  else if (fresh.servings > 0 && fresh.servings !== recipe.servings) {
+  else if (!edited.has("ingredients") && fresh.servings > 0 && fresh.servings !== recipe.servings) {
     patch.servings = fresh.servings;
     summary.push(`Servings ${recipe.servings} → ${fresh.servings}`);
   }

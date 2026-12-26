@@ -6,7 +6,7 @@ import {
   saveSession, settleTimers, startTimer, stepTimerSeconds, timerRemaining,
 } from "@/lib/cookSession";
 import { matchesQuery, foldText } from "@/lib/recipeSearch";
-import { applyTranslation, carryThermomix, similarity, diffEditedFields, isRefreshable, mergeEditedFields, needsRefresh, planRefresh, type FreshRecipeData } from "@/lib/recipeRefresh";
+import { applyTranslation, carryThermomix, similarity, diffEditedFields, freshFromDraft, isRefreshable, mergeEditedFields, needsRefresh, planRefresh, type FreshRecipeData } from "@/lib/recipeRefresh";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import type { CookingStep, Ingredient, Recipe } from "@/types/recipe";
 
@@ -259,6 +259,31 @@ describe("refresh imported recipes", () => {
     expect(out.patch.servings).toBeUndefined();
     expect(out.patch.steps).toHaveLength(1);
     expect(out.kept.join(" ")).toMatch(/ingredients.*edited/);
+  });
+
+  it("keeps the servings when the ingredients are the user's own", () => {
+    const out = planRefresh(base({ editedFields: ["ingredients"], servings: 2 }), fresh({ servings: 8 }));
+    expect(out.kind).toBe("current");
+  });
+
+  it("updates a saved recipe from a pasted import without touching anything else (F-22)", () => {
+    const saved = base({ ingredients: [ing("1", "flour", 100, "g")], prepTimeMinutes: 15, calories: 400 });
+    const draft = base({
+      id: "other", title: "Another name", prepTimeMinutes: 0, cookTimeMinutes: 30, calories: 999, protein: 12,
+      ingredients: [ing("1", "flour", 200, "g"), ing("2", "salt", 1, "tsp")],
+      steps: [{ id: "a", order: 1, shortLabel: "a", instruction: "Bake." }],
+    });
+    const out = planRefresh(saved, freshFromDraft(draft)!);
+    expect(out.kind).toBe("updated");
+    if (out.kind !== "updated") return;
+    expect(Object.keys(out.patch).sort()).toEqual(["ingredients", "protein", "steps"]);
+    expect(out.summary).toEqual(["Ingredients 1 → 2", "Steps reworded", "Nutrition details"]);
+  });
+
+  it("offers no update from an untranslated or incomplete import", () => {
+    expect(freshFromDraft(base(), true)).toBeNull();
+    expect(freshFromDraft(base({ steps: [] }))).toBeNull();
+    expect(freshFromDraft(base({ ingredients: [] }))).toBeNull();
   });
 
   it("keeps Thermomix settings only on steps whose wording is unchanged", () => {
