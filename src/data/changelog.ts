@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.46.1",
+    date: "2026-12-26",
+    notes: [
+      "Home and Settings no longer redraw themselves right after opening when you have items in your pantry or a diet set.",
+    ],
+  },
+  {
     version: "0.46.0",
     date: "2026-12-26",
     notes: [

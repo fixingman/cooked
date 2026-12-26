@@ -18,6 +18,7 @@ import { WhatsNew } from "@/components/settings/WhatsNew";
 import { changelog } from "@/data/changelog";
 import { useSettings } from "@/hooks/useSettings";
 import { usePantry } from "@/hooks/usePantry";
+import { DEFAULT_SETTINGS } from "@/types/settings";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -31,10 +32,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function SettingsPage() {
-  const { settings, update, toggleDietary } = useSettings();
-  const { items: pantryItems } = usePantry();
+  const { settings: saved, update, toggleDietary } = useSettings();
+  const { items } = usePantry();
   const [pantryOpen, setPantryOpen] = useState(false);
+  // Saved values are read from localStorage, which the server cannot know: until mounted, show what
+  // the server showed. Otherwise React redraws the page or keeps a switch in the wrong state (BUG-021).
   const mounted = useMounted();
+  const settings = mounted ? saved : DEFAULT_SETTINGS;
+  const pantryItems = mounted ? items : [];
 
   return (
     <div className="px-4 py-6 md:px-8 max-w-lg mx-auto">
@@ -58,8 +63,7 @@ export default function SettingsPage() {
           <DietaryPreferences
               selected={settings.dietaryPreferences}
               onToggle={toggleDietary}
-              // read from localStorage, so only after mount: the server cannot know it
-              goal={mounted ? asGoal(settings.goal) : undefined}
+              goal={asGoal(settings.goal)}
               onGoal={(goal) => update({ goal })}
             />
         </div>

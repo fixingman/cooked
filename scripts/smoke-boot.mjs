@@ -135,6 +135,30 @@ async function main() {
     await page.goto(`${BASE}/settings`, { waitUntil: "networkidle2", timeout: 30_000 });
     await page.waitForSelector("h1", { timeout: 15_000 });
     console.log("✓ Settings page rendered");
+
+    // 4. The same pages for someone who has used the app: an empty profile hides mismatches that
+    // only appear once there is saved data to show (BUG-021).
+    await page.evaluate(() => {
+      const now = new Date().toISOString();
+      const id = "starter-tikka-masala";
+      const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+      save("cooked-pantry", [{ id: "p1", name: "Butter", low: true, addedAt: now }, { id: "p2", name: "Rice", low: false, addedAt: now }]);
+      save("cooked-shopping-list", [{ id: "s1", name: "Butter", sources: [], checked: false, addedAt: now, fromPantry: true }]);
+      save("cooked-history", [{ id: now, recipeId: id, cookedAt: now, rating: 4, notes: "More lime" }]);
+      save("cooked-recipe-states", [{ id, recipeId: id, wantToCook: true, cookedAt: [now], rating: 4 }]);
+      save("cooked-favourites", [{ id }]);
+      save("cooked-cook-plans", [{ id, order: "original" }]);
+      save("cooked-settings", { units: "imperial", dietaryPreferences: ["vegetarian"], goal: "high-protein", favoriteMealTimes: [], aiEnabled: true, thermomixEnabled: true, darkMode: false });
+    });
+    const slug = "user-starter-tikka-masala";
+    for (const path of ["/", "/recipes", "/shopping", "/settings", `/recipe?slug=${slug}`, `/recipe/cook?slug=${slug}`]) {
+      const before = warnings.length;
+      await page.goto(`${BASE}${path}`, { waitUntil: "networkidle2", timeout: 30_000 });
+      if (warnings.length > before) console.error(`✖ React hydration warning on ${path} with saved data`);
+      const crashed = await page.evaluate(() => document.body.innerText.includes("Something went wrong"));
+      if (crashed) throw new Error(`${path} crashed with saved data`);
+    }
+    console.log("✓ Pages rendered with saved data");
   } finally {
     await browser.close();
     if (server) server.kill("SIGTERM");

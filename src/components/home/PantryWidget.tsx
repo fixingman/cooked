@@ -2,13 +2,15 @@
 import { AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { useMounted } from "@/hooks/useMounted";
 import { usePantry } from "@/hooks/usePantry";
 
 export function PantryWidget() {
   const { items } = usePantry();
+  const mounted = useMounted();
 
   const lowItems = items.filter(i => i.low);
-  if (lowItems.length === 0) return null;
+  if (!mounted || lowItems.length === 0) return null;
 
   // Low items are auto-added to the shopping list, so the widget routes there.
   return (

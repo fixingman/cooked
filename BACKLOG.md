@@ -78,7 +78,7 @@ Resumable progress (step + absolute-end-time timer, device-local), shared ingred
 One box for link or text, a Photo button, no mode pills (the button label says what was detected).
 
 ### ✅ U-32 — Cooking strip (0.46.0)
-One strip by Method and in cook mode; splits only where you work while something cooks. Ingredient matrix dropped (too much space). **Still to do:** check live AI timings on the 12 starters against the hand-written facts, and try it on a real phone.
+One strip by Method and in cook mode; splits only where you work while something cooks. Ingredient matrix dropped (too much space). Live AI timings checked on the 12 starters (0.46.1). **Still to do:** try it on a real phone, and on imported recipes.
 
 ### 🔴 F-11 — Collections / Folders
 Group recipes into named collections ("Sunday roasts", "Quick weeknight"). A recipe can belong to multiple collections. "Add to collection" from the recipe ··· menu. Dropbox-synced.
