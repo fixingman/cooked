@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, Heart, Link2, Check, MoreVertical, Pencil, Trash2, Bookmark, ImagePlus } from "lucide-react";
+import { ChevronLeft, Heart, Link2, MoreVertical, Pencil, Trash2, Bookmark, ImagePlus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
@@ -7,6 +7,7 @@ import { FoodImage } from "@/components/ui/FoodImage";
 import type { Recipe } from "@/types/recipe";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
+import { makeRecipeShareLink, recipeForSharing, sharedRecipeText } from "@/lib/recipeShare";
 import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeHeroProps {
@@ -23,7 +24,11 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
   const saved = isFavourite(recipe.id);
   const bookmarked = isWantToCook(recipe.id);
   const cooked = hasCooked(recipe.id);
-  const [copied, setCopied] = useState(false);
+  const shareDialog = useRef<HTMLDialogElement>(null);
+  const shareField = useRef<HTMLTextAreaElement>(null);
+  const shareRequest = useRef(0);
+  const [shareContent, setShareContent] = useState<{ value: string; link: boolean } | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -54,12 +59,32 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
     }
   }
 
-  function share() {
-    navigator.clipboard.writeText(window.location.href).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      showToast("Link copied");
-    });
+  async function share() {
+    const dialog = shareDialog.current;
+    if (!dialog || dialog.open) return;
+    const request = ++shareRequest.current;
+    const snapshot = recipeForSharing(recipe);
+    setShareContent(null);
+    setCopyStatus("");
+    dialog.showModal();
+    const link = await makeRecipeShareLink(snapshot, window.location.origin);
+    if (request === shareRequest.current && dialog.open) {
+      setShareContent({ value: link ?? sharedRecipeText(snapshot), link: link !== null });
+    }
+  }
+
+  async function copyShare() {
+    if (!shareContent) return;
+    const request = shareRequest.current;
+    let message: string;
+    try {
+      await navigator.clipboard.writeText(shareContent.value);
+      message = shareContent.link ? "Link copied" : "Recipe copied";
+    } catch {
+      shareField.current?.select();
+      message = "Copy the selected text to share it.";
+    }
+    if (request === shareRequest.current) setCopyStatus(message);
   }
 
   return (
@@ -131,18 +156,15 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
               )}
             </div>
           )}
-          {/* Copy link */}
+          {/* Share recipe */}
           <motion.button
             whileTap={{ scale: 0.85 }}
             onClick={share}
             className="w-10 h-10 bg-parchment-100/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-card"
-            aria-label="Copy link to recipe"
-            title="Copy link"
+            aria-label="Share recipe"
+            title="Share recipe"
           >
-            {copied
-              ? <Check size={17} className="text-sage-600" />
-              : <Link2 size={17} className="text-ink-700" />
-            }
+            <Link2 size={17} className="text-ink-700" />
           </motion.button>
           {/* Cook for later */}
           <motion.button
@@ -180,6 +202,37 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
           </motion.button>
         </div>
       </div>
+
+      <dialog ref={shareDialog} aria-labelledby="share-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-parchment-100 p-5 text-ink-900 backdrop:bg-black/40">
+        <h2 id="share-title" className="font-display text-xl font-semibold">Share recipe</h2>
+        {shareContent ? (
+          <>
+            <p className="mt-2 text-sm text-ink-600">
+              {shareContent.link
+                ? "Anyone with the link can read this copy of the recipe without an account."
+                : "Send this recipe as text."}
+            </p>
+            <textarea
+              ref={shareField}
+              readOnly
+              aria-label={shareContent.link ? "Recipe link" : "Recipe text"}
+              rows={shareContent.link ? 2 : 5}
+              value={shareContent.value}
+              onFocus={event => event.currentTarget.select()}
+              className="mt-4 w-full rounded-lg border border-parchment-300 bg-parchment-50 p-2 text-sm"
+            />
+            <p role="status" className="min-h-5 text-sm">{copyStatus}</p>
+          </>
+        ) : <p role="status" className="mt-2">Preparing recipe…</p>}
+        <div className="mt-3 flex justify-end gap-3">
+          <button type="button" className="px-3 py-2" onClick={() => shareDialog.current?.close()}>Close</button>
+          {shareContent && (
+            <button type="button" onClick={copyShare} className="rounded-lg bg-saffron-500 px-3 py-2 font-semibold text-ink-900">
+              {shareContent.link ? "Copy link" : "Copy recipe"}
+            </button>
+          )}
+        </div>
+      </dialog>
 
       {/* Toast feedback */}
       <AnimatePresence>

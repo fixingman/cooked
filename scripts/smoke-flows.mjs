@@ -77,6 +77,39 @@ const connect = (page) => page.evaluate(() => {
 });
 
 const CHECKS = {
+  "a shared recipe opens for a recipient with no library": async (page, base) => {
+    await pretendDropbox(page);
+    await page.goto(`${base}/recipes`, { waitUntil: "load" });
+    await page.waitForSelector("main a[href^='/recipe?']");
+    await page.goto(`${base}/recipe?slug=${STARTER}`, { waitUntil: "load" });
+    await page.waitForSelector("button[aria-label='Share recipe']");
+    const title = await page.$eval("h1", el => el.textContent.trim());
+    await tap(page, "button[aria-label='Share recipe']");
+    const field = "dialog[open] textarea[aria-label='Recipe link']";
+    await page.waitForSelector(field);
+    const url = await page.$eval(field, el => el.value);
+
+    const context = await page.browser().createBrowserContext();
+    try {
+      const guest = await context.newPage();
+      await guest.goto(url, { waitUntil: "load" });
+      await guest.waitForSelector("article h1");
+      const content = await guest.evaluate(() => ({
+        title: document.querySelector("article h1").textContent.trim(),
+        ingredients: document.querySelectorAll("article ul li").length,
+        steps: document.querySelectorAll("article ol li").length,
+        library: localStorage.getItem("cooked-user-recipes"),
+      }));
+      if (content.title !== title || !content.ingredients || !content.steps || content.library) {
+        return "shared recipe didn't render independently of the library";
+      }
+      await guest.goto(`${base}/share/recipe#recipe-v1=broken`, { waitUntil: "load" });
+      await guest.waitForFunction(() => document.querySelector("h1")?.textContent === "Recipe link unavailable");
+    } finally {
+      await context.close();
+    }
+  },
+
   "going back quickly stays on the page you went back to": async (page, base) => {
     await page.goto(`${base}/recipes`, { waitUntil: "networkidle2" });
     const loads = countLoads(page);

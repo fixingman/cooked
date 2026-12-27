@@ -9,6 +9,11 @@ import { useScrollPosition } from "@/hooks/useScrollPosition";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/share/recipe") return <>{children}</>;
+  return <LibraryShell pathname={pathname}>{children}</LibraryShell>;
+}
+
+function LibraryShell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
   useScrollPosition(pathname);
   useOfflineWarmup(); // BUG-016: cache every saved recipe's pages for offline use
   useOfflineLinks(); // BUG-018: link taps while offline use a normal page load

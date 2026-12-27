@@ -67,7 +67,7 @@ export function ContinueCooking() {
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <h4 className="font-serif text-sm font-medium text-ink-900 line-clamp-2 group-hover:text-saffron-600 transition-colors">
+                <h4 className="font-serif text-sm font-medium text-ink-900 line-clamp-2 mouse:group-hover:text-saffron-600 transition-colors">
                   {recipe!.title}
                 </h4>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
@@ -75,7 +75,7 @@ export function ContinueCooking() {
                     <Clock size={10} />
                     {formatMinutes(recipe!.totalTimeMinutes)}
                   </span>
-                  <Badge label={recipe!.difficulty} variant="difficulty" className="text-[10px] px-1.5 py-px" />
+                  <Badge label={recipe!.difficulty} variant="difficulty" small />
                   {rating && (
                     <span className="flex items-center gap-0.5 text-saffron-500" aria-label={`${rating} stars`}>
                       {Array.from({ length: rating }).map((_, j) => (

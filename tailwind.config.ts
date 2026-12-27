@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   content: [
@@ -114,7 +115,10 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Phones keep :hover after a tap. `mouse:group-hover:…` only applies where there is a real pointer.
+    plugin(({ addVariant }) => addVariant("mouse", "@media (hover: hover) and (pointer: fine)")),
+  ],
 };
 
 export default config;

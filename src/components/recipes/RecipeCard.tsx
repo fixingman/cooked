@@ -20,7 +20,8 @@ interface RecipeCardProps {
   onAddToShopping?: (recipe: Recipe) => number;
 }
 
-// Hover affordance: add the recipe's not-in-pantry ingredients to the shopping list.
+// Hover affordance: add the recipe's not-in-pantry ingredients to the shopping list. Not on touch screens,
+// where it would be an invisible button; the recipe page has the same action.
 function AddToShoppingButton({
   recipe,
   onAddToShopping,
@@ -72,7 +73,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
         transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >
         <Link href={recipeHref(recipe.slug)}>
-          <div className="flex gap-4 p-4 bg-parchment-200 rounded-card border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 group">
+          <div className="flex gap-4 p-4 bg-parchment-200 rounded-card border border-parchment-300 mouse:hover:shadow-card-lg transition-shadow duration-300 group">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0">
               <FoodImage
                 src={recipe.heroImageUrl}
@@ -85,7 +86,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-serif font-medium text-ink-900 leading-snug text-base group-hover:text-saffron-600 transition-colors duration-200 line-clamp-1">
+                <h3 className="font-serif font-medium text-ink-900 leading-snug text-base mouse:group-hover:text-saffron-600 transition-colors duration-200 line-clamp-1">
                   {decodeEntities(recipe.title)}
                 </h3>
                 <RecipeRating rating={recipe.rating} size={12} valueClassName="font-medium" className="shrink-0" />
@@ -102,7 +103,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
                 )}
               </div>
             </div>
-            <div className="self-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 shrink-0">
+            <div className="hidden mouse:block self-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 shrink-0">
               <AddToShoppingButton recipe={recipe} onAddToShopping={onAddToShopping} />
             </div>
           </div>
@@ -120,7 +121,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
       className="h-full"
     >
       <Link href={recipeHref(recipe.slug)} className="h-full block">
-        <div className="group bg-parchment-200 rounded-card overflow-hidden border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 cursor-pointer h-full flex flex-col">
+        <div className="group bg-parchment-200 rounded-card overflow-hidden border border-parchment-300 mouse:hover:shadow-card-lg transition-shadow duration-300 cursor-pointer h-full flex flex-col">
           <div className="relative aspect-[4/3] overflow-hidden">
             <FoodImage
               src={recipe.heroImageUrl}
@@ -130,7 +131,7 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               containerClassName="absolute inset-0"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent transition-opacity duration-300 group-hover:opacity-0" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent transition-opacity duration-300 mouse:group-hover:opacity-0" />
             {recipe.dietaryTags.includes("vegetarian") && (
               <div className="absolute top-2.5 right-2.5 bg-sage-500 text-white text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">
                 Veg
@@ -141,28 +142,29 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
                 ✓ Cooked
               </div>
             )}
-            <div className="absolute bottom-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <div className="absolute bottom-2.5 right-2.5 hidden mouse:block opacity-0 group-hover:opacity-100 transition-opacity duration-200">
               <AddToShoppingButton recipe={recipe} onAddToShopping={onAddToShopping} />
             </div>
           </div>
-          <div className="pt-3 px-3.5 flex flex-col flex-1">
+          {/* The padding stays off the title: inside a line-clamp it shows the top of the next line. */}
+          <div className="pt-3 pb-2.5 px-3 min-[360px]:px-3.5 flex-1">
             <h3 className={cn(
-              "font-serif font-medium text-ink-900 leading-snug group-hover:text-saffron-600 transition-colors duration-200 line-clamp-2 mb-auto pb-2.5 text-balance",
-              "text-[1rem]"
+              "font-serif font-medium text-ink-900 leading-snug mouse:group-hover:text-saffron-600 transition-colors duration-200 line-clamp-3 break-words text-balance",
+              "text-[0.9375rem] min-[360px]:text-base"
             )}>
               {recipe.title}
             </h3>
           </div>
           {/* Meta row — tinted footer strip */}
-          <div className="flex items-center justify-between px-3.5 py-2 bg-parchment-300/50 border-t border-parchment-300/70">
-            <div className="flex items-center gap-2.5">
-              <span className="flex items-center gap-1 text-xs text-ink-500">
+          <div data-card-meta className="flex items-center justify-between gap-1 px-3 min-[360px]:px-3.5 py-2 bg-parchment-300/50 border-t border-parchment-300/70">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="flex items-center gap-1 text-xs text-ink-500 whitespace-nowrap">
                 <Clock size={11} />
                 {formatMinutes(recipe.totalTimeMinutes)}
               </span>
-              <Badge label={recipe.difficulty} variant="difficulty" />
+              <Badge label={recipe.difficulty} variant="difficulty" small />
             </div>
-            <RecipeRating rating={recipe.rating} size={11} className="gap-0.5" />
+            <RecipeRating rating={recipe.rating} size={11} className="gap-0.5 shrink-0" />
           </div>
         </div>
       </Link>

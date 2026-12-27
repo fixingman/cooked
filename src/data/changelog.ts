@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.48.5",
+    date: "2026-12-27",
+    notes: [
+      "Recipe cards fit properly on phones: long names get a third line, and the cooking time stays on one line.",
+      "On phones, tapping anywhere on a recipe card opens it. Before, one corner of the photo could add to your shopping list instead.",
+    ],
+  },
+  {
     version: "0.48.4",
     date: "2026-12-27",
     notes: [

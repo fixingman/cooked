@@ -59,7 +59,7 @@ export function ForYouSection({ recipes, pantryNames }: ForYouSectionProps) {
                     </div>
                   )}
                 </div>
-                <h4 className="font-serif text-sm text-ink-900 leading-snug line-clamp-2 group-hover:text-saffron-600 transition-colors">
+                <h4 className="font-serif text-sm text-ink-900 leading-snug line-clamp-2 mouse:group-hover:text-saffron-600 transition-colors">
                   {recipe.title}
                 </h4>
                 <div className="flex items-center gap-1.5 mt-1">
@@ -67,7 +67,7 @@ export function ForYouSection({ recipes, pantryNames }: ForYouSectionProps) {
                     <Clock size={10} />
                     {formatMinutes(recipe.totalTimeMinutes)}
                   </p>
-                  <Badge label={recipe.difficulty} variant="difficulty" className="text-[10px] px-1.5 py-px" />
+                  <Badge label={recipe.difficulty} variant="difficulty" small />
                 </div>
               </motion.div>
             </Link>

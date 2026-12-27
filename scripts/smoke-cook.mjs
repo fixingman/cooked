@@ -123,6 +123,71 @@ const cookEverything = (width, height, thermomix) => async (page, base) => {
   return problems.slice(0, 5).join("; ");
 };
 
+/** Long names and times on the recipe cards, at a narrow and a normal phone width. */
+async function cardsFit(page, base) {
+  await start(page, base);
+  const recipes = await read(page, "cooked-user-recipes");
+  recipes.forEach((r, i) => {
+    r.title = ["Red Lentil Cauliflower and Coconut Dahl with Rice", r.title][i % 2];
+    r.difficulty = "medium";
+    r.totalTimeMinutes = [35, 50, 315, 645][i % 4];
+    r.rating = i % 3 ? 0 : 5;
+  });
+  await write(page, "cooked-user-recipes", recipes);
+  const problems = [];
+  for (const width of [320, 390]) {
+    await page.setViewport({ width, height: 800 });
+    await page.goto(`${base}/recipes`, { waitUntil: "load" });
+    await page.waitForSelector("[data-card-meta]");
+    problems.push(...await page.evaluate(() => [...document.querySelectorAll("[data-card-meta]")].flatMap((meta) => {
+      const out = [];
+      const title = meta.parentElement.querySelector("h3");
+      const cut = title.scrollHeight > title.clientHeight + 1;
+      if (cut && parseFloat(getComputedStyle(title).paddingBottom) > 0) out.push(`half a line shows under "${title.innerText}"`);
+      const [time, badge] = [...meta.querySelectorAll("span")].filter((s) => s.parentElement.matches(".flex-wrap"));
+      if (innerWidth >= 390 && !meta.querySelector("svg.lucide-star") && badge.offsetTop > time.offsetTop + 8) out.push(`badge under the time: ${time.innerText}`);
+      for (const s of meta.querySelectorAll("span")) {
+        if (!s.querySelector("span") && s.offsetHeight > 24) out.push(`on two lines: ${s.innerText}`);
+        if (s.getBoundingClientRect().right > meta.getBoundingClientRect().right) out.push(`sticks out: ${s.innerText}`);
+      }
+      return out;
+    })).then((list) => list.map((p) => `${width} ${p}`)));
+  }
+  return problems.slice(0, 5).join("; ");
+}
+
+/** The cart button on a card appears under a mouse; on a phone it must not be there unseen, catching taps. */
+async function cardTaps(page, base) {
+  await start(page, base);
+  const corner = () => page.evaluate(() => {
+    const photo = document.querySelector("main a[href^='/recipe?'] .group > .relative").getBoundingClientRect();
+    return { x: photo.right - 26, y: photo.bottom - 26 };
+  });
+  const listed = async () => (await read(page, "cooked-shopping-list")).filter((i) => !i.deletedAt).length;
+
+  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) { // not on every CI machine
+    await wait(500);
+    const { x, y } = await corner();
+    await page.mouse.move(x, y);
+    await wait(400);
+    const { x: x2, y: y2 } = await corner(); // the card lifts
+    await page.mouse.click(x2, y2);
+    await wait(400);
+    if (!page.url().endsWith("/recipes") || !(await listed())) return "with a mouse, the cart button didn't add anything";
+  }
+
+  await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
+  await page.goto(`${base}/recipes`, { waitUntil: "load" });
+  await page.waitForSelector("[data-card-meta]");
+  await wait(500);
+  const before = await listed();
+  const { x, y } = await corner();
+  await page.touchscreen.tap(x, y);
+  await page.waitForFunction(() => location.pathname === "/recipe", { timeout: 6000 })
+    .catch(() => { throw new Error("tapping the photo's corner didn't open the recipe"); });
+  if ((await listed()) !== before) return "tapping the photo's corner changed the shopping list";
+}
+
 async function timersAndFinishing(page, base) {
   await start(page, base);
   await page.goto(`${base}/recipe/cook?slug=${TIKKA}`, { waitUntil: "load" });
@@ -253,6 +318,8 @@ export const COOK_CHECKS = {
   "every recipe cooks through on a phone": cookEverything(390, 664, false),
   "every recipe cooks through on a small phone with Thermomix": cookEverything(320, 640, true),
   "every recipe cooks through on a desktop with Thermomix": cookEverything(1280, 800, true),
+  "recipe cards fit on a phone": cardsFit,
+  "tapping anywhere on a card opens the recipe": cardTaps,
   "timers survive a reload, finishing logs one cook": timersAndFinishing,
   "pasting text updates a saved recipe, with Undo": pasteUpdate,
   "a corrected timing stays, is logged and can be taken back": timingFix,
