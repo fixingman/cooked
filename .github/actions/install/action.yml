@@ -1,0 +1,31 @@
+name: Install packages
+description: Node plus node_modules, reinstalled only when a package changes.
+
+outputs:
+  key:
+    description: Fingerprint of the installed packages
+    value: ${{ steps.key.outputs.key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 20 # same as netlify.toml
+        package-manager-cache: false
+    # Every release changes the app's own version in package-lock.json, so hashing the file as it is
+    # would never match. Leave that version out.
+    - id: key
+      shell: bash
+      run: |
+        set -euo pipefail
+        hash=$(jq -cS 'del(.version, .packages[""].version)' package-lock.json | sha256sum | cut -d' ' -f1)
+        echo "key=${{ runner.os }}-${{ runner.arch }}-node$(node -p process.versions.modules)-$hash" >> "$GITHUB_OUTPUT"
+    - id: modules
+      uses: actions/cache@v6
+      with:
+        path: node_modules
+        key: modules-${{ steps.key.outputs.key }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --no-audit --no-fund

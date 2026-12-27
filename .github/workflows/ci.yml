@@ -16,12 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/install
       # tsc + next lint + vitest. All Anthropic/Dropbox calls are mocked — no API tokens used.
       - run: npm run check
 
@@ -30,13 +26,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - id: install
+        uses: ./.github/actions/install
+      # Only changed files are compiled again. The newest cache of the same packages is the start.
+      - uses: actions/cache@v6
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      # Builds, starts the server and boots /, /recipes, /settings in system Chrome
+          path: .next/cache
+          key: next-${{ steps.install.outputs.key }}-${{ github.sha }}
+          restore-keys: next-${{ steps.install.outputs.key }}-
+      # Builds, starts the server, boots the pages and runs the flows in system Chrome
       # (preinstalled on ubuntu-latest; found at /usr/bin/google-chrome).
       - run: npm run smoke
         env:

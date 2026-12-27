@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.48.2",
+    date: "2026-12-27",
+    notes: [
+      "Behind the scenes: the automatic checks that run before each update are quicker.",
+    ],
+  },
+  {
     version: "0.48.1",
     date: "2026-12-27",
     notes: [
