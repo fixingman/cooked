@@ -19,12 +19,19 @@ const config: Config = {
         },
         ink: {
           900: "#1A1208",
+          800: "#2B2114",
           700: "#3D3020",
+          600: "#5C4D39",
           500: "#7A6A52",
+          400: "#7C6C54", // small labels: about as light as stays readable (4.5:1)
           300: "#BBA98E",
+          200: "#D5C7B0",
           100: "#E8DFD0",
         },
         saffron: {
+          50:  "#FEF6E7",
+          100: "#FDEBCD",
+          200: "#FCDDAA",
           300: "#FBCE85",
           400: "#F59E3F",
           500: "#E8890C",
@@ -32,6 +39,7 @@ const config: Config = {
           700: "#A45A06",
         },
         sage: {
+          50:  "#F3F6F1",
           100: "#E8EDE5",
           200: "#D1DCCC",
           300: "#A8B89A",

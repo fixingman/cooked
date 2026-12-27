@@ -84,7 +84,7 @@ async function main() {
   try {
     if (ownServer) {
       console.log("• Building (next build)…");
-      await waitForExit(run("npx", ["next", "build"]));
+      await waitForExit(run("npm", ["run", "build"]));
       console.log(`• Starting server on :${PORT}…`);
       blobs = await startSmokeBlobStore();
       server = spawn("npx", ["next", "start", "-p", PORT], {
@@ -131,6 +131,15 @@ async function main() {
     const greeting = (await page.$eval("h1", (el) => el.textContent?.trim() || "")) ?? "";
     if (!greeting) throw new Error("Homepage <h1> greeting is empty");
     console.log(`✓ Homepage booted — greeting: "${greeting}"`);
+
+    // Pictures other apps and phones ask for: the link preview and the app icons.
+    const pictures = await page.$$eval("meta[property='og:image'], link[rel~='icon'], link[rel='apple-touch-icon']", (els) =>
+      els.map((el) => new URL(el.content ?? el.href).pathname + new URL(el.content ?? el.href).search));
+    for (const path of [...pictures, "/pwa-icon/192"]) {
+      const res = await fetch(`${BASE}${path}`);
+      if (!res.ok || !(await res.arrayBuffer()).byteLength) throw new Error(`Picture ${path} doesn't load (${res.status})`);
+    }
+    if (!pictures.some((p) => p.includes("og.png"))) throw new Error("No link preview picture");
 
     // 2. Recipes grid renders at least one recipe (starters seed on first run)
     await page.goto(`${BASE}/recipes`, { waitUntil: "networkidle2", timeout: 30_000 });

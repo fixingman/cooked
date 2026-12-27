@@ -31,6 +31,8 @@
 | F-23 | Fix a wrong step timing by hand + keep a report | ✅ Shipped | 0.48.0 |
 | U-33 | Cook mode overhaul — resumable progress, shared ingredient rows, exact matching, timer alerts | ✅ Shipped | 0.33.0 |
 | F-18 | Constant-cost offline documents — one shared shell for all user recipes | ✅ Shipped | 0.36.0 |
+| F-24 | "Stop sharing": withdraw a shared recipe link; end date or clean-up for old ones (they are kept forever today) | 🔴 Not started | — |
+| F-25 | Link Claude: the AI routes are public and paid by the owner's key. Each person links their own Claude Console account instead (Anthropic "Linked billing", beta) and pays for their own use. Not a Pro/Max login: those can't pay in other apps. No API-key field, OpenRouter or private code. Feasible on Netlify (own signing key registered as an inline issuer). Max 10 named testers until published, which needs an own domain and Anthropic's review. Design approved | 🟡 In progress | — |
 | F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
 | U-30 | Cooking tip of the day — homepage section | ✅ Shipped | 0.45.0 |
 | U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |

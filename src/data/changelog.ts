@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.50.2",
+    date: "2026-12-27",
+    notes: [
+      "Softer, calmer text colours: small labels and notes are now the warm grey they were meant to be.",
+      "Links to Cooked show a preview picture again when you send them to someone.",
+    ],
+  },
+  {
     version: "0.50.1",
     date: "2026-12-27",
     notes: [

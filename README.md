@@ -81,7 +81,7 @@ src/
 │   ├── recipe-detail/  # RecipeHero, ServingsAdjuster, IngredientList, StartCookingButton
 │   ├── recipes/        # RecipeCard, RecipeGrid, SearchBar, CategoryChips, ViewToggle
 │   ├── settings/       # UnitToggle, DietaryPreferences, ThermomixToggle, DropboxConnect
-│   └── ui/             # Button, Chip, Badge, FoodImage, ProgressRing, AnimatedNumber
+│   └── ui/             # Chip, Badge, FoodImage, ProgressRing
 │
 ├── hooks/
 │   ├── useDropboxAuth.ts     # PKCE OAuth, token refresh
@@ -96,7 +96,7 @@ src/
 │
 ├── lib/
 │   ├── dropbox/        # pkce.ts, tokens.ts, client.ts
-│   ├── recipes.ts      # getRecipe(), getRecipes(), getFeaturedRecipe()
+│   ├── recipes.ts      # getRecipe()
 │   ├── scaleIngredient.ts
 │   └── formatTime.ts
 │
