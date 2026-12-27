@@ -7,17 +7,20 @@ import { FoodImage } from "@/components/ui/FoodImage";
 import type { Recipe } from "@/types/recipe";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
+import type { StepFact } from "@/lib/cookPlan";
 import { getShareLink } from "@/lib/shareLinks";
 import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeHeroProps {
   recipe: Recipe;
+  /** Cooking times, once worked out: they go along when sharing. */
+  timings?: StepFact[];
   onEdit?: () => void;
   onDelete?: () => void;
   onChangeImage?: () => void;
 }
 
-export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHeroProps) {
+export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }: RecipeHeroProps) {
   const router = useRouter();
   const { isFavourite, toggle } = useFavourites();
   const { isWantToCook, toggleWantToCook, hasCooked } = useRecipeStates();
@@ -67,7 +70,7 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
     setCopyStatus("");
     if (!shareDialog.current?.open) shareDialog.current?.showModal();
     try {
-      const link = await getShareLink(recipe);
+      const link = await getShareLink(recipe, timings);
       if (request === shareRequest.current) setShareLink(link);
     } catch {
       if (request === shareRequest.current) setShareError("Couldn’t create a link. Check your connection and try again.");

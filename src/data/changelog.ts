@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.50.1",
+    date: "2026-12-27",
+    notes: [
+      "Shared recipes bring their cooking times along, so the time strip is there right away.",
+    ],
+  },
+  {
     version: "0.50.0",
     date: "2026-12-27",
     notes: [

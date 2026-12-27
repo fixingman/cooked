@@ -1,5 +1,6 @@
 // Links made on this device, so sharing an unchanged recipe again doesn't store another copy.
 import { textKey } from "@/lib/recipeIdentity";
+import type { StepFact } from "@/lib/cookPlan";
 import { recipeForSharing, SHARE_ID } from "@/lib/recipeShare";
 import type { Recipe } from "@/types/recipe";
 
@@ -18,8 +19,8 @@ function readLinks(): Links {
 const linkTo = (id: string) => new URL(`/share/recipe/${id}`, window.location.origin).href;
 
 /** The link for this version of the recipe: the earlier one if nothing changed, else a new one. */
-export async function getShareLink(recipe: Recipe): Promise<string> {
-  const body = JSON.stringify(recipeForSharing(recipe));
+export async function getShareLink(recipe: Recipe, timings?: StepFact[]): Promise<string> {
+  const body = JSON.stringify(recipeForSharing({ ...recipe, timings }));
   const content = textKey(body);
   const known = readLinks()[recipe.id];
   if (known?.content === content && SHARE_ID.test(known.id)) return linkTo(known.id);

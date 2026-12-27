@@ -291,6 +291,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
     <div className="relative">
       <RecipeHero
         recipe={recipe}
+        timings={plan.known ? plan.facts : undefined}
         onEdit={isUserRecipe ? () => setShowEdit(true) : undefined}
         onDelete={isUserRecipe ? () => setShowDeleteConfirm(true) : undefined}
         onChangeImage={isUserRecipe ? () => setShowImagePicker(true) : undefined}

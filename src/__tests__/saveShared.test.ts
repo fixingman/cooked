@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
+import { planKey } from "@/lib/cookPlan";
 import { recipeForSharing, type SharedRecipe } from "@/lib/recipeShare";
 import { getShareLink } from "@/lib/shareLinks";
 import { isAlreadySaved, saveShared, wasJustSaved } from "@/lib/saveShared";
@@ -29,6 +30,21 @@ describe("saving a shared recipe", () => {
     expect(isAlreadySaved(shared())).toBe(true);
     expect(await saveShared(shared())).toBe(slug);
     expect(library()).toHaveLength(1);
+  });
+
+  it("brings the cooking times along, checked, so the AI isn't asked again", async () => {
+    const steps = STARTER_RECIPES[0].steps;
+    const timings = steps.map((_, i) => ({ on: 5, off: i ? 0 : 20, label: `Job ${i + 1}`, needs: i ? [i - 1] : [] }));
+    const withTimings = recipeForSharing({ ...shared(), timings })!;
+    expect(withTimings.timings).toEqual(timings);
+    await saveShared(withTimings);
+    expect(library()[0]).not.toHaveProperty("timings");
+    expect(JSON.parse(localStorage.getItem("cooked-cook-plans")!)).toEqual([
+      { id: library()[0].id, updatedAt: library()[0].updatedAt, key: planKey(library()[0].steps), facts: timings },
+    ]);
+    for (const bad of [timings.slice(1), [null], "x", timings.map(t => ({ ...t, on: -1 }))]) {
+      expect(recipeForSharing({ ...shared(), timings: bad })!.timings).toBeUndefined();
+    }
   });
 
   it("brings back a recipe that was deleted before", async () => {

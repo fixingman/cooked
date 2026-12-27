@@ -127,6 +127,8 @@ const CHECKS = {
         { ...shared, title: "Aunt's secret curry" });
       const button = (label) => guest.waitForFunction((l) => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === l), { timeout: 6000 }, label)
         .catch(() => { throw new Error(`guest has no button "${label}"`); });
+      let asked = 0;
+      guest.on("request", (r) => { if (r.url().endsWith("/cook-plan")) asked++; });
       const openShare = () => guest.goto(`${base}/share/recipe/${own.id}`, { waitUntil: "load" });
       await openShare();
       await (await button("Save to my recipes")).click();
@@ -134,6 +136,8 @@ const CHECKS = {
       await button("Connect Dropbox");
       const library = () => guest.evaluate(() => JSON.parse(localStorage.getItem("cooked-user-recipes")).map(r => r.title));
       const titles = await library();
+      const planned = await guest.evaluate(() => JSON.parse(localStorage.getItem("cooked-cook-plans") ?? "[]")[0]?.facts?.length);
+      if (!planned || asked) return `cooking times didn't come along (${planned} steps, AI asked ${asked}×)`;
       if (titles[0] !== "Aunt's secret curry" || titles.length !== 13) return `library after saving: ${titles.join(", ")}`;
       await guest.reload({ waitUntil: "load" });
       await guest.waitForSelector("main h1");

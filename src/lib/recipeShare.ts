@@ -1,3 +1,4 @@
+import { checkFacts, type StepFact } from "@/lib/cookPlan";
 import type { CookingStep, Ingredient, Recipe, ThermomixStep } from "@/types/recipe";
 
 export const MAX_SHARE_BYTES = 256_000;
@@ -8,7 +9,8 @@ type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroIma
   "cuisine" | "ingredients" | "steps" | "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" |
   "sodium" | "saturatedFat" | "cholesterol" | "transFat">;
 
-export type SharedRecipe = SharedFields;
+/** `timings`: the cooking times already worked out, so whoever saves it doesn't pay for the AI call again. */
+export type SharedRecipe = SharedFields & { timings?: StepFact[] };
 
 const text = (value: unknown) => typeof value === "string" ? value : undefined;
 const number = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -68,6 +70,7 @@ export function recipeForSharing(value: unknown): SharedRecipe | null {
   const steps = recipe.steps.map(step);
   if (ingredients.includes(null) || steps.includes(null)) return null;
   return {
+    timings: checkFacts(recipe.timings, steps.length) ?? undefined,
     title, ingredients: ingredients as Ingredient[], steps: steps as CookingStep[],
     description: text(recipe.description) ?? "", subtitle: text(recipe.subtitle),
     authorName: text(recipe.authorName) ?? "", sourceUrl: webUrl(recipe.sourceUrl),

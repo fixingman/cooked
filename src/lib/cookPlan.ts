@@ -128,6 +128,17 @@ export function sanitizeFacts(raw: unknown, stepCount: number): StepFact[] | nul
   return out;
 }
 
+/** Facts that were already worked out, coming from outside (a shared recipe): same checks as the model's. */
+export function checkFacts(facts: unknown, stepCount: number): StepFact[] | null {
+  if (!Array.isArray(facts)) return null;
+  return sanitizeFacts(facts.map((f, i) => f && typeof f === "object" && {
+    ...f,
+    n: i + 1,
+    do: f.label,
+    needs: Array.isArray(f.needs) ? f.needs.map((n: unknown) => (typeof n === "number" ? n + 1 : n)) : null,
+  }), stepCount);
+}
+
 /** Same recipe with the machine: its saved settings give the times, so no second AI call. */
 function thermomixFacts(facts: StepFact[], steps: CookingStep[]): (StepFact & { bowl: number })[] {
   return facts.map((f, i) => {
