@@ -199,7 +199,7 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Cookidoo + NYT Cooking import — paste-mode guidance, TM notation preserved via `sourceHint`, NYT step cleanup | 0.28.2 |
 | JSON-LD parser hardening — `parseServings` from descriptive strings, HTML `recipeInstructions`, mixed-number fractions | 0.28.1 |
 | Project standards — TEST_MATRIX.md, AUDIT.md, pre-commit checklist, trigger phrases, smoke boot test | 0.29.0 |
-| What's New in Settings — `src/data/changelog.ts` user-facing changelog; version line derives from `changelog[0].version` | 0.29.0 |
+| What's New in Settings — `src/data/changelog.ts` user-facing changelog; version line comes from package.json via `lib/version` | 0.29.0 |
 | BUG-014 fix: homepage hydration mismatch — `mounted` gate on greeting, carousels, recipe count | 0.29.1 |
 | Shopping list grouped by category (`inferCategory` reuse); "running low" per-item label removed | 0.29.2 |
 | Settings toggles visual fix — `overflow-hidden` on track clips thumb within rounded corners | 0.29.3 |

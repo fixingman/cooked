@@ -1,0 +1,256 @@
+/**
+ * Cooking and importing in a real browser: every starter recipe step by step on three screens, timers,
+ * finishing, updating a saved recipe and correcting a timing. AI answers are made up; nothing is sent.
+ * Same form as the checks in smoke-flows.mjs, which runs both.
+ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const TIKKA = "user-starter-tikka-masala";
+
+const read = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]"), key);
+const write = (page, key, value) => page.evaluate((k, v) => localStorage.setItem(k, v), key, JSON.stringify(value));
+const see = (page, text, timeout = 5000) =>
+  page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text)
+    .catch(() => { throw new Error(`"${text}" didn't appear`); });
+const press = async (page, label) => {
+  const find = (l) => [...document.querySelectorAll("button")].filter((b) => b.innerText.trim() === l).pop();
+  await page.waitForFunction(`(${find})(${JSON.stringify(label)})`, { timeout: 5000 })
+    .catch(() => { throw new Error(`No button "${label}"`); });
+  await page.evaluate(`(${find})(${JSON.stringify(label)}).click()`);
+};
+const settings = (over = {}) => ({
+  units: "metric", dietaryPreferences: [], favoriteMealTimes: [], aiEnabled: false, thermomixEnabled: false, darkMode: false, ...over,
+});
+
+/** Open the app once so the starter recipes are there. */
+async function start(page, base, over) {
+  await page.goto(`${base}/recipes`, { waitUntil: "load" });
+  await page.waitForSelector("main a[href^='/recipe?']");
+  await write(page, "cooked-settings", settings(over));
+}
+
+/** Answer /api/* from `routes` (path ending → function returning [status, body]). */
+async function pretendApi(page, routes) {
+  await page.setBypassServiceWorker(true);
+  await page.setRequestInterception(true);
+  page.on("request", async (req) => {
+    const path = new URL(req.url()).pathname;
+    if (!path.startsWith("/api/")) return req.continue();
+    const route = Object.keys(routes).find((r) => path.endsWith(r));
+    const [status, body] = route ? await routes[route](req) : [503, {}];
+    return req.respond({ status, contentType: "application/json", body: JSON.stringify(body) }).catch(() => {});
+  });
+}
+
+/** What is wrong with the screen right now: things sticking out, cut-off labels, broken text. */
+const screenProblems = (page) => page.evaluate(() => {
+  const out = [];
+  const over = document.documentElement.scrollWidth - innerWidth;
+  if (over > 0) out.push(`page ${over}px too wide`);
+  for (const el of document.querySelectorAll(".sticky a, [data-block], nav[aria-label=Steps], [aria-label='Step order'], [aria-label='Cooking time']")) {
+    const r = el.getBoundingClientRect();
+    if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push(`off screen: ${el.ariaLabel || el.innerText}`);
+    for (const s of el.querySelectorAll("span")) if (s.clientWidth && s.scrollWidth > s.clientWidth + 1) out.push(`cut off: ${s.innerText}`);
+  }
+  for (const p of document.querySelectorAll(".fixed p.font-serif")) { // by width: it may still be sliding in
+    if (p.offsetWidth > innerWidth || (p.scrollWidth > p.clientWidth + 1 && !p.closest(".pt-safe-top"))) out.push("text too wide");
+  }
+  if (/undefined|NaN|\[object/.test(document.body.innerText)) out.push("broken text");
+  return out;
+});
+
+const LINE = 20; // px: at least a line of the instruction must show without scrolling
+
+/** Pixels of the cook-mode instruction that can be seen, and its full height (BUG-020: it was 0). */
+const instruction = (page) => page.evaluate(() => {
+  const el = [...document.querySelectorAll(".fixed p.font-serif")].find((p) => p.className.includes("ink-900") && !p.closest(".pt-safe-top"));
+  if (!el) return null;
+  const box = el.getBoundingClientRect();
+  let { top, bottom } = box;
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    if (getComputedStyle(a).overflowY === "visible") continue;
+    const r = a.getBoundingClientRect();
+    top = Math.max(top, r.top);
+    bottom = Math.min(bottom, r.bottom);
+  }
+  return { seen: bottom - top, full: box.height };
+});
+
+const cookEverything = (width, height, thermomix) => async (page, base) => {
+  await page.setViewport({ width, height });
+  await start(page, base, { thermomixEnabled: thermomix });
+  const recipes = await read(page, "cooked-user-recipes");
+  if (thermomix) {
+    for (const r of recipes) {
+      r.thermomixAvailable = true;
+      r.steps.forEach((s, i) => {
+        if (i % 2 === 0) s.thermomix = { speed: 2, tempC: i % 4 ? 0 : 100, timeSeconds: s.durationSeconds || 45, instruction: s.instruction, label: "Mix" };
+      });
+    }
+  }
+  const step = (i, instruction) => ({ id: `x${i}`, order: i + 1, shortLabel: "", instruction });
+  const odd = (id, steps) => ({ ...recipes[0], id, slug: `user-${id}`, title: id, steps, thermomixAvailable: false });
+  await write(page, "cooked-user-recipes", [
+    ...recipes,
+    odd("one-step", [step(0, "Eat it.")]),
+    odd("many-steps", Array.from({ length: 30 }, (_, i) => step(i, `Simmer for ${(i % 7) * 5 + 3} minutes with averylongwordwithoutanyspacesinit.`))),
+  ]);
+  const problems = [];
+  for (const { slug, steps } of [...recipes, { slug: "user-one-step", steps: [1] }, { slug: "user-many-steps", steps: Array(30) }]) {
+    const note = (where, list) => list.forEach((p) => problems.push(`${slug} ${where}: ${p}`));
+    await page.goto(`${base}/recipe?slug=${slug}`, { waitUntil: "load" });
+    await page.waitForFunction(() => { // the button only shows once you scroll down
+      scrollTo(0, scrollY > 900 ? 901 : scrollY + 300);
+      return document.querySelector(".sticky a");
+    }, { timeout: 8000, polling: 100 }).catch(() => { throw new Error(`${slug}: no cook button`); });
+    await wait(100);
+    note("page", await screenProblems(page));
+    await page.goto(`${base}/recipe/cook?slug=${slug}${thermomix ? "&tm=1" : ""}`, { waitUntil: "load" });
+    await page.waitForSelector(".fixed p.font-serif");
+    for (let i = 1; i <= steps.length; i++) {
+      note(`cook step ${i}`, await screenProblems(page));
+      if (i <= 2 || i === steps.length) {
+        await wait(350); // the step slides in
+        const text = await instruction(page);
+        if (!text || text.seen < Math.min(LINE, text.full - 1)) problems.push(`${slug} cook step ${i}: instruction hidden (${JSON.stringify(text)})`);
+      }
+      if (i < steps.length) await page.keyboard.press("ArrowRight");
+      await wait(40);
+    }
+  }
+  return problems.slice(0, 5).join("; ");
+};
+
+async function timersAndFinishing(page, base) {
+  await start(page, base);
+  await page.goto(`${base}/recipe/cook?slug=${TIKKA}`, { waitUntil: "load" });
+  await page.waitForSelector("nav[aria-label=Steps]");
+  await wait(400);
+  await page.keyboard.press("ArrowRight");
+  await wait(500);
+  await page.keyboard.press("Space"); // start this step's timer
+  await wait(400);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => /Step 2 · \d\d:\d\d/.test(document.body.innerText), { timeout: 4000 })
+    .catch(() => { throw new Error("the running timer isn't shown on the next step"); });
+
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("cooked-cook-sessions"));
+    for (const s of Object.values(all)) for (const t of Object.values(s.timers)) t.endsAt = Date.now() + 2500;
+    localStorage.setItem("cooked-cook-sessions", JSON.stringify(all));
+  });
+  await page.reload({ waitUntil: "load" });
+  await see(page, "step 3"); // picked up where we were
+  await see(page, "Step 2 timer is done", 6000);
+
+  await page.evaluate(() => [...document.querySelectorAll("nav[aria-label=Steps] [data-block]")].pop().click());
+  await wait(600);
+  await page.evaluate(() => [...document.querySelectorAll(".fixed .border-t button")].pop().click());
+  await wait(800);
+  const cooked = (await read(page, "cooked-recipe-states")).find((s) => s.recipeId === "starter-tikka-masala")?.cookedAt.length;
+  if (cooked !== 1) return `finishing logged ${cooked ?? 0} cooks`;
+  const open = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("cooked-cook-sessions") ?? "{}")).length);
+  if (open) return "the finished session wasn't cleared";
+}
+
+const SOUP_LINK = "https://blocked.example.com/soup";
+const soup = {
+  id: "s1", slug: "user-soup-s1", title: "Gran's soup", description: "d", heroImageUrl: "", authorName: "x", cuisine: "any",
+  mealTimes: ["dinner"], difficulty: "easy", prepTimeMinutes: 15, cookTimeMinutes: 25, totalTimeMinutes: 40, servings: 4,
+  calories: 300, protein: 9, rating: 0, reviewCount: 0, tags: ["soup"], dietaryTags: [], isFeatured: false,
+  sourceType: "url", sourceUrl: SOUP_LINK,
+  ingredients: [{ id: "i1", name: "leek", quantity: 0, unit: "" }],
+  steps: [{ id: "a", order: 1, shortLabel: "x", instruction: "Everything in one blob." }],
+};
+const pastedSoup = {
+  ...soup, id: "new", slug: "user-new", title: "Leek soup", prepTimeMinutes: 0, cookTimeMinutes: 30, totalTimeMinutes: 30, servings: 6,
+  ingredients: [{ id: "1", name: "leek", quantity: 2, unit: "" }, { id: "2", name: "potato", quantity: 400, unit: "g" }],
+  steps: [{ id: "1", order: 1, shortLabel: "a", instruction: "Slice the leek." }, { id: "2", order: 2, shortLabel: "b", instruction: "Simmer 20 minutes." }],
+};
+
+async function pasteUpdate(page, base) {
+  await pretendApi(page, {
+    "/refresh": () => [422, { error: "This site blocks re-reading.", code: "fetch" }],
+    "/import-text": () => [200, { recipe: pastedSoup, enrichments: { thermomix: false } }],
+  });
+  await start(page, base);
+  await write(page, "cooked-user-recipes", [soup]);
+  const saved = async () => (await read(page, "cooked-user-recipes")).filter((r) => r.id === "s1" || r.id === "new");
+  await page.goto(`${base}/settings`, { waitUntil: "load" });
+  await press(page, "Check");
+  await page.waitForFunction(() => [...document.querySelectorAll("summary")].some((s) => /not changed/.test(s.innerText)), { timeout: 5000 });
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  await press(page, "Paste its text");
+  await page.waitForSelector("textarea");
+  await page.type("textarea", "Leek soup\nIngredients\n2 leeks\n400 g potato\nMethod\nSlice the leek.\nSimmer 20 minutes until soft.");
+  await press(page, "Import from text");
+  await see(page, "Ingredients 1 → 2 · Steps 1 → 2 · Servings 4 → 6");
+  await press(page, "Update the saved recipe");
+  await see(page, "Slice the leek");
+
+  const [updated, ...extra] = await saved();
+  if (extra.length) return "a second copy was saved";
+  if (updated.ingredients.length !== 2 || updated.steps.length !== 2) return "the new text wasn't saved";
+  if (updated.title !== soup.title || updated.prepTimeMinutes !== 15 || updated.calories !== 300) return "name, times or nutrition were overwritten";
+
+  await press(page, "Undo");
+  await see(page, "Everything in one blob");
+  if ((await saved())[0].steps.length !== 1) return "Undo didn't bring the old steps back";
+}
+
+async function timingFix(page, base) {
+  const facts = [[10, 30, []], [2, 12, [0]], [13, 0, []], [20, 0, [2]], [6, 0, [1, 3]], [2, 0, [4]]]
+    .map(([on, off, needs], i) => ({ on, off, needs, label: `Job ${i + 1}`, wait: "it cooks" }));
+  let asked = 0;
+  let delay = 0;
+  await pretendApi(page, { "/cook-plan": async () => { asked++; await wait(delay); return [200, { facts }]; } });
+  await start(page, base, { aiEnabled: true });
+  const tikka = (await read(page, "cooked-user-recipes")).find((r) => r.slug === TIKKA);
+  const mine = { ...tikka, id: "imp", slug: "user-imp", title: "Curry", steps: tikka.steps.map((s) => ({ ...s, instruction: `${s.instruction} now` })) };
+  await write(page, "cooked-user-recipes", [mine]);
+  const open = () => page.goto(`${base}/recipe?slug=user-imp`, { waitUntil: "load" });
+  const plan = async () => (await read(page, "cooked-cook-plans")).find((p) => p.id === "imp");
+  const log = async () => (await read(page, "cooked-timing-log")).filter((e) => !e.deletedAt);
+  const planned = () => page.waitForFunction(() => /"facts":\[/.test(localStorage.getItem("cooked-cook-plans") ?? ""), { timeout: 5000 });
+
+  await open();
+  await planned();
+  await press(page, "Timing off?");
+  await page.waitForSelector("[aria-label='Step 4']");
+  await page.evaluate(() => document.querySelectorAll("[aria-label='Step 4'] button")[1].click()); // cooks by itself
+  await press(page, "Save timing");
+  await see(page, "Timing corrected by you");
+  const fixed = (await plan()).facts[3];
+  if (fixed.on !== 2 || fixed.off !== 18) return `saved ${JSON.stringify(fixed)}`;
+  const [entry] = await log();
+  if (entry?.step !== 4 || entry.was.on !== 20 || entry.source !== "ai") return `logged ${JSON.stringify(entry)}`;
+
+  await open();
+  await see(page, "Timing corrected by you");
+  await wait(300);
+  if (asked !== 1) return `the AI was asked ${asked} times for one recipe`;
+  await press(page, "Timing corrected by you");
+  await press(page, "Undo my corrections");
+  await see(page, "Timing off?");
+  if ((await log()).length || (await plan()).facts[3].on !== 20) return "taking it back left something behind";
+
+  // An answer that arrives after a correction must not undo it.
+  await write(page, "cooked-cook-plans", []);
+  delay = 2500;
+  await open();
+  await press(page, "Timing off?");
+  await page.waitForSelector("[aria-label='More, busy, step 1']");
+  await page.evaluate(() => document.querySelector("[aria-label='More, busy, step 1']").click());
+  await press(page, "Save timing");
+  await wait(3000);
+  if (asked !== 2) return "the late answer wasn't tested";
+  if (!(await plan()).fixed) return "a late AI answer replaced the correction";
+}
+
+export const COOK_CHECKS = {
+  "every recipe cooks through on a phone": cookEverything(390, 664, false),
+  "every recipe cooks through on a small phone with Thermomix": cookEverything(320, 640, true),
+  "every recipe cooks through on a desktop with Thermomix": cookEverything(1280, 800, true),
+  "timers survive a reload, finishing logs one cook": timersAndFinishing,
+  "pasting text updates a saved recipe, with Undo": pasteUpdate,
+  "a corrected timing stays, is logged and can be taken back": timingFix,
+};

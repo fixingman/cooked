@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { blockWidths } from "@/lib/blockWidths";
 import { cn } from "@/lib/cn";
 import { describeSegment, formatSpan, type Segment } from "@/lib/cookPlan";
 
@@ -16,7 +17,7 @@ function blockLabel(s: Segment, width: number): { on: string; off: string } {
   const fits = width > (s.minutes > 99 ? 28 : 18);
   const plain = fits ? short : "";
   if (s.on.length) return { on: plain, off: "" };
-  return { on: "", off: width > (long ? 92 : 56) ? `${short} free` : plain };
+  return { on: "", off: width > (long ? 86 : 50) ? `${short} free` : plain };
 }
 
 /** Orange is you, green cooks by itself. Two rows only where both happen at once. */
@@ -50,7 +51,7 @@ export function TimeStrip({
     return () => observer.disconnect();
   }, []);
 
-  const total = segments.reduce((n, s) => n + drawn(s), 0) || 1;
+  const { gap, min, widths } = blockWidths(segments.map(drawn), width);
 
   const indexAt = (e: React.PointerEvent) => {
     const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-block]");
@@ -78,7 +79,7 @@ export function TimeStrip({
       {segments.map((s, i) => {
         const both = s.on.length > 0 && s.off.length > 0;
         const current = isCurrent(i);
-        const label = blockLabel(s, (drawn(s) / total) * width);
+        const label = blockLabel(s, widths[i]);
         const joinLeft = sameWait(segments[i - 1], s);
         const joinRight = sameWait(s, segments[i + 1]);
         const said = describeSegment(s);
@@ -93,11 +94,10 @@ export function TimeStrip({
               if (slid.current) { slid.current = false; return; } // the slide already picked
               onPick(i, false);
             }}
-            style={{ flexGrow: drawn(s) }}
+            style={{ flexGrow: drawn(s), minWidth: width ? min : undefined, marginLeft: i > 0 && !joinLeft ? gap : undefined }}
             className={cn(
-              "basis-0 min-w-[9px] h-full flex flex-col text-sm font-bold leading-none whitespace-nowrap rounded-lg",
+              "basis-0 min-w-0 h-full flex flex-col text-sm font-bold leading-none whitespace-nowrap rounded-lg",
               "transition-opacity duration-200 motion-reduce:transition-none",
-              i > 0 && !joinLeft && "ml-[3px]",
               isPast?.(i) && "opacity-35",
             )}
           >

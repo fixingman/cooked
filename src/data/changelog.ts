@@ -6,7 +6,7 @@
  * Say what changed *for the person cooking*. Skip patch-only build/lint fixes.
  *
  * Dev-facing technical history lives in CLAUDE.md "Version history".
- * `changelog[0].version` is the single source of truth for the displayed version.
+ * Add a release with `npm run bump`; the version itself comes from package.json (`lib/version`).
  */
 
 export interface ChangelogEntry {
@@ -16,6 +16,14 @@ export interface ChangelogEntry {
 }
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: "0.48.3",
+    date: "2026-12-27",
+    notes: [
+      "Pages load a little less: the release notes are now only fetched when you open Settings.",
+      "In recipes with very many steps, the time strip now fits the screen instead of running off the edge.",
+    ],
+  },
   {
     version: "0.48.2",
     date: "2026-12-27",

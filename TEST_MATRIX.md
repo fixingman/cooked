@@ -30,6 +30,8 @@
 | Refresh imported recipes — plan/merge rules | unit | ✅ (v0.34.0) | Edited fields preserved, Thermomix carry-over, nutrition fill-only, non-English skip |
 | Boot smoke — `/`, `/recipes`, `/settings`, hydration warnings fatal | script | ✅ (v0.34.0) | `npm run smoke` |
 | Flows — quick back, quick tabs, short connection drop: no reloads | script + unit (`tapGuard`) | ✅ (v0.48.1) | `scripts/smoke-flows.mjs`, part of `npm run smoke` and CI |
+| Cooking every starter recipe on three screens; timers; finishing | script | ✅ (v0.48.3) | `scripts/smoke-cook.mjs`, part of `npm run smoke` and CI |
+| Paste update with Undo; timing correction, log, late AI answer | script (AI made up) | ✅ (v0.48.3) | `scripts/smoke-cook.mjs` |
 | Dropbox photos — one download, no swap, no placeholder on return, shown without Dropbox | script + unit (`photoStore`) | ✅ (v0.48.1) | Pretend Dropbox; iPhone storage limits not tried |
 | Refresh — opt-in translate (confirm, one call/recipe, failure leaves recipe unchanged) | unit + browser (translate endpoint intercepted) | ⚠️ (v0.34.0) | Live Claude translation not exercised — check on deployed dev |
 | translateRecipe — length/type validation, token scaling | unit | ✅ (v0.34.0) | |

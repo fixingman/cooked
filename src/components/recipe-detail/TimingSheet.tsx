@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Minus, Plus, X } from "lucide-react";
-import { changelog } from "@/data/changelog";
+import { APP_VERSION } from "@/lib/version";
 import { useTimingLog } from "@/hooks/useTimingLog";
 import type { useCookPlan } from "@/hooks/useCookPlan";
 import { MAX_OFF, MAX_ON, nudgeMinutes } from "@/lib/cookPlan";
@@ -70,7 +70,7 @@ export function TimingSheet({ recipe, plan, thermomix, onClose }: {
     const { key, was, source } = plan;
     commitLog((log) => logCorrection(log, {
       recipeId: recipe.id, title: recipe.title, key, texts: recipe.steps.map((s) => s.instruction), source, was, now,
-      at: new Date().toISOString(), version: changelog[0].version,
+      at: new Date().toISOString(), version: APP_VERSION,
     }));
     plan.fix(now);
     onClose();

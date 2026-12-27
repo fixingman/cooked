@@ -1,10 +1,9 @@
 "use client";
 import { useEffect } from "react";
-import { changelog } from "@/data/changelog";
+import { APP_VERSION } from "@/lib/version";
 import { connectionAllowsWarmup, pendingWarmRoutes, pruneWarmed } from "@/lib/offlineWarmup";
 
 const WARMED_KEY = "cooked-warmed-routes";
-const VERSION = changelog[0].version;
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -42,7 +41,7 @@ export function useOfflineWarmup() {
       running = true;
       try {
         const warmed = pruneWarmed(readJson<Record<string, string>>(WARMED_KEY, {}));
-        const queue = pendingWarmRoutes(warmed, VERSION);
+        const queue = pendingWarmRoutes(warmed, APP_VERSION);
 
         const worker = async () => {
           for (let path = queue.shift(); path && !cancelled; path = queue.shift()) {
@@ -52,7 +51,7 @@ export function useOfflineWarmup() {
               await res.arrayBuffer(); // drain so the SW can finish writing its copy
               await sleep(120);        // the SW stores the response just after handing it over
               if (await caches.match(path)) {
-                warmed[path] = VERSION;
+                warmed[path] = APP_VERSION;
                 localStorage.setItem(WARMED_KEY, JSON.stringify(warmed));
               }
             } catch {

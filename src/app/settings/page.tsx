@@ -16,7 +16,7 @@ import { RefreshImportsSection } from "@/components/settings/RefreshImportsSecti
 import { ImageRefreshSection } from "@/components/settings/ImageRefreshSection";
 import { PantryModal } from "@/components/pantry/PantryModal";
 import { WhatsNew } from "@/components/settings/WhatsNew";
-import { changelog } from "@/data/changelog";
+import { APP_VERSION } from "@/lib/version";
 import { useSettings } from "@/hooks/useSettings";
 import { usePantry } from "@/hooks/usePantry";
 import { DEFAULT_SETTINGS } from "@/types/settings";
@@ -51,7 +51,7 @@ export default function SettingsPage() {
         <div>
           <h1 className="font-display text-xl font-semibold text-ink-900">Cooked</h1>
 
-          <p className="text-xs text-ink-400">v{changelog[0].version} — Your cooking companion</p>
+          <p className="text-xs text-ink-400">v{APP_VERSION} — Your cooking companion</p>
         </div>
       </div>
 

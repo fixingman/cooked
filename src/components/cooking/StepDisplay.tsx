@@ -114,7 +114,7 @@ function TmInstructions({ text }: { text: string }) {
         ) : (
           // Action sentence — neutral card
           <div key={i} className="bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3">
-            <p className="font-serif text-ink-900 text-base md:text-lg leading-snug text-balance md:text-center">
+            <p className="break-words font-serif text-ink-900 text-base md:text-lg leading-snug text-balance md:text-center">
               {sentence}
             </p>
           </div>
@@ -156,7 +156,7 @@ export function StepDisplay({ step, direction, overrideInstruction }: StepDispla
               </div>
             ) : (
               <div className="flex items-center justify-center min-h-full">
-                <p className="font-serif text-ink-900 text-xl md:text-2xl leading-relaxed text-balance md:text-center">
+                <p className="min-w-0 break-words font-serif text-ink-900 text-xl md:text-2xl leading-relaxed text-balance md:text-center">
                   {instruction}
                 </p>
               </div>

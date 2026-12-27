@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import withPWA from "@ducanh2912/next-pwa";
+
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 // Netlify's free tier injects <script src="/.netlify/scripts/hud"> (the badge) into every
 // HTML response. It is same-origin, so 'self' can't block it — but we only ever load script
@@ -16,6 +19,7 @@ const netlifyBadgeHeaders = process.env.NETLIFY === "true"
   : [];
 
 const nextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: version },
   async headers() {
     return [
       // Font files keep stable names (rename one if its content ever changes).

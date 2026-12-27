@@ -1,8 +1,10 @@
 /**
  * Regressions that only show up while using the app, in a real browser against a pretend Dropbox.
  * Run by smoke-boot.mjs, so also on every push. Each check has its own browser profile and they
- * run side by side. Returns a list of problems (empty = fine).
+ * run side by side, in two rounds so a small CI machine keeps up. Returns a list of problems (empty = fine).
  */
+import { COOK_CHECKS } from "./smoke-cook.mjs";
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const STARTER = "user-starter-tikka-masala";
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -187,7 +189,7 @@ const CHECKS = {
 
 export async function checkFlows(browser, base) {
   const problems = [];
-  await Promise.all(Object.entries(CHECKS).map(async ([name, check]) => {
+  for (const round of [CHECKS, COOK_CHECKS]) await Promise.all(Object.entries(round).map(async ([name, check]) => {
     const page = await open(browser);
     page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
     const problem = await check(page, base).catch((e) => e.message);
