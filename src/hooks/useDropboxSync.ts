@@ -24,6 +24,18 @@ function markDownloaded(path: string) {
   lastDownloadedAt.set(path, Date.now());
 }
 
+/** This device may hold changes Dropbox hasn't seen: compare again at the next chance. */
+function needsCatchUp(path: string) {
+  lastDownloadedAt.delete(path);
+}
+
+const reconciling = new Set<string>(); // several components can use one file; one download serves all
+const RETRY_MS = 5000;
+
+// Registered before any component's own listener, so each of them (and each page opened later)
+// compares with Dropbox again after a drop. This replaces reloading the page.
+if (typeof window !== "undefined") window.addEventListener("online", () => lastDownloadedAt.clear());
+
 let activeSyncs = 0;
 
 function dispatchSyncEvent(syncing: boolean) {
@@ -78,42 +90,27 @@ export function useDropboxSync<T>({
 
   const [syncing, setSyncing] = useState(false);
   const debounceRef    = useRef<NodeJS.Timeout | null>(null);
-  const pendingRef     = useRef<string | null>(null); // value waiting to upload (queued while offline)
   const mergeRef       = useRef(merge);
   const getTokenRef    = useRef(getValidAccessToken);
   mergeRef.current     = merge;
   getTokenRef.current  = getValidAccessToken;
 
-  // Flush pending upload when connectivity is restored
+  // Compare with Dropbox when opened (once per 15 min per path) and when the connection returns.
+  // Always merge, never just upload: another device may have written while this one was offline.
   useEffect(() => {
-    const handleOnline = async () => {
-      if (!pendingRef.current) return;
-      const token = await getTokenRef.current();
-      if (!token) return;
-      const payload = pendingRef.current;
-      beginSync();
-      let ok = false;
-      try {
-        await uploadFile(token, dropboxPath, payload);
-        pendingRef.current = null;
-        ok = true;
-      } catch {}
-      endSync(ok);
-    };
-    window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
-  }, [dropboxPath]);
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
-  // Initial reconcile with Dropbox (once per 15 min per path)
-  useEffect(() => {
-    if (!shouldDownload(dropboxPath)) return;
-    (async () => {
-      const token = await getValidAccessToken();
-      if (!token) return;
-      setSyncing(true);
-      beginSync();
+    const reconcile = async (): Promise<void> => {
+      if (!shouldDownload(dropboxPath) || reconciling.has(dropboxPath)) return;
+      reconciling.add(dropboxPath);
+      let started = false;
       let ok = false;
       try {
+        const token = await getTokenRef.current();
+        if (!token) return;
+        started = true;
+        setSyncing(true);
+        beginSync();
         const remote = await downloadFile(token, dropboxPath);
         if (remote !== null) {
           const parsed = JSON.parse(remote) as T;
@@ -132,23 +129,37 @@ export function useDropboxSync<T>({
           window.dispatchEvent(new CustomEvent(`cooked-ls:${localStorageKey}`, { detail: resolved }));
 
           // Push merged result back if it differs from remote (local had new items)
-          if (resolvedStr !== remote) {
-            uploadFile(token, dropboxPath, resolvedStr).catch(() => {
-              pendingRef.current = resolvedStr;
-            });
-          }
+          if (resolvedStr !== remote) await uploadFile(token, dropboxPath, resolvedStr);
         } else {
           // File doesn't exist yet — bootstrap Dropbox with local data
           const local = localStorage.getItem(localStorageKey);
-          const toUpload = local ?? JSON.stringify(defaultValue);
-          await uploadFile(token, dropboxPath, toUpload);
+          await uploadFile(token, dropboxPath, local ?? JSON.stringify(defaultValue));
         }
         markDownloaded(dropboxPath);
         ok = true;
-      } catch {}
-      endSync(ok);
-      setSyncing(false);
-    })();
+      } catch {
+      } finally {
+        reconciling.delete(dropboxPath);
+        if (started) {
+          endSync(ok);
+          setSyncing(false);
+        }
+      }
+    };
+
+    const onOnline = () => {
+      void reconcile();
+      // "online" often fires a moment before anything loads. Does nothing if the first try worked.
+      clearTimeout(retry);
+      retry = setTimeout(() => void reconcile(), RETRY_MS);
+    };
+
+    void reconcile();
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearTimeout(retry);
+      window.removeEventListener("online", onOnline);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -190,20 +201,17 @@ export function useDropboxSync<T>({
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(async () => {
-        const serialised = JSON.stringify(next);
         const token = await getTokenRef.current();
-        if (!token) {
-          pendingRef.current = serialised; // queue for when online/reconnected
-          return;
-        }
+        if (!token) return needsCatchUp(dropboxPath);
+        // What is stored now, not `next`: a merge may have landed in the meantime.
+        const stored = goneRef.current ? localStorage.getItem(localStorageKey) : null;
         beginSync();
         let ok = false;
         try {
-          await uploadFile(token, dropboxPath, serialised);
-          pendingRef.current = null;
+          await uploadFile(token, dropboxPath, stored ?? JSON.stringify(valueRef.current));
           ok = true;
         } catch {
-          pendingRef.current = serialised; // network error — retry on online
+          needsCatchUp(dropboxPath);
         }
         endSync(ok);
       }, 1500);

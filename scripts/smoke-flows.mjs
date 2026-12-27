@@ -1,0 +1,199 @@
+/**
+ * Regressions that only show up while using the app, in a real browser against a pretend Dropbox.
+ * Run by smoke-boot.mjs, so also on every push. Each check has its own browser profile and they
+ * run side by side. Returns a list of problems (empty = fine).
+ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const STARTER = "user-starter-tikka-masala";
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+async function open(browser) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  return page;
+}
+
+/** Full page loads from now on (a tap inside the app must not cause any). */
+function countLoads(page) {
+  const loads = [];
+  page.on("domcontentloaded", () => loads.push(page.url()));
+  return loads;
+}
+
+const tap = (page, selector) => page.evaluate((s) => {
+  const el = document.querySelector(s);
+  if (!el) throw new Error(`Nothing to tap: ${s}`);
+  el.click();
+}, selector);
+
+const at = (page) => page.evaluate(() => location.pathname);
+
+/** Dropbox as a Map of files, plus every photo request, answered without leaving this machine. */
+async function pretendDropbox(page) {
+  const box = { files: new Map(), online: true, links: 0, photos: [], uploads: 0 };
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+  await page.setBypassServiceWorker(true); // it would answer photo requests before we see them
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    const dropbox = url.hostname.endsWith("dropboxapi.com");
+    const photo = url.pathname === "/_next/image";
+    if (!dropbox && !photo) return req.continue();
+    if (!box.online) return req.abort();
+    if (req.method() === "OPTIONS") return req.respond({ status: 200, headers: cors });
+    if (photo) {
+      box.photos.push(url.searchParams.get("url"));
+      return req.respond({ status: 200, contentType: "image/png", body: PIXEL });
+    }
+    const json = (status, body) => req.respond({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+    if (url.pathname.endsWith("/get_temporary_link")) {
+      box.links++;
+      return json(200, { link: `https://x.dl.dropboxusercontent.com/${box.links}` });
+    }
+    const arg = JSON.parse(req.headers()["dropbox-api-arg"] ?? "{}");
+    if (url.pathname.endsWith("/files/download")) {
+      return box.files.has(arg.path)
+        ? req.respond({ status: 200, headers: cors, body: box.files.get(arg.path) })
+        : json(409, { error_summary: "path/not_found/" });
+    }
+    if (url.pathname.endsWith("/files/upload")) {
+      box.uploads++;
+      box.files.set(arg.path, req.postData() ?? "");
+      return json(200, {});
+    }
+    return json(200, {});
+  });
+  return box;
+}
+
+const connect = (page) => page.evaluate(() => {
+  localStorage.setItem("dropbox-access-token", "test");
+  localStorage.setItem("dropbox-refresh-token", "test");
+  localStorage.setItem("dropbox-token-expires-at", String(Date.now() + 9e6));
+  localStorage.setItem("dropbox-account-name", "Test");
+});
+
+const CHECKS = {
+  "going back quickly stays on the page you went back to": async (page, base) => {
+    await page.goto(`${base}/recipes`, { waitUntil: "networkidle2" });
+    const loads = countLoads(page);
+    await tap(page, "main a[href^='/recipe?']");
+    await page.waitForFunction(() => location.pathname === "/recipe", { timeout: 4000 });
+    await page.goBack();
+    await wait(5500); // the "is this tap stuck?" timer runs out at 4.5 s
+    if (loads.length) return `reloaded: ${loads}`;
+    if ((await at(page)) !== "/recipes") return `ended on ${await at(page)}`;
+  },
+
+  "switching tabs quickly never reloads": async (page, base) => {
+    await page.goto(`${base}/`, { waitUntil: "networkidle2" });
+    const loads = countLoads(page);
+    for (const href of ["/recipes", "/shopping", "/settings", "/recipes", "/", "/recipes", "/shopping"]) {
+      await tap(page, `nav a[href='${href}']`);
+      await wait(700);
+    }
+    await wait(5000);
+    if (loads.length) return `reloaded: ${loads}`;
+    if ((await at(page)) !== "/shopping") return `ended on ${await at(page)}`;
+  },
+
+  "a short connection drop doesn't reload the page": async (page, base) => {
+    await page.goto(`${base}/recipes`, { waitUntil: "networkidle2" });
+    const loads = countLoads(page);
+    await page.setOfflineMode(true);
+    await wait(500);
+    await page.setOfflineMode(false);
+    await wait(2500);
+    if (loads.length) return `reloaded: ${loads}`;
+  },
+
+  "Dropbox photos: one download, never swapped, back at once": async (page, base) => {
+    const box = await pretendDropbox(page);
+    await page.goto(`${base}/recipes`, { waitUntil: "load" });
+    await page.waitForSelector("main a[href^='/recipe?']");
+    await connect(page);
+    await page.evaluate((slug) => {
+      const all = JSON.parse(localStorage.getItem("cooked-user-recipes"));
+      const one = all.find((r) => r.slug === slug);
+      localStorage.setItem("cooked-user-recipes", JSON.stringify([{ ...one, heroImageUrl: "https://site.example/other.jpg", heroImageDropboxPath: "/images/mine.jpg" }]));
+    }, STARTER);
+    await page.evaluateOnNewDocument(() => {
+      window.__shown = [];
+      new MutationObserver(() => document.querySelectorAll("main a[href^='/recipe?'] img").forEach((i) => window.__shown.push(i.src)))
+        .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+    });
+    const photoShown = () => page.waitForFunction(() => {
+      const img = document.querySelector("main a[href^='/recipe?'] img");
+      return img?.src.startsWith("blob:") && img.complete && img.naturalWidth > 0;
+    }, { timeout: 6000 });
+
+    await page.reload({ waitUntil: "load" });
+    await photoShown();
+    const others = await page.evaluate(() => window.__shown.filter((s) => !s.startsWith("blob:")));
+    if (others.length) return `another photo was shown first: ${others[0]}`;
+    if (box.links !== 1) return `first visit asked Dropbox ${box.links} times`;
+
+    await page.reload({ waitUntil: "load" });
+    await photoShown();
+    if (box.links !== 1) return "downloaded again on the second visit";
+
+    await tap(page, "nav a[href='/shopping']");
+    await page.waitForFunction(() => location.pathname === "/shopping");
+    await wait(400);
+    const placeholder = await page.evaluate(() => new Promise((done) => {
+      const watch = new MutationObserver(() => {
+        const card = document.querySelector("main a[href^='/recipe?']");
+        if (!card) return;
+        watch.disconnect();
+        done(!!card.querySelector(".skeleton"));
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+      document.querySelector("nav a[href='/recipes']").click();
+    }));
+    if (placeholder) return "a placeholder flashed when coming back to the tab";
+
+    box.online = false;
+    await page.reload({ waitUntil: "load" });
+    await photoShown().catch(() => { throw new Error("photo missing without Dropbox"); });
+  },
+
+  "edits made offline merge with another device's when the connection returns": async (page, base) => {
+    const box = await pretendDropbox(page);
+    await page.goto(`${base}/shopping`, { waitUntil: "load" });
+    await connect(page);
+    const item = (id, name) => ({ id, name, sources: [], checked: false, addedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+    const file = "/shopping-list.json";
+    box.files.set(file, JSON.stringify([item("a", "Rice")]));
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => document.querySelector("main").innerText.includes("Rice"), { timeout: 6000 });
+    await wait(500);
+
+    box.online = false;
+    await page.setOfflineMode(true);
+    await page.type("main input", "Milk");
+    await page.keyboard.press("Enter");
+    await wait(2000); // the upload is tried and fails
+    box.files.set(file, JSON.stringify([item("a", "Rice"), item("b", "Eggs")])); // the other device
+    box.online = true;
+    await page.setOfflineMode(false);
+
+    const names = () => JSON.parse(box.files.get(file)).filter((i) => !i.deletedAt).map((i) => i.name).sort().join();
+    for (let i = 0; i < 40 && names() !== "Eggs,Milk,Rice"; i++) await wait(200);
+    if (names() !== "Eggs,Milk,Rice") return `Dropbox ended up with: ${names()}`;
+    if (!(await page.evaluate(() => document.querySelector("main").innerText.includes("Eggs")))) return "the other device's item isn't on screen";
+  },
+};
+
+export async function checkFlows(browser, base) {
+  const problems = [];
+  await Promise.all(Object.entries(CHECKS).map(async ([name, check]) => {
+    const page = await open(browser);
+    page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
+    const problem = await check(page, base).catch((e) => e.message);
+    if (problem) problems.push(`${name}: ${problem}`);
+    console.log(`${problem ? "✖" : "✓"} ${name}`);
+    await page.close();
+  }));
+  return problems;
+}

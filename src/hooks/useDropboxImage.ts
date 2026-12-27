@@ -1,60 +1,41 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
-import { getTemporaryLink } from "@/lib/dropbox/client";
+import { loadPhoto, peekPhoto, type PhotoSize } from "@/lib/photoStore";
 
-const CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
+/** Longest a photo's place stays empty before the original site's photo is shown instead. */
+const HOLD_MS = 4000;
 
-interface CacheEntry {
-  url: string;
-  expiresAt: number;
-}
+/**
+ * A recipe's own photo from Dropbox (kept on the device, see lib/photoStore).
+ * `pending` = still finding out; show a placeholder, not another photo that would then be swapped.
+ * `url: null` and not pending = there is none to show now, use the recipe's external photo.
+ */
+export function useDropboxImage(
+  path: string | undefined,
+  size: PhotoSize,
+  enabled = true,
+): { url: string | null; pending: boolean } {
+  const { getValidAccessToken } = useDropboxAuth();
+  const key = path ? `${size}:${path}` : null;
+  const [settled, setSettled] = useState<{ key: string; url: string | null } | null>(null);
 
-function getCached(path: string): string | null {
-  try {
-    const raw = localStorage.getItem(`cooked-img-cache:${path}`);
-    if (!raw) return null;
-    const entry: CacheEntry = JSON.parse(raw);
-    if (Date.now() >= entry.expiresAt) return null;
-    return entry.url;
-  } catch {
-    return null;
-  }
-}
-
-function setCached(path: string, url: string) {
-  try {
-    const entry: CacheEntry = { url, expiresAt: Date.now() + CACHE_TTL };
-    localStorage.setItem(`cooked-img-cache:${path}`, JSON.stringify(entry));
-  } catch {}
-}
-
-export function useDropboxImage(path: string | undefined): string | null {
-  const { status, getValidAccessToken } = useDropboxAuth();
-  const [url, setUrl] = useState<string | null>(() => {
-    if (!path) return null;
-    return getCached(path);
-  });
+  const isSettled = settled?.key === key;
+  const url = !path ? null : isSettled ? settled!.url : peekPhoto(path, size);
 
   useEffect(() => {
-    if (!path || status !== "connected") return;
-    const cached = getCached(path);
-    if (cached) { setUrl(cached); return; }
+    if (!path || !key || !enabled || peekPhoto(path, size)) return;
+    let done = false;
+    // Once the placeholder has given way to another photo, a late arrival waits for the next visit.
+    const settle = (found: string | null) => {
+      if (done) return;
+      done = true;
+      setSettled({ key, url: found });
+    };
+    const timer = setTimeout(() => settle(null), HOLD_MS);
+    void loadPhoto(path, size, getValidAccessToken).then(settle);
+    return () => { done = true; clearTimeout(timer); };
+  }, [path, key, size, enabled, getValidAccessToken]);
 
-    let cancelled = false;
-    (async () => {
-      const token = await getValidAccessToken();
-      if (!token || cancelled) return;
-      try {
-        const link = await getTemporaryLink(token, path);
-        if (cancelled) return;
-        setCached(path, link);
-        setUrl(link);
-      } catch {}
-    })();
-
-    return () => { cancelled = true; };
-  }, [path, status, getValidAccessToken]);
-
-  return url;
+  return { url, pending: !!path && !url && !isSettled };
 }

@@ -1,4 +1,5 @@
 import { shrinkImage } from "@/lib/shrinkImage";
+import { forgetPhoto } from "@/lib/photoStore";
 
 const API     = "https://api.dropboxapi.com/2";
 const CONTENT = "https://content.dropboxapi.com/2";
@@ -51,6 +52,7 @@ export async function uploadBinary(token: string, path: string, dataUrl: string)
     const body = await res.text();
     throw new Error(`Dropbox upload binary ${res.status}: ${body}`);
   }
+  await forgetPhoto(path);
 }
 
 export async function getTemporaryLink(token: string, path: string): Promise<string> {

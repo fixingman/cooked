@@ -7,7 +7,6 @@ import { FoodImage } from "@/components/ui/FoodImage";
 import type { Recipe } from "@/types/recipe";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
-import { useDropboxImage } from "@/hooks/useDropboxImage";
 import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeHeroProps {
@@ -24,8 +23,6 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
   const saved = isFavourite(recipe.id);
   const bookmarked = isWantToCook(recipe.id);
   const cooked = hasCooked(recipe.id);
-  const dropboxImage = useDropboxImage(recipe.heroImageDropboxPath);
-  const heroSrc = dropboxImage ?? recipe.heroImageUrl;
   const [copied, setCopied] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -69,7 +66,8 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
     <div className="relative h-[55vw] max-h-[480px] min-h-[260px] -mt-[env(safe-area-inset-top)]">
       <div data-hero-photo className="absolute inset-0 bg-cover bg-center">
         <FoodImage
-          src={heroSrc}
+          src={recipe.heroImageUrl}
+          dropboxPath={recipe.heroImageDropboxPath}
           alt={recipe.title}
           fill
           priority

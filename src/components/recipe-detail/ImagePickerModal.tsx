@@ -112,13 +112,8 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
 
     setSaving(true);
 
-    // Versioned path so useDropboxImage cache never serves the old image
+    // Versioned path so the copy kept on each device is never the old photo
     const imagePath = `/images/${recipe.id}-${Date.now()}.jpg`;
-
-    // Clear old Dropbox image cache entry so the old path isn't served
-    if (recipe.heroImageDropboxPath) {
-      try { localStorage.removeItem(`cooked-img-cache:${recipe.heroImageDropboxPath}`); } catch {}
-    }
 
     if (dropboxStatus === "connected") {
       try {

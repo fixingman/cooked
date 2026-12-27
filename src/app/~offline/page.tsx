@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Flame } from "lucide-react";
+import { RetryWhenOnline } from "@/components/layout/RetryWhenOnline";
 
 // Offline fallback document — @ducanh2912/next-pwa precaches `app/~offline/page.tsx` and serves
 // it when a page request fails both the cache and the network. Keep it static and dependency-light.
 export default function OfflinePage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center bg-parchment-100">
+      <RetryWhenOnline />
       <div className="w-16 h-16 bg-saffron-500 rounded-2xl flex items-center justify-center mb-6">
         <Flame size={28} className="text-white" strokeWidth={2.5} />
       </div>

@@ -36,13 +36,13 @@ export function HomeHighlight({ picks, label }: HomeHighlightProps) {
 
   // The Dropbox original wins over the source URL, as in FoodImage. Fixed count, so hooks are stable.
   const dropbox = [
-    useDropboxImage(picks[0]?.heroImageDropboxPath),
-    useDropboxImage(picks[1]?.heroImageDropboxPath),
-    useDropboxImage(picks[2]?.heroImageDropboxPath),
-    useDropboxImage(picks[3]?.heroImageDropboxPath),
-    useDropboxImage(picks[4]?.heroImageDropboxPath),
+    useDropboxImage(picks[0]?.heroImageDropboxPath, 1200),
+    useDropboxImage(picks[1]?.heroImageDropboxPath, 1200),
+    useDropboxImage(picks[2]?.heroImageDropboxPath, 1200),
+    useDropboxImage(picks[3]?.heroImageDropboxPath, 1200),
+    useDropboxImage(picks[4]?.heroImageDropboxPath, 1200),
   ];
-  const sources = picks.slice(0, HIGHLIGHT_COUNT).map((r, i) => ({ recipe: r, url: dropbox[i] ?? r.heroImageUrl }));
+  const sources = picks.slice(0, HIGHLIGHT_COUNT).map((r, i) => ({ recipe: r, url: dropbox[i].url ?? r.heroImageUrl }));
 
   // Keyed on what's shown, so unrelated state changes don't rebuild the textures.
   const key = sources.map(({ recipe: r, url }) => `${r.id}:${url}:${r.title}:${r.totalTimeMinutes}:${r.difficulty}`).join("|");
@@ -71,6 +71,16 @@ export function HomeHighlight({ picks, label }: HomeHighlightProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, failed]);
 
+  // Building the carousel with one set of photos and rebuilding it with another looks like a glitch.
+  if (dropbox.some((d) => d.pending)) {
+    return (
+      <div aria-hidden className="relative left-1/2 w-screen -translate-x-1/2 pb-10">
+        <div className="flex items-center justify-center h-[68vw] max-h-[26rem] md:h-[min(52vw,26rem)]">
+          <div className="w-[78vw] max-w-[31.2rem] aspect-[3/2] rounded-[14px] skeleton" />
+        </div>
+      </div>
+    );
+  }
   if (unsupported || items.length < 2) return <FeaturedHero recipe={picks[0]} label={label} />;
 
   // Breaks out of the page column so the smear reaches both screen edges.

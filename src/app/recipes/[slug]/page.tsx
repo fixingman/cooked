@@ -196,7 +196,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const { servings, scale, increment, decrement } = useServingsScale(recipe.servings);
   const { items: pantryItems, addItem: addToPantry } = usePantry();
   const { addFromRecipe } = useShoppingList();
-  const dropboxImage = useDropboxImage(recipe.heroImageDropboxPath);
+  const { url: dropboxImage } = useDropboxImage(recipe.heroImageDropboxPath, 1200);
   const [pantryOpen, setPantryOpen] = useState(false);
   const [showAddToPantry, setShowAddToPantry] = useState(false);
   const [showAddToList, setShowAddToList] = useState(false);

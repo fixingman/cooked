@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.48.1",
+    date: "2026-12-27",
+    notes: [
+      "Going back quickly or switching tabs no longer throws you back to the page you just left.",
+      "The page no longer reloads itself when your connection drops for a moment.",
+      "Your recipe photos are now kept on your device: they appear at once, work offline and no longer flicker.",
+      "Changes made offline now join up with changes from your other devices, instead of replacing them.",
+    ],
+  },
+  {
     version: "0.48.0",
     date: "2026-12-26",
     notes: [

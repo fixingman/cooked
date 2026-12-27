@@ -55,6 +55,12 @@ const PAGE_CACHE = {
 
 const pwaRuntimeCaching = [
   {
+    // Dropbox photos are kept by lib/photoStore under their path; their links change every time.
+    urlPattern: ({ url, sameOrigin }) =>
+      sameOrigin && url.pathname === "/_next/image" && (url.searchParams.get("url") ?? "").includes("dropboxusercontent.com"),
+    handler: "NetworkOnly",
+  },
+  {
     urlPattern: ({ request, url: { pathname }, sameOrigin }) =>
       request.headers.get("RSC") === "1" && request.headers.get("Next-Router-Prefetch") === "1" &&
       sameOrigin && !pathname.startsWith("/api/"),
@@ -102,7 +108,9 @@ export default withPWA({
   dest: "public",
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
+  // Never reload on reconnect: it threw people out of what they were doing after every short drop.
+  // useDropboxSync catches up by itself.
+  reloadOnOnline: false,
   disable: process.env.NODE_ENV === "development",
   extendDefaultRuntimeCaching: true,
   workboxOptions: {

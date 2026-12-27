@@ -54,7 +54,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/favourites.json` | `useFavourites` | `cooked-favourites` |
 | `/history.json` | `useCookingHistory` | `cooked-history` |
 | `/recipes/index.json` | `useUserRecipes` | `cooked-user-recipes` |
-| `/images/[id].jpg` | `useDropboxImage` | `cooked-img-cache:[path]` (4h TTL) |
+| `/images/[id].jpg` | `useDropboxImage` + `lib/photoStore` | Cache Storage `cooked-photos`, by path and width |
 | `/pantry.json` | `usePantry` | `cooked-pantry` |
 | `/shopping-list.json` | `useShoppingList` | `cooked-shopping-list` |
 
@@ -113,7 +113,7 @@ Sync: favourites/history/recipe-states/settings are last-write-wins too (`useSyn
 ## Key Hooks
 `useDropboxSync<T>` — generic sync primitive used by all data hooks
 `useDropboxAuth` — PKCE OAuth, returns `{ status, accountName, connect, disconnect, getValidAccessToken }`
-`useDropboxImage(path)` — resolves `/images/[id].jpg` → 4h cached Dropbox temp URL
+`useDropboxImage(path, 750 or 1200, enabled)` → `{url, pending}`; `url` is a `blob:` of the copy kept on the device (`lib/photoStore`). In UI use `FoodImage` with `dropboxPath`; never put a Dropbox temporary link on screen
 `useUserRecipes` — `addRecipe` (upsert by id), `removeRecipe`, `getUserRecipe(slug)`
 `usePantry` + `useShoppingList` — pantry↔shopping coordination is done inline in `PantryModal` (toggle low on the same `usePantry` instance that renders, then call `addFromPantry`/`removeFromPantry`). NOTE: `useDropboxSync` state is per-instance — don't toggle one surface from a different hook instance than the one rendering, or the UI won't update.
 

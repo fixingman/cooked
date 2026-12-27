@@ -29,6 +29,8 @@
 | Recipe search — accents + ingredients | unit | ✅ (v0.33.0) | |
 | Refresh imported recipes — plan/merge rules | unit | ✅ (v0.34.0) | Edited fields preserved, Thermomix carry-over, nutrition fill-only, non-English skip |
 | Boot smoke — `/`, `/recipes`, `/settings`, hydration warnings fatal | script | ✅ (v0.34.0) | `npm run smoke` |
+| Flows — quick back, quick tabs, short connection drop: no reloads | script + unit (`tapGuard`) | ✅ (v0.48.1) | `scripts/smoke-flows.mjs`, part of `npm run smoke` and CI |
+| Dropbox photos — one download, no swap, no placeholder on return, shown without Dropbox | script + unit (`photoStore`) | ✅ (v0.48.1) | Pretend Dropbox; iPhone storage limits not tried |
 | Refresh — opt-in translate (confirm, one call/recipe, failure leaves recipe unchanged) | unit + browser (translate endpoint intercepted) | ⚠️ (v0.34.0) | Live Claude translation not exercised — check on deployed dev |
 | translateRecipe — length/type validation, token scaling | unit | ✅ (v0.34.0) | |
 | Refresh imported recipes — Settings flow | browser (local fixture page) | ✅ (v0.34.0) | Check → review → Apply; unreachable page left unstamped; photo import ignored. Real third-party sites not exercised (bot walls). |
@@ -57,7 +59,7 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 | Case | Status | Notes |
 |------|--------|-------|
 | Offline create → localStorage persists | ⚠️ | |
-| Reconnect flushes `pendingRef` (`window.online`) | ⚠️ | |
+| Reconnect merges with another device's changes (`window.online`) | ✅ (v0.48.1) | `smoke-flows.mjs`, pretend Dropbox; real two devices not tried |
 | Token refresh: network error keeps tokens (only 400/401 clears) | ⚠️ | |
 | Merge — recipes by ID | ✅ (v0.38.3) | Unit: stable import id, hand edits kept over a re-import, repeated id collapsed |
 | Merge — recipe-states union `cookedAt`, OR `wantToCook`, first non-null rating | ⚠️ | |
@@ -117,7 +119,7 @@ Serving-scale regression tests in `src/__tests__/servings.test.ts` cover missing
 
 ### How to extend coverage
 - Parser/pure-function behaviour → add to `src/__tests__/` (vitest), name the test after the bug/behaviour.
-- Boot / render regressions → `scripts/smoke-boot.mjs` already guards homepage + recipes grid; add routes there.
+- Boot / render regressions → `scripts/smoke-boot.mjs` already guards homepage + recipes grid; add routes there. Bugs found by using the app (navigation, connection, photos, sync) → a check in `scripts/smoke-flows.mjs`.
 - Sync + multi-device → currently manual; the two-device race is the most valuable thing to automate next.
 
 ## F-15 offline baseline — 2026-12-14

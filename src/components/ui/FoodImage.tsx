@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useDropboxImage } from "@/hooks/useDropboxImage";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +18,9 @@ interface FoodImageProps {
   dropboxPath?: string;
 }
 
+/** Photos already shown this visit appear at once when you come back to them, without the fade. */
+const shown = new Set<string>();
+
 export function FoodImage({
   src,
   alt,
@@ -30,11 +33,25 @@ export function FoodImage({
   sizes,
   dropboxPath,
 }: FoodImageProps) {
-  const [loaded, setLoaded] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(!!priority);
+  const size = priority ? 1200 : 750;
+  const { url: dropboxUrl, pending } = useDropboxImage(dropboxPath, size, near);
+  // A path that arrives later (upload just finished) must not blank the photo already on screen.
+  const firstPath = useRef(dropboxPath);
+  const hold = pending && dropboxPath === firstPath.current;
+  const resolvedSrc = dropboxUrl ?? src;
+  const [loaded, setLoaded] = useState(() => !hold && shown.has(resolvedSrc));
   const [error, setError] = useState(false);
 
-  const dropboxUrl = useDropboxImage(dropboxPath);
-  const resolvedSrc = dropboxUrl ?? src;
+  // Like loading="lazy": photos further down the list are fetched when you get near them.
+  useEffect(() => {
+    const el = box.current;
+    if (near || !dropboxPath || !el) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "600px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [near, dropboxPath]);
 
   // Retry when the source changes (e.g. Dropbox URL resolves after external src errored)
   useEffect(() => {
@@ -44,23 +61,23 @@ export function FoodImage({
   const fallbackSrc = "https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=800&q=80";
 
   return (
-    <div className={cn("overflow-hidden", containerClassName)}>
-      <Image
+    <div ref={box} className={cn("overflow-hidden", containerClassName)}>
+      {!hold && <Image
         src={error ? fallbackSrc : resolvedSrc}
         alt={alt}
         fill={fill}
         width={!fill ? width : undefined}
         height={!fill ? height : undefined}
-        priority={priority}
+        priority={priority && !resolvedSrc.startsWith("blob:")}
         sizes={sizes || "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => { shown.add(resolvedSrc); setLoaded(true); }}
         onError={() => setError(true)}
         className={cn(
           "object-cover transition-opacity duration-200",
           loaded ? "opacity-100" : "opacity-0",
           className
         )}
-      />
+      />}
       {!loaded && (
         <div className="absolute inset-0 skeleton" />
       )}

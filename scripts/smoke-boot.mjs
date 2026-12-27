@@ -17,12 +17,14 @@
  *   1. Homepage `/`        → greeting <h1> renders (booted past hydration)
  *   2. Recipes `/recipes`  → at least one recipe link renders (12 starters seed on first run)
  *   3. Settings `/settings` → renders; any React hydration warning fails the run
- *   3. Zero uncaught page errors throughout.
+ *   4. Flows (smoke-flows.mjs) → no page bounces or reloads, photos kept, offline edits merged
+ *   5. Zero uncaught page errors throughout.
  */
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
+import { checkFlows } from "./smoke-flows.mjs";
 
 const PORT = process.env.SMOKE_PORT || "3099";
 const BASE = process.env.SMOKE_URL || `http://localhost:${PORT}`;
@@ -159,6 +161,9 @@ async function main() {
       if (crashed) throw new Error(`${path} crashed with saved data`);
     }
     console.log("✓ Pages rendered with saved data");
+
+    // 5. Moving around, losing the connection, photos and sync (scripts/smoke-flows.mjs)
+    errors.push(...(await checkFlows(browser, BASE)));
   } finally {
     await browser.close();
     if (server) server.kill("SIGTERM");

@@ -27,6 +27,10 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-020 | Cook mode on phones hides the instruction on steps with many ingredients and a timer | ✅ Resolved | v0.45.1 |
 | BUG-021 | Home and Settings redraw after opening when there is saved pantry or settings data (React #418/#425) | ✅ Resolved | v0.46.1 |
 | BUG-014 | Homepage greeting hydration mismatch (server time ≠ client time) | ✅ Resolved | v0.29.1 |
+| BUG-022 | Going back or switching tabs quickly reloads the page you just left (4.5 s later) | ✅ Resolved | v0.48.1 |
+| BUG-023 | Page reloads after every short connection drop | ✅ Resolved | v0.48.1 |
+| BUG-024 | Reconnecting uploads this device's copy over another device's changes | ✅ Resolved | v0.48.1 |
+| BUG-025 | Dropbox photos download again every 4 hours and flicker (external photo first) | ✅ Resolved | v0.48.1 |
 
 ---
 

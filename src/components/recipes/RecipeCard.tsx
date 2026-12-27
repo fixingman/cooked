@@ -7,7 +7,6 @@ import { Clock, ShoppingCart, Check } from "lucide-react";
 import { FoodImage } from "@/components/ui/FoodImage";
 import { Badge } from "@/components/ui/Badge";
 import { RecipeRating } from "@/components/ui/RecipeRating";
-import { useDropboxImage } from "@/hooks/useDropboxImage";
 import { cn } from "@/lib/cn";
 import { formatMinutes } from "@/lib/formatTime";
 import type { Recipe } from "@/types/recipe";
@@ -65,10 +64,6 @@ function AddToShoppingButton({
 }
 
 export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", index = 0, isCooked = false, onAddToShopping }: RecipeCardProps) {
-  // Prefer Dropbox copy whenever available — external URLs can expire or be blocked.
-  const dropboxImage = useDropboxImage(recipe.heroImageDropboxPath);
-  const imageSrc = dropboxImage ?? recipe.heroImageUrl;
-
   if (viewMode === "list") {
     return (
       <motion.div
@@ -80,7 +75,8 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
           <div className="flex gap-4 p-4 bg-parchment-200 rounded-card border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 group">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0">
               <FoodImage
-                src={imageSrc}
+                src={recipe.heroImageUrl}
+                dropboxPath={recipe.heroImageDropboxPath}
                 alt={recipe.title}
                 fill
                 sizes="80px"
@@ -127,7 +123,8 @@ export const RecipeCard = memo(function RecipeCard({ recipe, viewMode = "grid", 
         <div className="group bg-parchment-200 rounded-card overflow-hidden border border-parchment-300 hover:shadow-card-lg transition-shadow duration-300 cursor-pointer h-full flex flex-col">
           <div className="relative aspect-[4/3] overflow-hidden">
             <FoodImage
-              src={imageSrc}
+              src={recipe.heroImageUrl}
+              dropboxPath={recipe.heroImageDropboxPath}
               alt={recipe.title}
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
