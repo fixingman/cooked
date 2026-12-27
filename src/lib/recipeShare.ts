@@ -1,109 +1,84 @@
-import type { Recipe } from "@/types/recipe";
-import { decodeEntities } from "@/lib/htmlEntities";
-import { scaleQuantity } from "@/lib/scaleIngredient";
+import type { CookingStep, Ingredient, Recipe, ThermomixStep } from "@/types/recipe";
 
-export interface SharedRecipe {
-  title: string;
-  ingredients: string[];
-  steps: string[];
-  servings: number;
-  source?: string;
+export const MAX_SHARE_BYTES = 256_000;
+export const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroImageUrl" | "sourceUrl" |
+  "authorName" | "servings" | "prepTimeMinutes" | "cookTimeMinutes" | "timesEstimated" | "difficulty" |
+  "cuisine" | "ingredients" | "steps" | "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" |
+  "sodium" | "saturatedFat" | "cholesterol" | "transFat">;
+
+export type SharedRecipe = SharedFields;
+
+const text = (value: unknown) => typeof value === "string" ? value : undefined;
+const number = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
 }
-
-const MAX_LINK_LENGTH = 8000;
-const MAX_RECIPE_BYTES = 100_000;
-const PREFIX = "#recipe-v1=";
 
 function webUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return;
   try {
     const url = new URL(value);
-    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return url.href;
+    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password &&
+        !/(^|\.)(dropboxusercontent\.com|dropboxapi\.com|dropbox\.com)$/i.test(url.hostname)) return url.href;
   } catch {}
 }
 
-export function recipeForSharing(recipe: Recipe): SharedRecipe {
+function ingredient(value: unknown, index: number): Ingredient | null {
+  const item = record(value);
+  const name = text(item.name);
+  if (!name?.trim()) return null;
+  return { id: String(index), name, quantity: number(item.quantity) ?? 0, unit: text(item.unit) ?? "",
+    quantityMax: number(item.quantityMax), group: text(item.group), optional: item.optional === true,
+    quantityImperial: number(item.quantityImperial), unitImperial: text(item.unitImperial) };
+}
+
+function machineStep(value: unknown): ThermomixStep | undefined {
+  const tm = record(value);
+  const instruction = text(tm.instruction);
+  const timeSeconds = number(tm.timeSeconds);
+  const tempC = tm.tempC === "Varoma" ? tm.tempC : number(tm.tempC);
+  const speed = number(tm.speed);
+  if (instruction === undefined || timeSeconds === undefined || tempC === undefined || speed === undefined) return;
+  const accessories = Array.isArray(tm.accessories)
+    ? tm.accessories.filter((item): item is NonNullable<ThermomixStep["accessories"]>[number] =>
+      item === "simmering-basket" || item === "varoma-tray" || item === "butterfly")
+    : undefined;
+  return { instruction, timeSeconds, tempC, speed, label: text(tm.label),
+    reverse: tm.reverse === true, turbo: tm.turbo === true, dough: tm.dough === true,
+    noCup: tm.noCup === true, inferred: tm.inferred === true, accessories,
+    mode: tm.mode === "slow-cook" || tm.mode === "sous-vide" || tm.mode === "thermo-serve" ? tm.mode : undefined };
+}
+
+function step(value: unknown, index: number): CookingStep | null {
+  const item = record(value);
+  const instruction = text(item.instruction);
+  if (!instruction?.trim()) return null;
+  return { id: String(index), order: index + 1, instruction, shortLabel: text(item.shortLabel) ?? "",
+    durationSeconds: number(item.durationSeconds), temperature: number(item.temperature), thermomix: machineStep(item.thermomix) };
+}
+
+/** Explicit snapshot. Never store library IDs, edits/history, notes or Dropbox credentials/paths. */
+export function recipeForSharing(value: unknown): SharedRecipe | null {
+  const recipe = record(value);
+  const title = text(recipe.title)?.trim();
+  if (!title || !Array.isArray(recipe.ingredients) || !Array.isArray(recipe.steps)) return null;
+  const ingredients = recipe.ingredients.map(ingredient);
+  const steps = recipe.steps.map(step);
+  if (ingredients.includes(null) || steps.includes(null)) return null;
   return {
-    title: decodeEntities(recipe.title),
-    servings: recipe.servings,
-    ingredients: recipe.ingredients.map(item => {
-      const quantity = scaleQuantity(item.quantity, 1);
-      const maximum = item.quantityMax ? scaleQuantity(item.quantityMax, 1) : "";
-      return [
-        item.group ? `${decodeEntities(item.group)}:` : "",
-        quantity && maximum ? `${quantity}–${maximum}` : quantity,
-        item.unit === "whole" ? "" : item.unit,
-        decodeEntities(item.name),
-        item.optional ? "(optional)" : "",
-      ].filter(Boolean).join(" ");
-    }),
-    steps: recipe.steps.map(step => decodeEntities(step.instruction)),
-    source: webUrl(recipe.sourceUrl),
+    title, ingredients: ingredients as Ingredient[], steps: steps as CookingStep[],
+    description: text(recipe.description) ?? "", subtitle: text(recipe.subtitle),
+    authorName: text(recipe.authorName) ?? "", sourceUrl: webUrl(recipe.sourceUrl),
+    heroImageUrl: webUrl(recipe.heroImageUrl) ?? "",
+    cuisine: text(recipe.cuisine) ?? "", servings: number(recipe.servings) ?? 0,
+    difficulty: recipe.difficulty === "easy" || recipe.difficulty === "hard" ? recipe.difficulty : "medium",
+    prepTimeMinutes: number(recipe.prepTimeMinutes) ?? 0, cookTimeMinutes: number(recipe.cookTimeMinutes) ?? 0,
+    timesEstimated: recipe.timesEstimated === true,
+    calories: number(recipe.calories), protein: number(recipe.protein), fat: number(recipe.fat),
+    carbs: number(recipe.carbs), fiber: number(recipe.fiber), sugar: number(recipe.sugar),
+    sodium: number(recipe.sodium), saturatedFat: number(recipe.saturatedFat),
+    cholesterol: number(recipe.cholesterol), transFat: number(recipe.transFat),
   };
-}
-
-export function sharedRecipeText(recipe: SharedRecipe): string {
-  return [
-    recipe.title,
-    recipe.servings > 0 ? `Serves ${recipe.servings}` : "",
-    ["Ingredients", ...recipe.ingredients].join("\n"),
-    ["Method", ...recipe.steps.map((step, index) => `${index + 1}. ${step}`)].join("\n"),
-    recipe.source ? `Source: ${recipe.source}` : "",
-  ].filter(Boolean).join("\n\n");
-}
-
-async function readLimited(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
-  const reader = stream.getReader();
-  const buffer = new Uint8Array(limit);
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return buffer.subarray(0, length);
-      if (length + value.length > limit) throw new Error("Recipe is too large");
-      buffer.set(value, length);
-      length += value.length;
-    }
-  } finally {
-    await reader.cancel();
-  }
-}
-
-export async function makeRecipeShareLink(recipe: SharedRecipe, origin: string): Promise<string | null> {
-  const json = JSON.stringify(recipe);
-  try {
-    const bytes = new TextEncoder().encode(json);
-    if (bytes.length > MAX_RECIPE_BYTES) return null;
-    const compressed = await readLimited(
-      new Blob([json]).stream().pipeThrough(new CompressionStream("gzip")), MAX_LINK_LENGTH,
-    );
-    const encoded = btoa(String.fromCharCode(...Array.from(compressed))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-    const url = new URL("/share/recipe", origin);
-    url.hash = PREFIX + encoded;
-    return url.href.length <= MAX_LINK_LENGTH ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function readRecipeShareLink(hash: string): Promise<SharedRecipe | null> {
-  if (!hash.startsWith(PREFIX) || hash.length > MAX_LINK_LENGTH) return null;
-  const encoded = hash.slice(PREFIX.length);
-  if (!/^[a-zA-Z0-9_-]+$/.test(encoded)) return null;
-  try {
-    const compressed = Uint8Array.from(atob(encoded.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
-    const bytes = await readLimited(
-      new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip")), MAX_RECIPE_BYTES,
-    );
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const { title, ingredients, steps, servings, source } = parsed as Partial<SharedRecipe>;
-    const strings = (value: unknown): value is string[] =>
-      Array.isArray(value) && value.every(item => typeof item === "string");
-    if (typeof title !== "string" || !title.trim() || !strings(ingredients) || !strings(steps) ||
-        typeof servings !== "number" || !Number.isFinite(servings)) return null;
-    return { title, ingredients, steps, servings, source: webUrl(source) };
-  } catch {
-    return null;
-  }
 }

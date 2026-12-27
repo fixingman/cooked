@@ -24,6 +24,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
+import { startSmokeBlobStore } from "./smoke-blob-store.mjs";
 import { checkFlows } from "./smoke-flows.mjs";
 
 const PORT = process.env.SMOKE_PORT || "3099";
@@ -78,47 +79,52 @@ async function waitForServer(url, timeoutMs = 60_000) {
 async function main() {
   const chrome = resolveChrome();
   let server;
-
-  if (ownServer) {
-    console.log("• Building (next build)…");
-    await waitForExit(run("npx", ["next", "build"]));
-    console.log(`• Starting server on :${PORT}…`);
-    server = spawn("npx", ["next", "start", "-p", PORT], { stdio: "inherit" });
-    server.on("error", (e) => {
-      console.error("✖ Failed to start server:", e);
-      process.exit(2);
-    });
-  }
-
-  await waitForServer(BASE);
-
-  const browser = await puppeteer.launch({
-    executablePath: chrome,
-    headless: "new",
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
-
-  // Recoverable React hydration-mismatch family (#418–#425) + explicit hydration text.
-  // These are warnings, not boot failures — React recovers by re-rendering on the client.
-  // A truly fatal mount crash leaves the page blank and trips the waitForSelector timeouts below.
-  const RECOVERABLE = [/Minified React error #4(18|19|2[0-5])/, /hydrat/i];
-
-  const errors = [];
-  const warnings = [];
-  const fatalConsole = [];
-  const page = await browser.newPage();
-  page.on("pageerror", (e) => {
-    if (RECOVERABLE.some((re) => re.test(e.message))) warnings.push(e.message);
-    else errors.push(e.message);
-  });
-  page.on("console", (msg) => {
-    if (msg.type() === "error") {
-      const text = msg.text();
-      if (!NOISE.some((re) => re.test(text))) fatalConsole.push(text);
-    }
-  });
-
+  let blobs;
+  let browser;
   try {
+    if (ownServer) {
+      console.log("• Building (next build)…");
+      await waitForExit(run("npx", ["next", "build"]));
+      console.log(`• Starting server on :${PORT}…`);
+      blobs = await startSmokeBlobStore();
+      server = spawn("npx", ["next", "start", "-p", PORT], {
+        stdio: "inherit",
+        env: { ...process.env, NETLIFY_BLOBS_CONTEXT: blobs.context },
+      });
+      server.on("error", (e) => {
+        console.error("✖ Failed to start server:", e);
+        process.exit(2);
+      });
+    }
+
+    await waitForServer(BASE);
+
+    browser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: "new",
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+
+    // Recoverable React hydration-mismatch family (#418–#425) + explicit hydration text.
+    // These are warnings, not boot failures — React recovers by re-rendering on the client.
+    // A truly fatal mount crash leaves the page blank and trips the waitForSelector timeouts below.
+    const RECOVERABLE = [/Minified React error #4(18|19|2[0-5])/, /hydrat/i];
+
+    const errors = [];
+    const warnings = [];
+    const fatalConsole = [];
+    const page = await browser.newPage();
+    page.on("pageerror", (e) => {
+      if (RECOVERABLE.some((re) => re.test(e.message))) warnings.push(e.message);
+      else errors.push(e.message);
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        const text = msg.text();
+        if (!NOISE.some((re) => re.test(text))) fatalConsole.push(text);
+      }
+    });
+
     // 1. Homepage boots + greeting renders
     await page.goto(BASE, { waitUntil: "networkidle2", timeout: 30_000 });
     await page.waitForSelector("h1", { timeout: 15_000 });
@@ -163,29 +169,30 @@ async function main() {
     console.log("✓ Pages rendered with saved data");
 
     // 5. Moving around, losing the connection, photos and sync (scripts/smoke-flows.mjs)
-    errors.push(...(await checkFlows(browser, BASE)));
+    if (!blobs) console.log("• Guest sharing check runs when smoke starts its own server.");
+    errors.push(...(await checkFlows(browser, BASE, { testSharing: !!blobs })));
+
+    // Hydration mismatches are recoverable at runtime but always a real bug (BUG-014, BUG-017 were
+    // both hidden by treating them as warnings), so they fail the smoke test.
+    if (warnings.length) {
+      console.error(`\n✖ ${warnings.length} React hydration warning(s) — server and client HTML differ:`);
+      [...new Set(warnings)].forEach((w) => console.error("  ", w));
+      process.exitCode = 1;
+    }
+
+    if (errors.length || fatalConsole.length) {
+      console.error("\n✖ Boot smoke test FAILED — fatal errors detected:");
+      errors.forEach((e) => console.error("  pageerror:", e));
+      fatalConsole.forEach((e) => console.error("  console.error:", e));
+      process.exitCode = 1;
+    } else if (!warnings.length) {
+      console.log("\n✓ Boot smoke test passed.");
+    }
   } finally {
-    await browser.close();
-    if (server) server.kill("SIGTERM");
+    await browser?.close();
+    server?.kill("SIGTERM");
+    blobs?.close();
   }
-
-  // Hydration mismatches are recoverable at runtime but always a real bug (BUG-014, BUG-017 were
-  // both hidden by treating them as warnings), so they fail the smoke test.
-  if (warnings.length) {
-    console.error(`\n✖ ${warnings.length} React hydration warning(s) — server and client HTML differ:`);
-    [...new Set(warnings)].forEach((w) => console.error("  ", w));
-    process.exit(1);
-  }
-
-  if (errors.length || fatalConsole.length) {
-    console.error("\n✖ Boot smoke test FAILED — fatal errors detected:");
-    errors.forEach((e) => console.error("  pageerror:", e));
-    fatalConsole.forEach((e) => console.error("  console.error:", e));
-    process.exit(1);
-  }
-
-  console.log("\n✓ Boot smoke test passed.");
-  process.exit(0);
 }
 
 main().catch((e) => {

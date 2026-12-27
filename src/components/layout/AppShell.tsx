@@ -9,7 +9,7 @@ import { useScrollPosition } from "@/hooks/useScrollPosition";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/share/recipe") return <>{children}</>;
+  if (pathname.startsWith("/share/recipe/")) return <>{children}</>;
   return <LibraryShell pathname={pathname}>{children}</LibraryShell>;
 }
 

@@ -76,35 +76,52 @@ const connect = (page) => page.evaluate(() => {
   localStorage.setItem("dropbox-account-name", "Test");
 });
 
+const SHARE_CHECK = "a shared recipe opens for a recipient with no library";
 const CHECKS = {
-  "a shared recipe opens for a recipient with no library": async (page, base) => {
-    await pretendDropbox(page);
+  [SHARE_CHECK]: async (page, base) => {
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async text => { window.copiedRecipeLink = text; } },
+      });
+    });
     await page.goto(`${base}/recipes`, { waitUntil: "load" });
     await page.waitForSelector("main a[href^='/recipe?']");
     await page.goto(`${base}/recipe?slug=${STARTER}`, { waitUntil: "load" });
     await page.waitForSelector("button[aria-label='Share recipe']");
-    const title = await page.$eval("h1", el => el.textContent.trim());
+    const title = await page.$eval("main h1", el => el.textContent.trim());
     await tap(page, "button[aria-label='Share recipe']");
-    const field = "dialog[open] textarea[aria-label='Recipe link']";
+    await page.waitForFunction(() => [...document.querySelectorAll("dialog[open] button")].some(button => button.textContent.trim() === "Create link"));
+    await page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find(button => button.textContent.trim() === "Create link").click());
+    const field = "dialog[open] input[aria-label='Recipe link']";
     await page.waitForSelector(field);
     const url = await page.$eval(field, el => el.value);
+    await page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find(button => button.textContent.trim() === "Copy link").click());
+    if (await page.evaluate(() => window.copiedRecipeLink) !== url) return "copy button did not write the share link";
 
     const context = await page.browser().createBrowserContext();
     try {
       const guest = await context.newPage();
+      await guest.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      const guestErrors = [];
+      guest.on("pageerror", error => guestErrors.push(error.message));
       await guest.goto(url, { waitUntil: "load" });
+      await guest.waitForSelector("article h1");
+      await guest.reload({ waitUntil: "domcontentloaded" });
       await guest.waitForSelector("article h1");
       const content = await guest.evaluate(() => ({
         title: document.querySelector("article h1").textContent.trim(),
         ingredients: document.querySelectorAll("article ul li").length,
         steps: document.querySelectorAll("article ol li").length,
         library: localStorage.getItem("cooked-user-recipes"),
+        guest: document.querySelector("main")?.textContent.includes("Guest view"),
       }));
-      if (content.title !== title || !content.ingredients || !content.steps || content.library) {
-        return "shared recipe didn't render independently of the library";
+      if (content.title !== title || !content.ingredients || !content.steps || content.library || !content.guest) {
+        return `shared recipe mismatch: ${JSON.stringify({ title, ...content, library: !!content.library })}`;
       }
-      await guest.goto(`${base}/share/recipe#recipe-v1=broken`, { waitUntil: "load" });
+      const unknown = "12345678-1234-4234-8234-123456789abc";
+      await guest.goto(`${base}/share/recipe/${unknown}`, { waitUntil: "load" });
       await guest.waitForFunction(() => document.querySelector("h1")?.textContent === "Recipe link unavailable");
+      return guestErrors.join("; ");
     } finally {
       await context.close();
     }
@@ -220,14 +237,15 @@ const CHECKS = {
   },
 };
 
-export async function checkFlows(browser, base) {
+export async function checkFlows(browser, base, { testSharing = false } = {}) {
   const problems = [];
   for (const round of [CHECKS, COOK_CHECKS]) await Promise.all(Object.entries(round).map(async ([name, check]) => {
+    if (name === SHARE_CHECK && !testSharing) return;
     const page = await open(browser);
     page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
     const problem = await check(page, base).catch((e) => e.message);
     if (problem) problems.push(`${name}: ${problem}`);
-    console.log(`${problem ? "✖" : "✓"} ${name}`);
+    console.log(`${problem ? "✖" : "✓"} ${name}${problem ? `: ${problem}` : ""}`);
     await page.close();
   }));
   return problems;

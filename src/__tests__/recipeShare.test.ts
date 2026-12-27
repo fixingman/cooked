@@ -1,39 +1,54 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
-import { makeRecipeShareLink, readRecipeShareLink, recipeForSharing, sharedRecipeText } from "@/lib/recipeShare";
+import { POST } from "@/app/api/shared-recipes/route";
+import { GET } from "@/app/api/shared-recipes/[id]/route";
 
-describe("account-free recipe sharing", () => {
-  it("round-trips an explicit recipe snapshot with no library or private image data", async () => {
-    const saved = {
-      ...STARTER_RECIPES[0],
-      title: "Crème &amp; lemon",
-      heroImageDropboxPath: "/private/photo",
-      sourceUrl: "https://example.com/recipe",
-      chefNotes: "Private notes",
-    };
-    const snapshot = recipeForSharing(saved);
-    const link = new URL((await makeRecipeShareLink(snapshot, "https://example.com"))!);
-    expect(link.pathname).toBe("/share/recipe");
-    expect(link.search).toBe("");
-    expect(await readRecipeShareLink(link.hash)).toEqual(snapshot);
-    expect(snapshot.title).toBe("Crème & lemon");
-    expect(snapshot.ingredients.length).toBeGreaterThan(0);
-    expect(snapshot.steps.length).toBeGreaterThan(0);
-    expect(JSON.stringify(snapshot)).not.toMatch(/Private notes|private\/photo|starter-/);
+const store = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("@/lib/sharedRecipeStore", () => ({
+  sharedRecipeStore: () => ({ setJSON: async (id: string, value: unknown) => store.set(id, value),
+    get: async (id: string) => store.get(id) ?? null }),
+}));
+
+beforeEach(() => store.clear());
+const endpoint = "https://example.com/api/shared-recipes";
+const create = (recipe: unknown, origin = "https://example.com") => POST(new Request(endpoint, {
+  method: "POST", headers: { origin }, body: JSON.stringify(recipe),
+}));
+
+describe("guest recipe links", () => {
+  it("serves a reusable snapshot with no session or private library fields", async () => {
+    const saved = { ...STARTER_RECIPES[0], chefNotes: "Private notes", heroImageDropboxPath: "/private/photo",
+      sourceUrl: "javascript:alert(1)", heroImageUrl: "https://x.dl.dropboxusercontent.com/private-link" };
+    const created = await create(saved);
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    for (let visit = 0; visit < 2; visit++) {
+      const result = await GET(new Request(`${endpoint}/${id}`), { params: { id } });
+      expect(result.status).toBe(200);
+      const snapshot = await result.json();
+      expect(snapshot).toMatchObject({ title: saved.title, heroImageUrl: "" });
+      expect(snapshot.ingredients).toHaveLength(saved.ingredients.length);
+      expect(snapshot.steps).toHaveLength(saved.steps.length);
+      expect(snapshot).not.toHaveProperty("sourceUrl");
+      expect(JSON.stringify(snapshot)).not.toMatch(/Private notes|private\/photo|starter-|private-link/);
+    }
   });
 
-  it("rejects malformed links and falls back to readable text for large recipes", async () => {
-    const snapshot = recipeForSharing(STARTER_RECIPES[0]);
-    const big = { ...snapshot, steps: ["x".repeat(110000)] };
-    expect(await makeRecipeShareLink(big, "https://example.com")).toBeNull();
-    expect(sharedRecipeText(big)).toContain("Ingredients");
-    expect(await readRecipeShareLink("#recipe-v1=bad")).toBeNull();
-    expect(await readRecipeShareLink("")).toBeNull();
+  it("keeps a short link for a long recipe and preserves its full method", async () => {
+    const saved = STARTER_RECIPES[0];
+    const instruction = "Stir until smooth. ".repeat(1000);
+    const created = await create({ ...saved, steps: [{ ...saved.steps[0], instruction }] });
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    expect(id).toHaveLength(36);
+    const result = await GET(new Request(`${endpoint}/${id}`), { params: { id } });
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(await result.json()).toMatchObject({ steps: [{ instruction }] });
   });
 
-  it("rejects unsafe source URLs in incoming payloads", async () => {
-    const snapshot = { ...recipeForSharing(STARTER_RECIPES[0]), source: "javascript:alert(1)" };
-    const link = new URL((await makeRecipeShareLink(snapshot, "https://example.com"))!);
-    expect((await readRecipeShareLink(link.hash))?.source).toBeUndefined();
+  it("rejects foreign origins, oversized requests and invalid link IDs", async () => {
+    expect((await create({}, "https://other.example")).status).toBe(403);
+    expect((await create({ description: "x".repeat(256001) })).status).toBe(413);
+    expect((await GET(new Request(endpoint), { params: { id: "broken" } })).status).toBe(404);
   });
 });

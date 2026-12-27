@@ -59,6 +59,10 @@ const PAGE_CACHE = {
 
 const pwaRuntimeCaching = [
   {
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/shared-recipes/"),
+    handler: "NetworkOnly",
+  },
+  {
     // Dropbox photos are kept by lib/photoStore under their path; their links change every time.
     urlPattern: ({ url, sameOrigin }) =>
       sameOrigin && url.pathname === "/_next/image" && (url.searchParams.get("url") ?? "").includes("dropboxusercontent.com"),

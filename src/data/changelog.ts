@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.49.0",
+    date: "2026-12-27",
+    notes: [
+      "Share a recipe with a short link. Anyone with the link can open it in Guest view without an account.",
+    ],
+  },
+  {
     version: "0.48.5",
     date: "2026-12-27",
     notes: [

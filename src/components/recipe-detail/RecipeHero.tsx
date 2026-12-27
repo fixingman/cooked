@@ -7,7 +7,7 @@ import { FoodImage } from "@/components/ui/FoodImage";
 import type { Recipe } from "@/types/recipe";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
-import { makeRecipeShareLink, recipeForSharing, sharedRecipeText } from "@/lib/recipeShare";
+import { recipeForSharing, SHARE_ID } from "@/lib/recipeShare";
 import { decodeEntities } from "@/lib/htmlEntities";
 
 interface RecipeHeroProps {
@@ -25,9 +25,10 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
   const bookmarked = isWantToCook(recipe.id);
   const cooked = hasCooked(recipe.id);
   const shareDialog = useRef<HTMLDialogElement>(null);
-  const shareField = useRef<HTMLTextAreaElement>(null);
+  const shareField = useRef<HTMLInputElement>(null);
   const shareRequest = useRef(0);
-  const [shareContent, setShareContent] = useState<{ value: string; link: boolean } | null>(null);
+  const [shareLink, setShareLink] = useState("");
+  const [shareError, setShareError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -59,32 +60,47 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
     }
   }
 
-  async function share() {
-    const dialog = shareDialog.current;
-    if (!dialog || dialog.open) return;
-    const request = ++shareRequest.current;
-    const snapshot = recipeForSharing(recipe);
-    setShareContent(null);
+  function share() {
+    setShareLink("");
+    setShareError("");
     setCopyStatus("");
-    dialog.showModal();
-    const link = await makeRecipeShareLink(snapshot, window.location.origin);
-    if (request === shareRequest.current && dialog.open) {
-      setShareContent({ value: link ?? sharedRecipeText(snapshot), link: link !== null });
+    shareDialog.current?.showModal();
+  }
+
+  async function createShareLink() {
+    const request = ++shareRequest.current;
+    setShareError("");
+    setCopyStatus("Creating link…");
+    try {
+      const response = await fetch("/api/shared-recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(recipeForSharing(recipe)),
+      });
+      if (!response.ok) throw new Error("Share unavailable");
+      const { id } = await response.json();
+      if (typeof id !== "string" || !SHARE_ID.test(id)) throw new Error("Invalid link");
+      if (request === shareRequest.current && shareDialog.current?.open) {
+        setShareLink(new URL(`/share/recipe/${id}`, window.location.origin).href);
+        setCopyStatus("");
+      }
+    } catch {
+      if (request === shareRequest.current) {
+        setCopyStatus("");
+        setShareError("Couldn’t create a link. Check your connection and try again.");
+      }
     }
   }
 
   async function copyShare() {
-    if (!shareContent) return;
-    const request = shareRequest.current;
-    let message: string;
     try {
-      await navigator.clipboard.writeText(shareContent.value);
-      message = shareContent.link ? "Link copied" : "Recipe copied";
+      await navigator.clipboard.writeText(shareLink);
+      setCopyStatus("Link copied");
     } catch {
+      shareField.current?.focus();
       shareField.current?.select();
-      message = "Copy the selected text to share it.";
+      setCopyStatus("Copy the selected link to share it.");
     }
-    if (request === shareRequest.current) setCopyStatus(message);
   }
 
   return (
@@ -203,34 +219,23 @@ export function RecipeHero({ recipe, onEdit, onDelete, onChangeImage }: RecipeHe
         </div>
       </div>
 
-      <dialog ref={shareDialog} aria-labelledby="share-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-parchment-100 p-5 text-ink-900 backdrop:bg-black/40">
+      <dialog ref={shareDialog} onClose={() => { shareRequest.current++; }} aria-labelledby="share-title" className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-parchment-100 p-5 text-ink-900 backdrop:bg-black/40">
         <h2 id="share-title" className="font-display text-xl font-semibold">Share recipe</h2>
-        {shareContent ? (
-          <>
-            <p className="mt-2 text-sm text-ink-600">
-              {shareContent.link
-                ? "Anyone with the link can read this copy of the recipe without an account."
-                : "Send this recipe as text."}
-            </p>
-            <textarea
-              ref={shareField}
-              readOnly
-              aria-label={shareContent.link ? "Recipe link" : "Recipe text"}
-              rows={shareContent.link ? 2 : 5}
-              value={shareContent.value}
-              onFocus={event => event.currentTarget.select()}
-              className="mt-4 w-full rounded-lg border border-parchment-300 bg-parchment-50 p-2 text-sm"
-            />
-            <p role="status" className="min-h-5 text-sm">{copyStatus}</p>
-          </>
-        ) : <p role="status" className="mt-2">Preparing recipe…</p>}
+        <p className="mt-2 text-sm text-ink-600">
+          Cooked saves a read-only copy of this recipe. Anyone with the link can open it as a guest. Your cooking history, private photos and notes stay in your library.
+        </p>
+        {shareLink && <input ref={shareField} readOnly aria-label="Recipe link" value={shareLink}
+          onFocus={event => event.currentTarget.select()}
+          className="mt-4 w-full rounded-lg border border-parchment-300 bg-parchment-50 p-2 text-sm" />}
+        {(shareError || copyStatus) && <p role="status" className="mt-2 text-sm">{shareError || copyStatus}</p>}
         <div className="mt-3 flex justify-end gap-3">
           <button type="button" className="px-3 py-2" onClick={() => shareDialog.current?.close()}>Close</button>
-          {shareContent && (
-            <button type="button" onClick={copyShare} className="rounded-lg bg-saffron-500 px-3 py-2 font-semibold text-ink-900">
-              {shareContent.link ? "Copy link" : "Copy recipe"}
-            </button>
-          )}
+          <button type="button"
+            onClick={shareLink ? copyShare : createShareLink}
+            disabled={copyStatus === "Creating link…"}
+            className="rounded-lg bg-saffron-500 px-3 py-2 font-semibold text-ink-900 disabled:opacity-50">
+            {shareLink ? "Copy link" : "Create link"}
+          </button>
         </div>
       </dialog>
 

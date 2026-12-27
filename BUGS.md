@@ -32,6 +32,8 @@ Active bugs only. See `BUGS_ARCHIVE.md` for full details on resolved bugs.
 | BUG-024 | Reconnecting uploads this device's copy over another device's changes | ✅ Resolved | v0.48.1 |
 | BUG-025 | Dropbox photos download again every 4 hours and flicker (external photo first) | ✅ Resolved | v0.48.1 |
 
+| BUG-026 | Shared recipe link opens a missing recipe for people outside the sender’s library | ✅ Resolved | v0.49.0 |
+
 ---
 
 ## Open

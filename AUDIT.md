@@ -13,8 +13,9 @@ External data flows (all the egress that exists):
 
 | Destination | What is sent | When | Notes |
 |-------------|--------------|------|-------|
-| `api.anthropic.com` | Recipe page text / pasted text / photo bytes; recipe metadata for enrichment | Import + deferred enrichment (server-side, `ANTHROPIC_API_KEY`) | The only substantive content flow. Minimise to what extraction needs. |
+| `api.anthropic.com` | Recipe page text / pasted text / photo bytes; recipe metadata for enrichment | Import + deferred enrichment (server-side, `ANTHROPIC_API_KEY`) | Minimise to what extraction needs. |
 | `api.dropboxapi.com` / `content.dropboxapi.com` | All user data (recipes, history, pantry, shopping, images) | Background sync | **User's own account** via PKCE. Not Cooked infrastructure. |
+| Netlify Blobs (`shared-recipes`) | Selected recipe fields and public image/source URLs | When the cook chooses **Create link** | Read-only snapshot available to anyone with the link. Keeps cooking history, private photos, notes and library identifiers out. No automatic expiry. |
 | `api.unsplash.com` | Image search query (recipe title / cuisine) | Image resolution + picker | Recipe metadata only, no PII. |
 | `api-inference.huggingface.co` | Image bytes for 2× upscale | Settings image refresh only | Not during import. |
 | `img.youtube.com` | Video ID (thumbnail fetch) | YouTube import | Public asset. |

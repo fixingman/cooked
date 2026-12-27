@@ -47,12 +47,12 @@ Show essentials first: title, image, time, servings, ingredients, steps. Reveal 
 ### 7. Personal, not social
 A private cooking journal. No public profiles, no follower counts, no "what your friends are cooking." Social features are out of scope until the personal experience is complete.
 
-> **Red flag:** Features requiring other users, public-facing URLs, social graphs.
+> **Red flag:** Features requiring other users, public profiles, social graphs. Guest links are an explicit share of one recipe.
 
 ### 8. Privacy by default
-User data — recipes, history, pantry, ratings, notes — belongs to the user and stays with the user. No analytics, no telemetry, no third-party data sharing. Sync is via the user's own Dropbox account. AI calls to the Anthropic API are the only external data flow and should be minimised to what's strictly necessary.
+The personal library belongs to the user. Cooked has no analytics, telemetry, or tracking. Sync is via the user's own Dropbox account. AI calls should be minimised to what is needed. When a cook explicitly creates a guest link, only the recipe snapshot is stored for recipients with the link.
 
-> **Red flag:** Logging recipe content server-side, storing user data on Cooked infrastructure, third-party tracking SDKs, any feature requiring user data to leave the user's own cloud storage.
+> **Red flag:** Logging recipe content server-side, uploading the personal library to Cooked infrastructure, third-party tracking SDKs, sharing recipe data without an explicit request.
 
 ### 9. Works on every screen
 Mobile is the primary kitchen context (one-handed, locked screen, greasy fingers), but iPad and desktop are real use cases. Layouts must be considered and tested at all three breakpoints.
