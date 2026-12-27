@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/install
-      # tsc + next lint + vitest. All Anthropic/Dropbox calls are mocked — no API tokens used.
+      # tsc + eslint + vitest. All Anthropic/Dropbox calls are mocked — no API tokens used.
       - run: npm run check
 
   smoke:

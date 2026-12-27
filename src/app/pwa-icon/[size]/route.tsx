@@ -1,12 +1,11 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
 
 export async function GET(
   _req: Request,
-  { params }: { params: { size: string } }
+  { params }: { params: Promise<{ size: string }> }
 ) {
-  const size = Math.min(Math.max(parseInt(params.size, 10) || 192, 16), 512);
+  const size = Math.min(Math.max(parseInt((await params).size, 10) || 192, 16), 512);
   const r = Math.round(size * 0.22);
   const iconSize = Math.round(size * 0.60);
   const showHighlight = size >= 96;

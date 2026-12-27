@@ -1,11 +1,11 @@
 "use client";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import CookingPage from "@/app/recipes/[slug]/cook/page";
+import { CookingRecipe } from "@/components/cooking/CookingRecipe";
 
 function Inner() {
   const slug = useSearchParams().get("slug") ?? "";
-  return <CookingPage params={{ slug }} />;
+  return <CookingRecipe slug={slug} />;
 }
 
 export default function CookShellPage() {

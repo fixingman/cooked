@@ -23,7 +23,7 @@ describe("guest recipe links", () => {
     expect(created.status).toBe(201);
     const { id } = await created.json();
     for (let visit = 0; visit < 2; visit++) {
-      const result = await GET(new Request(`${endpoint}/${id}`), { params: { id } });
+      const result = await GET(new Request(`${endpoint}/${id}`), { params: Promise.resolve({ id }) });
       expect(result.status).toBe(200);
       const snapshot = await result.json();
       expect(snapshot).toMatchObject({ title: saved.title, heroImageUrl: "" });
@@ -41,7 +41,7 @@ describe("guest recipe links", () => {
     expect(created.status).toBe(201);
     const { id } = await created.json();
     expect(id).toHaveLength(36);
-    const result = await GET(new Request(`${endpoint}/${id}`), { params: { id } });
+    const result = await GET(new Request(`${endpoint}/${id}`), { params: Promise.resolve({ id }) });
     expect(result.headers.get("cache-control")).toBe("no-store");
     expect(await result.json()).toMatchObject({ steps: [{ instruction }] });
   });
@@ -49,6 +49,6 @@ describe("guest recipe links", () => {
   it("rejects foreign origins, oversized requests and invalid link IDs", async () => {
     expect((await create({}, "https://other.example")).status).toBe(403);
     expect((await create({ description: "x".repeat(256001) })).status).toBe(413);
-    expect((await GET(new Request(endpoint), { params: { id: "broken" } })).status).toBe(404);
+    expect((await GET(new Request(endpoint), { params: Promise.resolve({ id: "broken" }) })).status).toBe(404);
   });
 });

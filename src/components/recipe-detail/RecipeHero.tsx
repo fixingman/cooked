@@ -36,7 +36,7 @@ export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }:
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   function showToast(msg: string) {
     clearTimeout(toastTimer.current);

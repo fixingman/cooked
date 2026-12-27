@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui/Badge";
@@ -87,7 +87,8 @@ function Recipe({ recipe }: { recipe: SharedRecipe }) {
   );
 }
 
-export default function SharedRecipePage({ params: { id } }: { params: { id: string } }) {
+export default function SharedRecipePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
   const [result, setResult] = useState<SharedRecipe | "missing" | "unavailable">();
   useEffect(() => {
     const controller = new AbortController();

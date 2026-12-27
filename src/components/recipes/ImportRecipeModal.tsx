@@ -254,7 +254,6 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       }
     };
     reader.readAsDataURL(file);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toggleMealTime(mt: MealTime) {

@@ -27,7 +27,7 @@ External data flows (all the egress that exists):
 
 | Metric | Value | Notes |
 |--------|-------|-------|
-| Framework | Next.js 14 App Router, Server Components by default | `"use client"` only on interactive leaves |
+| Framework | Next.js 16 App Router, Server Components by default | `"use client"` only on interactive leaves |
 | Heavy client deps | framer-motion, lucide-react | Tree-shaken; Lucide imported per-icon |
 | Fonts | Texturina, Fraunces, Alegreya Sans | Committed in `public/fonts`, rules in `src/app/fonts.css` — no font CDN at build or run time (the OG image route still fetches Google Fonts when rendered) |
 | PWA | next-pwa, SW disabled in dev | `next.config.mjs` |

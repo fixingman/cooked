@@ -9,11 +9,11 @@ Recipe PWA · iPad-first, mobile + desktop · Awwwards-quality motion · `npm ru
 Inspired by NYT Cooking (editorial aesthetic) + Thermomix (step-by-step cooking UX)
 
 ## Stack
-Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide React · next-pwa · Netlify deploy · Dropbox PKCE sync
+Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide React · next-pwa · Netlify deploy · Dropbox PKCE sync
 
 ## Key Architecture Rules
 - Server Components by default; `"use client"` only for `useState`/Framer Motion leaf components
-- Next.js 14: `params` is a plain object `{ slug: string }` (not a Promise — that's Next.js 15+)
+- Next.js 16: `params` and `searchParams` are Promises (`use(params)` in client pages, `await` in routes)
 - Offline-first: `localStorage (instant) → React state (UI) → Dropbox (debounced 1500ms)`
 - Dropbox downloads: max once per 15 min per path (`lastDownloadedAt` module map)
 - User recipe slugs always prefixed `user-` — used as guard throughout the app
@@ -25,7 +25,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/recipes` | Client | Grid/list, search, filter chips, sort |
 | `/recipe?slug=…` | Client (static shell) | Same page as `/recipes/[slug]`, served as one static document for every recipe (F-18). **All app links use `recipeHref()`** (`lib/recipeLinks.ts`) |
 | `/recipe/cook?slug=…` | Client (static shell) | Same as `/recipes/[slug]/cook`; use `cookHref()` |
-| `/recipes/[slug]` | Client | Hero, meta, servings adjuster, ingredients, steps, attribution |
+| `/recipes/[slug]` | Client (thin page around `RecipeDetail`; `/cook` around `CookingRecipe`) | Hero, meta, servings adjuster, ingredients, steps, attribution |
 | `/recipes/[slug]/cook` | Client | Full-screen cooking mode — no nav shell; `?servings=N` persists ingredient scaling on refresh, alongside `tm=1`. Invalid overrides/unknown yields use original quantities via `getServingScale`. |
 | `/shopping` | Client | Shopping list — add from recipe, dedupe + sum qty, check→pantry; emptied by ticking → "cook next" (`lib/afterShopping`) |
 | `/settings` | Client | Units, dietary, AI toggle, Dropbox connect |

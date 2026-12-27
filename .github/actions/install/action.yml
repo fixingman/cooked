@@ -11,7 +11,7 @@ runs:
   steps:
     - uses: actions/setup-node@v7
       with:
-        node-version: 20 # same as netlify.toml
+        node-version: 24 # same as netlify.toml
         package-manager-cache: false
     # Every release changes the app's own version in package-lock.json, so hashing the file as it is
     # would never match. Leave that version out.

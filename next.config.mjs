@@ -32,10 +32,8 @@ const nextConfig = {
       { protocol: "https", hostname: "**" },
     ],
   },
-  experimental: {
-    outputFileTracingIncludes: {
-      "/api/flavor/pairings": ["./src/data/flavor/**"],
-    },
+  outputFileTracingIncludes: {
+    "/api/flavor/pairings": ["./src/data/flavor/**"],
   },
 };
 
