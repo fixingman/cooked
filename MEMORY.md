@@ -47,7 +47,7 @@ Next.js 14 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/flavor/pairings` | Route | FlavorGraph-style ingredient pairings |
 | `/api/pantry/categorise` | Route | AI categorise pantry items (Haiku) |
 
-Sharing from a recipe creates a read-only snapshot in Netlify Blobs. Guests open `/share/recipe/[id]` without a library or Dropbox connection. The inbound PWA share target stays at `/share`.
+Sharing from a recipe creates a read-only snapshot in Netlify Blobs. Guests open `/share/recipe/[id]` without a library or Dropbox connection, and can save it to their own (`lib/saveShared`, then `SavedNotice` suggests Dropbox). `lib/shareLinks` reuses the link of an unchanged recipe. The inbound PWA share target stays at `/share`.
 
 ## Dropbox Synced Files
 | Dropbox path | Hook | localStorage key |

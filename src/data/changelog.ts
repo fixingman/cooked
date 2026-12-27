@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.50.0",
+    date: "2026-12-27",
+    notes: [
+      "Got a shared recipe? “Save to my recipes” keeps it in your own Cooked, no account needed. Connect Dropbox to keep it safe.",
+      "Sharing a recipe is one step shorter: the link is ready as soon as you tap Share.",
+    ],
+  },
+  {
     version: "0.49.0",
     date: "2026-12-27",
     notes: [

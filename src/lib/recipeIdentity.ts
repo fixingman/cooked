@@ -27,13 +27,15 @@ function fnv1a(s: string, seed: number): string {
   return h.toString(16).padStart(8, "0");
 }
 
+/** Short key for a text: the same text always gives the same key. */
+export const textKey = (text: string) => `${fnv1a(text, 0x811c9dc5)}-${fnv1a(text, 0x1000193)}`;
+
 /**
  * The same page imported on two devices before they sync must produce the same id, so the merge
  * sees one recipe (and favourites / history keyed by id stay together).
  */
 export function stableImportId(sourceUrl: string, title: string): string {
-  const key = `${normalizeSourceUrl(sourceUrl)}\n${normTitle(title)}`;
-  return `${fnv1a(key, 0x811c9dc5)}-${fnv1a(key, 0x1000193)}`;
+  return textKey(`${normalizeSourceUrl(sourceUrl)}\n${normTitle(title)}`);
 }
 
 /** Share of ingredient names two recipes have in common (0–1). */

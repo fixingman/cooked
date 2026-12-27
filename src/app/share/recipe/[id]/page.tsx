@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Flame } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui/Badge";
@@ -12,7 +11,30 @@ import { ServingsAdjuster } from "@/components/recipe-detail/ServingsAdjuster";
 import { useServingsScale } from "@/hooks/useServingsScale";
 import { decodeEntities } from "@/lib/htmlEntities";
 import { formatMinutes } from "@/lib/formatTime";
+import { recipeHref } from "@/lib/recipeLinks";
+import { isAlreadySaved, saveShared } from "@/lib/saveShared";
 import { recipeForSharing, SHARE_ID, type SharedRecipe } from "@/lib/recipeShare";
+
+function SaveButton({ recipe }: { recipe: SharedRecipe }) {
+  const [saved] = useState(() => isAlreadySaved(recipe)); // only rendered in the browser, once the recipe is here
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    try {
+      const slug = await saveShared(recipe);
+      window.location.assign(recipeHref(slug)); // a full load, so the app starts with the saved recipe
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <div>
+      <button type="button" onClick={save} className="rounded-lg bg-saffron-500 px-3 py-2 text-sm font-semibold">
+        {saved ? "Open in my recipes" : "Save to my recipes"}
+      </button>
+      {failed && <p role="alert" className="mt-1 text-sm">Couldn’t save it in this browser.</p>}
+    </div>
+  );
+}
 
 function Recipe({ recipe }: { recipe: SharedRecipe }) {
   const { servings, scale, increment, decrement } = useServingsScale(recipe.servings);
@@ -93,7 +115,7 @@ export default function SharedRecipePage({ params: { id } }: { params: { id: str
           <div className="flex items-center gap-2 font-display font-semibold"><Flame size={18} className="text-saffron-600" /> Cooked</div>
           <p className="mt-1 text-sm text-ink-600">Guest view · Shared with you</p>
         </div>
-        <Link href="/" prefetch={false} className="rounded-lg bg-saffron-500 px-3 py-2 text-sm font-semibold">Start your own cookbook</Link>
+        {result && typeof result !== "string" && <SaveButton key={id} recipe={result} />}
       </div>
       {result && typeof result !== "string" ? <Recipe key={id} recipe={result} /> : (
         <div className="mx-auto max-w-2xl px-4 py-12 md:px-6">

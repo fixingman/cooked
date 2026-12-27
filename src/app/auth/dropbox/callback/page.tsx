@@ -7,6 +7,11 @@ import { getAccountInfo } from "@/lib/dropbox/client";
 
 type State = "loading" | "success" | "error";
 
+const returnTo = () => {
+  const path = sessionStorage.getItem("dropbox-return-to");
+  return path?.startsWith("/recipe?") ? path : "/settings";
+};
+
 export default function DropboxCallbackPage() {
   const router = useRouter();
   const [state, setState] = useState<State>("loading");
@@ -47,7 +52,7 @@ export default function DropboxCallbackPage() {
         saveTokens({ accessToken, refreshToken, expiresAt, accountName: displayName });
         setState("success");
 
-        setTimeout(() => router.replace("/settings"), 1200);
+        setTimeout(() => router.replace(returnTo()), 1200);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Something went wrong.");
         setState("error");
@@ -84,7 +89,7 @@ export default function DropboxCallbackPage() {
             <p className="font-serif text-lg text-ink-900">Connection failed</p>
             <p className="text-sm text-ink-400">{errorMsg}</p>
             <button
-              onClick={() => router.replace("/settings")}
+              onClick={() => router.replace(returnTo())}
               className="mt-2 text-sm text-saffron-500 hover:text-saffron-600 font-medium"
             >
               Back to Settings

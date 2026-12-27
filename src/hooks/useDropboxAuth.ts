@@ -17,7 +17,8 @@ export function useDropboxAuth() {
     }
   }, []);
 
-  const connect = useCallback(async (): Promise<string | null> => {
+  /** `returnTo`: page of this app to come back to (default: Settings). */
+  const connect = useCallback(async (returnTo?: string): Promise<string | null> => {
     const appKey = process.env.NEXT_PUBLIC_DROPBOX_APP_KEY;
     if (!appKey) {
       return "Dropbox App Key is not configured. Check your environment variables and redeploy.";
@@ -29,6 +30,8 @@ export function useDropboxAuth() {
 
     sessionStorage.setItem("dropbox-pkce-verifier", verifier);
     sessionStorage.setItem("dropbox-pkce-state", state);
+    if (returnTo) sessionStorage.setItem("dropbox-return-to", returnTo);
+    else sessionStorage.removeItem("dropbox-return-to");
 
     const redirectUri = `${window.location.origin}/auth/dropbox/callback`;
 

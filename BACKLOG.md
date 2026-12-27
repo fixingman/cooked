@@ -222,3 +222,4 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 ## AI cost: cheaper-model trial
 Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Not tested: Thermomix steps and recipe extraction, the costliest calls (Sonnet 4.6); try them only if the `[ai]` log lines show the spend matters.
 | Short recipe share links with account-free Guest view | 0.49.0 |
+| Save a shared recipe to your own library, with a Dropbox hint; link ready as soon as you tap Share | 0.50.0 |

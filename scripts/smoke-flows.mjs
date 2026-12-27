@@ -90,13 +90,16 @@ const CHECKS = {
     await page.waitForSelector("button[aria-label='Share recipe']");
     const title = await page.$eval("main h1", el => el.textContent.trim());
     await tap(page, "button[aria-label='Share recipe']");
-    await page.waitForFunction(() => [...document.querySelectorAll("dialog[open] button")].some(button => button.textContent.trim() === "Create link"));
-    await page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find(button => button.textContent.trim() === "Create link").click());
-    const field = "dialog[open] input[aria-label='Recipe link']";
+    const field = "dialog[open] input[aria-label='Recipe link']:not(:disabled)";
     await page.waitForSelector(field);
     const url = await page.$eval(field, el => el.value);
     await page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find(button => button.textContent.trim() === "Copy link").click());
     if (await page.evaluate(() => window.copiedRecipeLink) !== url) return "copy button did not write the share link";
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("button[aria-label='Share recipe']");
+    await tap(page, "button[aria-label='Share recipe']");
+    await page.waitForSelector(field);
+    if (await page.$eval(field, el => el.value) !== url) return "sharing an unchanged recipe again made another link";
 
     const context = await page.browser().createBrowserContext();
     try {
@@ -118,6 +121,28 @@ const CHECKS = {
       if (content.title !== title || !content.ingredients || !content.steps || content.library || !content.guest) {
         return `shared recipe mismatch: ${JSON.stringify({ title, ...content, library: !!content.library })}`;
       }
+      // Save it: a recipe the newcomer doesn't have, then the same link again.
+      const shared = await guest.evaluate((id) => fetch(`/api/shared-recipes/${id}`).then(r => r.json()), url.split("/").pop());
+      const own = await guest.evaluate((recipe) => fetch("/api/shared-recipes", { method: "POST", body: JSON.stringify(recipe) }).then(r => r.json()),
+        { ...shared, title: "Aunt's secret curry" });
+      const button = (label) => guest.waitForFunction((l) => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === l), { timeout: 6000 }, label)
+        .catch(() => { throw new Error(`guest has no button "${label}"`); });
+      const openShare = () => guest.goto(`${base}/share/recipe/${own.id}`, { waitUntil: "load" });
+      await openShare();
+      await (await button("Save to my recipes")).click();
+      await guest.waitForFunction(() => location.pathname === "/recipe" && document.body.innerText.includes("Saved to your recipes"), { timeout: 8000 });
+      await button("Connect Dropbox");
+      const library = () => guest.evaluate(() => JSON.parse(localStorage.getItem("cooked-user-recipes")).map(r => r.title));
+      const titles = await library();
+      if (titles[0] !== "Aunt's secret curry" || titles.length !== 13) return `library after saving: ${titles.join(", ")}`;
+      await guest.reload({ waitUntil: "load" });
+      await guest.waitForSelector("main h1");
+      if (await guest.evaluate(() => document.body.innerText.includes("Saved to your recipes"))) return "the saved notice came back";
+      await openShare();
+      await (await button("Open in my recipes")).click();
+      await guest.waitForFunction(() => location.pathname === "/recipe", { timeout: 8000 });
+      if ((await library()).length !== 13) return "opening a saved recipe added it again";
+
       const unknown = "12345678-1234-4234-8234-123456789abc";
       await guest.goto(`${base}/share/recipe/${unknown}`, { waitUntil: "load" });
       await guest.waitForFunction(() => document.querySelector("h1")?.textContent === "Recipe link unavailable");

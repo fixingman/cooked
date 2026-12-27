@@ -41,6 +41,7 @@ import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { Recipe, Ingredient } from "@/types/recipe";
 import { decodeEntities } from "@/lib/htmlEntities";
 import { TimingSheet } from "@/components/recipe-detail/TimingSheet";
+import { SavedNotice } from "@/components/recipe-detail/SavedNotice";
 import { takeUndo } from "@/lib/pendingUndo";
 import { DrainLine } from "@/components/ui/DrainLine";
 
@@ -297,6 +298,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
       {/* Content */}
       <div className="px-4 md:px-6 pb-6 max-w-2xl mx-auto">
+        {isUserRecipe && <SavedNotice recipeId={recipe.id} />}
         <AttributionRow recipe={recipe} />
         {/* Meta bar */}
         <div className="flex flex-wrap items-center gap-4 py-4 border-b border-parchment-300">
