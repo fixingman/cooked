@@ -48,7 +48,7 @@ export async function startSmokeClaude() {
       CLAUDE_SIGNING_KEY: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
       CLAUDE_FEDERATION_RULE_ID: "fdrl_smoke",
       CLAUDE_ORGANIZATION_ID: "smoke",
-      ANTHROPIC_API_KEY: "", // the checks must never reach the real, paid API
+      ANTHROPIC_API_KEY: "not-a-key", // must be ignored: Netlify sets one of its own
     },
     close: () => server.close(),
   };

@@ -47,7 +47,7 @@ npm run dev
 | Variable | Required | Description |
 |---|---|---|
 | `NEXT_PUBLIC_DROPBOX_APP_KEY` | No | Enables Dropbox sync. Create an app at [developer.dropbox.com](https://developer.dropbox.com) (App folder type). |
-| `ANTHROPIC_API_KEY` | No | The owner's key: AI for everyone without a linked account. Remove it once linking works. |
+| `ANTHROPIC_API_KEY` | No | The owner's key: AI for everyone, at the owner's cost. Ignored once linking (below) is set up. |
 | `NEXT_PUBLIC_CLAUDE_CLIENT_ID`, `CLAUDE_SIGNING_KEY`, `CLAUDE_FEDERATION_RULE_ID`, `CLAUDE_ORGANIZATION_ID` | No | All four together: people link their own Claude account. See below. |
 
 Without the Dropbox key the app runs normally — data stays in localStorage only.

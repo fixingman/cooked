@@ -75,8 +75,8 @@ describe("who pays for the AI", () => {
     expect(asked()).toHaveLength(0);
   });
 
-  it("asks to link when there is neither a link nor an owner's key", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+  it.each(["", "netlify-gateway-key"])("asks to link when there is no link, whatever key the server has (%j)", async (key) => {
+    vi.stubEnv("ANTHROPIC_API_KEY", key);
     const res = await ask(substitutes, { ingredient: "Butter" });
     expect([res.status, (await res.json()).code]).toEqual([402, "claude_link"]);
     expect(calls).toHaveLength(0);

@@ -3,8 +3,8 @@ import { LINK_HEADER, type ClaudeProblem } from "@/lib/claude/shared";
 
 /**
  * The one way to Claude. With a linked account the cook pays (Anthropic "Linked billing"); a request
- * Anthropic won't bill to them is refused, and is never repeated on the owner's key. Without a link,
- * the owner's key is used for as long as ANTHROPIC_API_KEY is set. Server only.
+ * Anthropic won't bill to them is refused, and is never repeated on the owner's key. The
+ * owner's key is only for installs without linking. Server only.
  */
 export interface Claude {
   ask(body: object, signal: AbortSignal): Promise<Response>;
@@ -150,13 +150,15 @@ export function withClaude(handler: Handler<Claude>): (req: Request) => Promise<
 export function withClaude(handler: Handler<Claude | undefined>, options: { optional: true }): (req: Request) => Promise<Response>;
 export function withClaude(handler: Handler<Claude> | Handler<Claude | undefined>, options?: { optional: true }) {
   return async (req: Request): Promise<Response> => {
-    const sealed = linkingReady() ? req.headers.get(LINK_HEADER) : null;
+    const linking = linkingReady();
+    const sealed = linking ? req.headers.get(LINK_HEADER) : null;
     let claude: Claude | undefined;
     if (sealed) {
       const ticket = readTicket(sealed);
       if (!ticket) return refuse(PROBLEMS.ended); // never fall back to the owner's key
       claude = linkedClaude(ticket);
-    } else if (process.env.ANTHROPIC_API_KEY) {
+    } else if (!linking && process.env.ANTHROPIC_API_KEY) {
+      // Not merely "if set": Netlify fills in a key of its own (AI Gateway) when the owner's is removed.
       claude = keyClaude(process.env.ANTHROPIC_API_KEY);
     }
     if (!claude && !options) return needsClaude();
