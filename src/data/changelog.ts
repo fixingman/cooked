@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.51.1",
+    date: "2026-12-27",
+    notes: [
+      "Tidier Claude account section in Settings.",
+    ],
+  },
+  {
     version: "0.51.0",
     date: "2026-12-27",
     notes: [

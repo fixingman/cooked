@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { UserRound } from "lucide-react";
 import { ClaudeButton, ClaudeLogo } from "@/components/ui/ClaudeButton";
 import { useClaudeLink } from "@/hooks/useClaudeLink";
 import { useMounted } from "@/hooks/useMounted";
@@ -44,8 +45,9 @@ function Account() {
   return (
     <div ref={box} className="border-t border-parchment-300 py-4">
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 bg-parchment-100 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-          <ClaudeLogo size={18} />
+        {/* The button carries Claude's logo; once is enough. */}
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${link.active ? "bg-parchment-100" : "bg-saffron-300/40"}`}>
+          {link.active ? <ClaudeLogo size={18} /> : <UserRound size={18} className="text-saffron-600" />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink-900">{link.active ? "Claude account linked" : "Your Claude account"}</p>
@@ -57,15 +59,12 @@ function Account() {
           ) : (
             <>
               <p className="text-xs text-ink-400 mt-0.5">
-                The AI in Cooked runs on your own Claude account. You set a monthly limit and pay Anthropic for what you use.
+                The AI runs on your own account: you set a monthly limit and pay Anthropic for what you use. It needs a Claude Console account with credit, not a Pro or Max plan.
               </p>
-              <form method="post" action="/api/claude/start" className="my-3 -ml-12">
+              <form method="post" action="/api/claude/start" className="mt-3">
                 {link.ticket && <input type="hidden" name="ticket" value={link.ticket} />}
                 <ClaudeButton />
               </form>
-              <p className="text-xs text-ink-400">
-                It needs a Claude Console account with credit. A Pro or Max plan can&apos;t pay for this.
-              </p>
             </>
           )}
           {failed && (

@@ -27,7 +27,7 @@
 | Import box: link vs text detection | unit (`detectImport`) | ✅ (v0.44.0) | |
 | Photo import with a large phone photo / HEIC | manual | ⚠️ not on a real phone | |
 | Recipe search — accents + ingredients | unit | ✅ (v0.33.0) | |
-| Claude account — link, bill, refuse, unlink; other saved data unchanged | unit + browser (pretend Claude) | ⚠️ (v0.51.0) | The real Claude Console and billing not tried yet |
+| Claude account — link, bill, refuse, unlink; other saved data unchanged | unit + browser (pretend Claude) | ✅ (v0.51.0) | Linked and billed once with a real account on dev; real unlink and spend limit not tried |
 | Refresh imported recipes — plan/merge rules | unit | ✅ (v0.34.0) | Edited fields preserved, Thermomix carry-over, nutrition fill-only, non-English skip |
 | Boot smoke — `/`, `/recipes`, `/settings`, hydration warnings fatal | script | ✅ (v0.34.0) | `npm run smoke` |
 | Flows — quick back, quick tabs, short connection drop: no reloads | script + unit (`tapGuard`) | ✅ (v0.48.1) | `scripts/smoke-flows.mjs`, part of `npm run smoke` and CI |
