@@ -1,3 +1,4 @@
+import type { Claude } from "@/lib/claude/server";
 import { goalPromptLine } from "@/lib/goals";
 import { reconcileThermomix } from "@/lib/thermomixNotation";
 import type { CookingStep, DietaryTag, MealTime, ThermomixAccessory, ThermomixMode, ThermomixStep } from "@/types/recipe";
@@ -5,13 +6,6 @@ import { logUsage } from "@/lib/aiUsage";
 import { sanitizeFacts, type StepFact } from "@/lib/cookPlan";
 
 const TYPE_TAGS = ["soup", "pasta", "bake", "salad", "freezable"] as const;
-
-const API_BASE = "https://api.anthropic.com/v1/messages";
-const HEADERS = (key: string) => ({
-  "x-api-key": key,
-  "anthropic-version": "2023-06-01",
-  "content-type": "application/json",
-});
 
 // Detects non-English content by checking for diacritics common in European languages
 // but rare in English. Free, instant — only fires the translation call when needed.
@@ -38,7 +32,7 @@ export async function translateRecipe(
     steps: { instruction: string }[];
     chefNotes?: string;
   },
-  apiKey: string,
+  claude: Claude,
   { timeoutMs = 12_000 }: { timeoutMs?: number } = {},
 ): Promise<{
   title: string;
@@ -62,18 +56,13 @@ ${JSON.stringify(payload, null, 2)}
 Return ONLY valid JSON matching the input structure exactly.`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        // Scale with the recipe: a fixed 1500 truncated long recipes mid-JSON → parse failure →
-        // silently untranslated. ~1 token per 3 chars of output, with headroom, capped.
-        max_tokens: Math.min(6000, Math.max(1500, Math.ceil(JSON.stringify(payload).length / 2))),
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const res = await claude.ask({
+      model: "claude-sonnet-4-6",
+      // Scale with the recipe: a fixed 1500 truncated long recipes mid-JSON → parse failure →
+      // silently untranslated. ~1 token per 3 chars of output, with headroom, capped.
+      max_tokens: Math.min(6000, Math.max(1500, Math.ceil(JSON.stringify(payload).length / 2))),
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(timeoutMs));
     if (!res.ok) return null;
     const data = await res.json();
     logUsage("translate", data);
@@ -100,23 +89,18 @@ Return ONLY valid JSON matching the input structure exactly.`;
 export async function estimateTimeSplit(
   recipe: { title: string; steps: { instruction: string }[] },
   totalTimeMinutes: number,
-  apiKey: string,
+  claude: Claude,
 ): Promise<{ prepTimeMinutes: number; cookTimeMinutes: number } | null> {
   const prompt = `Recipe: "${recipe.title}" — total time ${totalTimeMinutes} min, ${recipe.steps.length} steps.
 Estimate prep time vs cook/bake time. Return ONLY JSON: {"prepTimeMinutes": number, "cookTimeMinutes": number}
 Both must sum close to ${totalTimeMinutes}. Use multiples of 5.`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 50,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 50,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(8_000));
     if (!res.ok) return null;
     const data = await res.json();
     logUsage("time-split", data);
@@ -136,7 +120,7 @@ Both must sum close to ${totalTimeMinutes}. Use multiples of 5.`;
 
 export async function estimateAllTimes(
   recipe: { title: string; servings: number; ingredients: { name: string }[]; steps: { instruction: string }[] },
-  apiKey: string,
+  claude: Claude,
 ): Promise<{ prepTimeMinutes: number; cookTimeMinutes: number; totalTimeMinutes: number } | null> {
   const prompt = `Estimate realistic home-cooking prep and cook times for this recipe.
 Title: "${recipe.title}"
@@ -148,16 +132,11 @@ Return ONLY JSON: {"prepTimeMinutes": number, "cookTimeMinutes": number, "totalT
 Use multiples of 5. totalTimeMinutes should equal prep + cook (plus any passive time like resting/chilling if applicable).`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 64,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 64,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(8_000));
     if (!res.ok) return null;
     const data = await res.json();
     logUsage("times", data);
@@ -178,7 +157,7 @@ Use multiples of 5. totalTimeMinutes should equal prep + cook (plus any passive 
 
 export async function estimateNutrition(
   recipe: { title: string; servings: number; ingredients: { quantity: number; unit: string; name: string }[] },
-  apiKey: string,
+  claude: Claude,
 ): Promise<{ calories?: number; protein?: number; fat?: number; carbs?: number; fiber?: number; sugar?: number; sodium?: number; saturatedFat?: number; cholesterol?: number; transFat?: number; servings?: number }> {
   const ingredientList = recipe.ingredients
     .map(i => `${i.quantity > 0 ? i.quantity : ""} ${i.unit} ${i.name}`.trim())
@@ -202,16 +181,11 @@ Return ONLY a JSON object with numeric values per serving (integers except trans
 Use 0 for transFat if negligible. sodium is in mg, cholesterol is in mg, all others in g except calories in kcal.`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 160,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 160,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(8_000));
     if (!res.ok) return {};
     const data = await res.json();
     logUsage("nutrition", data);
@@ -235,7 +209,7 @@ Use 0 for transFat if negligible. sodium is in mg, cholesterol is in mg, all oth
 // Sentinel: distinguishes "Claude found no TM steps" (null) from API/parse error (throws).
 export async function generateThermomixSteps(
   steps: CookingStep[],
-  apiKey: string,
+  claude: Claude,
   { timeoutMs = 20_000 }: { timeoutMs?: number } = {},
 ): Promise<CookingStep[] | null> {
   if (steps.length === 0) return null;
@@ -274,16 +248,11 @@ tempC guide: 0=no heat, 37-100=cooking, "Varoma"=steaming (~115°C).
 timeSeconds: extract from text (e.g. "5 sec" → 5, "2 min" → 120). Use 30 if unspecified but the step clearly uses the machine.
 Return [] only if truly no steps involve the Thermomix.`;
 
-  const res = await fetch(API_BASE, {
-    method: "POST",
-    headers: HEADERS(apiKey),
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const res = await claude.ask({
+    model: "claude-sonnet-4-6",
+    max_tokens: 2048,
+    messages: [{ role: "user", content: prompt }],
+  }, AbortSignal.timeout(timeoutMs));
   if (!res.ok) throw new Error(`Claude API error ${res.status}`);
   const data = await res.json();
   logUsage("thermomix", data);
@@ -371,7 +340,7 @@ export function sanitizeThermomixItem(
 
 export async function classifyRecipe(
   recipe: { title: string; description: string; tags: string[]; dietaryTags: DietaryTag[]; mealTimes: MealTime[]; ingredients: { name: string }[]; cuisine?: string },
-  apiKey: string,
+  claude: Claude,
   pageText?: string,
 ): Promise<{ typeTags: string[]; dietaryTags: DietaryTag[]; mealTimes: MealTime[]; chefNotes?: string; cuisine?: string; thermomixSuitable: boolean }> {
   const ingredientSample = recipe.ingredients.slice(0, 8).map(i => i.name).join(", ");
@@ -399,19 +368,14 @@ Ingredients (sample): ${ingredientSample}${context}
 Return ONLY valid JSON: {"typeTags": [...], "dietaryTags": [...], "mealTimes": [...], "chefNotes": "..." or null, "cuisine": "..." or null, "thermomixSuitable": true or false}`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-5-5",
-        max_tokens: 512,
-        // Haiku 5.5 thinks by default: that would use up the limit before any JSON is written.
-        thinking: { type: "disabled" },
-        output_config: { effort: "low" },
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(12_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-5-5",
+      max_tokens: 512,
+      // Haiku 5.5 thinks by default: that would use up the limit before any JSON is written.
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(12_000));
     if (!res.ok) return { typeTags: [], dietaryTags: [], mealTimes: [], thermomixSuitable: true };
     const data = await res.json();
     logUsage("classify", data);
@@ -444,7 +408,7 @@ export interface Substitute {
 // suggestion; dietary constraints are only added when the caller passes them.
 export async function suggestSubstitutes(
   input: { ingredient: string; quantity?: number; unit?: string; recipeTitle?: string; cuisine?: string; dietaryPreferences?: string[]; goal?: string },
-  apiKey: string,
+  claude: Claude,
 ): Promise<Substitute[] | null> {
   const amount = input.quantity && input.quantity > 0
     ? `${input.quantity}${input.unit ? ` ${input.unit}` : ""} `
@@ -462,16 +426,11 @@ For each: a swap "ratio" (e.g. "1:1", "¾ cup per cup") and a one-line "note" on
 Return ONLY JSON: {"substitutes":[{"name":"...","ratio":"...","note":"..."}]}`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 256,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 256,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(8_000));
     if (!res.ok) return null;
     const data = await res.json();
     logUsage("substitutes", data);
@@ -505,7 +464,7 @@ export async function suggestAdjustments(
     dietaryPreferences?: string[];
     goal?: string;
   },
-  apiKey: string,
+  claude: Claude,
 ): Promise<unknown[] | null> {
   const dietary = input.dietaryPreferences?.length
     ? `\nEvery change must be ${input.dietaryPreferences.join(" and ")}-friendly.`
@@ -528,16 +487,11 @@ Each suggestion is used on its own. "changes" use the ingredient numbers above:
 Return ONLY JSON: {"suggestions":[{"title":"","note":"","changes":[],"steps":[],"perServing":{}}]}`;
 
   try {
-    const res = await fetch(API_BASE, {
-      method: "POST",
-      headers: HEADERS(apiKey),
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 2000,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 2000,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(20_000));
     if (!res.ok) return null;
     const data = await res.json();
     logUsage("adjust-nutrition", data);
@@ -556,7 +510,7 @@ Return ONLY JSON: {"suggestions":[{"title":"","note":"","changes":[],"steps":[],
  */
 export async function estimateCookPlan(
   recipe: { title: string; steps: { instruction: string }[] },
-  apiKey: string,
+  claude: Claude,
 ): Promise<StepFact[] | null> {
   const prompt = `For each numbered step of this recipe, estimate the timing for one home cook.
 
@@ -574,18 +528,13 @@ Return ONLY a JSON array with exactly ${recipe.steps.length} objects, one per st
 "needs": numbers of the earlier steps whose result this step uses, or that must be finished first. Include a step when it uses the same pan or oven at another temperature. Leave out steps that are independent.
 "fresh": true only if the result must be used right away and cannot wait (boiled pasta, warm tortillas, dressed salad).`;
 
-  const res = await fetch(API_BASE, {
-    method: "POST",
-    headers: HEADERS(apiKey),
-    body: JSON.stringify({
-      model: "claude-haiku-5-5",
-      max_tokens: 3000,
-      thinking: { type: "disabled" },
-      output_config: { effort: "low" },
-      messages: [{ role: "user", content: prompt }],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  const res = await claude.ask({
+    model: "claude-haiku-5-5",
+    max_tokens: 3000,
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
+    messages: [{ role: "user", content: prompt }],
+  }, AbortSignal.timeout(20_000));
   if (!res.ok) throw new Error(`Claude API error ${res.status}`);
   const data = await res.json();
   logUsage("cook-plan", data);

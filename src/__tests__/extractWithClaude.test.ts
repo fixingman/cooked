@@ -1,3 +1,4 @@
+import { keyClaude } from "@/lib/claude/server";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { extractWithClaude } from "@/lib/recipeImport";
 
@@ -13,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("extractWithClaude — empty extractions are failures (tasteline.com)", () => {
   it("returns null for a titled recipe with no ingredients and no steps", async () => {
     mockClaude({ title: "Classic Swedish Pancakes", ingredients: [], steps: [] });
-    expect(await extractWithClaude("page text", "https://www.tasteline.com/recept/pannkakor", "id", "key")).toBeNull();
+    expect(await extractWithClaude("page text", "https://www.tasteline.com/recept/pannkakor", "id", keyClaude("key"))).toBeNull();
   });
 
   it("returns the recipe when it has ingredients and steps", async () => {
@@ -22,7 +23,7 @@ describe("extractWithClaude — empty extractions are failures (tasteline.com)",
       recipeIngredient: ["3 dl flour"],
       recipeInstructions: [{ "@type": "HowToStep", text: "Whisk." }],
     });
-    const r = await extractWithClaude("page text", "https://example.com", "id", "key");
+    const r = await extractWithClaude("page text", "https://example.com", "id", keyClaude("key"));
     expect(r?.ingredients).toHaveLength(1);
     expect(r?.steps).toHaveLength(1);
   });
@@ -90,7 +91,7 @@ describe("generateThermomixSteps — validates model output", () => {
       null,
       { stepNumber: 2, speed: 15, tempC: 100, timeSeconds: 300, instruction: "bad speed" },
     ]);
-    const out = await generateThermomixSteps(steps, "key");
+    const out = await generateThermomixSteps(steps, keyClaude("key"));
     expect(out?.[0].thermomix).toMatchObject({ speed: 7, tempC: 0, timeSeconds: 5 });
     expect(out?.[1].thermomix).toBeUndefined();
     expect(out?.[2].thermomix).toBeUndefined();
@@ -98,12 +99,12 @@ describe("generateThermomixSteps — validates model output", () => {
 
   it("returns null when every item is invalid", async () => {
     mockModel([{ stepNumber: "x", speed: "fast" }]);
-    expect(await generateThermomixSteps(steps, "key")).toBeNull();
+    expect(await generateThermomixSteps(steps, keyClaude("key"))).toBeNull();
   });
 
   it("falls back to the original instruction when the model's is missing", async () => {
     mockModel([{ stepNumber: 2, speed: 1, tempC: 100, timeSeconds: 300 }]);
-    const out = await generateThermomixSteps(steps, "key");
+    const out = await generateThermomixSteps(steps, keyClaude("key"));
     expect(out?.[1].thermomix?.instruction).toBe("Fry the onion for 5 minutes.");
   });
 });

@@ -28,7 +28,7 @@ export function ThermomixToggle({ enabled, onToggle }: ThermomixToggleProps) {
       <motion.button
         whileTap={{ scale: 0.9 }}
         onClick={onToggle}
-        className={`relative w-12 h-6 rounded-full overflow-hidden transition-colors duration-300 ${enabled ? "bg-sage-500" : "bg-parchment-300"}`}
+        className={`relative shrink-0 w-12 h-6 rounded-full overflow-hidden transition-colors duration-300 ${enabled ? "bg-sage-500" : "bg-parchment-300"}`}
       >
         <motion.div
           animate={{ x: enabled ? 26 : 2 }}

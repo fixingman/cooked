@@ -1,12 +1,10 @@
+import { withClaude } from "@/lib/claude/server";
 import { MAX_PLAN_CHARS, MAX_PLAN_STEPS } from "@/lib/cookPlan";
 import { estimateCookPlan } from "@/lib/recipeEnrichment";
 
 export const maxDuration = 30;
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let body: { title?: unknown; steps?: unknown } | null;
   try {
     body = await req.json();
@@ -25,11 +23,11 @@ export async function POST(req: Request) {
   const title = typeof body?.title === "string" ? body.title.slice(0, 200) : "";
 
   try {
-    const facts = await estimateCookPlan({ title, steps: steps.map((instruction: string) => ({ instruction })) }, apiKey);
+    const facts = await estimateCookPlan({ title, steps: steps.map((instruction: string) => ({ instruction })) }, claude);
     // 422 = answered, but unusable: the client remembers that and does not pay for it again.
     if (!facts) return Response.json({ error: "No usable timing" }, { status: 422 });
     return Response.json({ facts });
   } catch {
     return Response.json({ error: "AI call failed or timed out" }, { status: 502 });
   }
-}
+});

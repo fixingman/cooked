@@ -8,6 +8,7 @@ import { AnimatePresence } from "framer-motion";
 import { UnitToggle } from "@/components/settings/UnitToggle";
 import { DietaryPreferences } from "@/components/settings/DietaryPreferences";
 import { AIIntegrationToggle } from "@/components/settings/AIIntegrationToggle";
+import { ClaudeAccount } from "@/components/settings/ClaudeAccount";
 import { TimingLogSection } from "@/components/settings/TimingLogSection";
 import { ThermomixToggle } from "@/components/settings/ThermomixToggle";
 import { ThermomixEnrichSection } from "@/components/settings/ThermomixEnrichSection";
@@ -76,6 +77,7 @@ export default function SettingsPage() {
           enabled={settings.aiEnabled}
           onToggle={() => update({ aiEnabled: !settings.aiEnabled })}
         />
+        <ClaudeAccount />
         <TimingLogSection />
       </Section>
 

@@ -77,7 +77,76 @@ const connect = (page) => page.evaluate(() => {
 });
 
 const SHARE_CHECK = "a shared recipe opens for a recipient with no library";
+const LINK_CHECK = "linking and unlinking a Claude account changes nothing else";
+const NEEDS_OWN_SERVER = [SHARE_CHECK, LINK_CHECK];
 const CHECKS = {
+  [LINK_CHECK]: async (page, base) => {
+    const box = await pretendDropbox(page);
+    await page.goto(`${base}/settings`, { waitUntil: "load" });
+    await connect(page);
+    await page.evaluate(() => {
+      const now = new Date().toISOString();
+      const id = "starter-tikka-masala";
+      const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+      save("cooked-settings", { units: "imperial", dietaryPreferences: ["vegetarian"], goal: "high-protein", favoriteMealTimes: [], aiEnabled: true, thermomixEnabled: true, darkMode: false, updatedAt: now });
+      save("cooked-pantry", [{ id: "p1", name: "Rice", low: true, addedAt: now, updatedAt: now }]);
+      save("cooked-shopping-list", [{ id: "s1", name: "Butter", sources: [], checked: false, addedAt: now, updatedAt: now }]);
+      save("cooked-history", [{ id: now, recipeId: id, cookedAt: now, rating: 4, notes: "More lime", updatedAt: now }]);
+      save("cooked-recipe-states", [{ id, recipeId: id, wantToCook: true, cookedAt: [now], rating: 4, updatedAt: now }]);
+      save("cooked-favourites", [{ id, updatedAt: now }]);
+      save("cooked-cook-plans", [{ id, order: "original", updatedAt: now }]);
+      save("cooked-timing-log", [{ id: "t1", updatedAt: now, recipeId: id, title: "Tikka", step: 1, text: "Fry.", source: "ai", was: { on: 5, off: 0 }, now: { on: 8, off: 0 }, at: now, version: "0" }]);
+      save("cooked-share-links", { [id]: { id: "abc" } });
+    });
+    for (const path of ["/", "/shopping", "/settings"]) { // let every file reach Dropbox
+      await page.goto(base + path, { waitUntil: "load" });
+      await wait(1200);
+    }
+    // All but the link itself and the tip of the day, which opening Home marks as read.
+    const everything = async () => {
+      const local = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)
+        .filter(([key]) => /^(cooked|dropbox)-/.test(key) && !["cooked-claude-link", "cooked-tips-seen", "dropbox-last-sync"].includes(key)).sort()));
+      const files = Object.fromEntries([...box.files].filter(([path]) => !["/claude-link.json", "/tips-seen.json"].includes(path)).sort());
+      return { ...local, ...files };
+    };
+    const changed = async (when) => {
+      const now = await everything();
+      const keys = [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((k) => before[k] !== now[k]);
+      if (keys.length) throw new Error(`${when} changed ${keys.join(", ")}`);
+    };
+    const shows = (text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 9000 }, text)
+      .catch(() => { throw new Error(`never showed "${text}"`); });
+    const press = (label) => page.evaluate((l) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === l).click(), label);
+    const askAI = async () => {
+      await page.goto(base, { waitUntil: "load" });
+      await page.waitForSelector("input[placeholder^='What are you']");
+      await page.type("input[placeholder^='What are you']", "dinner");
+      await page.keyboard.press("Enter");
+    };
+    const before = await everything();
+    if (Object.keys(before).length < 15) return `too little saved to compare: ${Object.keys(before)}`;
+
+    await askAI();
+    await shows("Link your Claude account in Settings");
+    await page.goto(`${base}/settings`, { waitUntil: "load" });
+    await page.waitForSelector(".claude-button");
+    await tap(page, ".claude-button");
+    await page.waitForFunction(() => location.pathname === "/settings" && document.body.innerText.includes("Claude account linked"), { timeout: 12000 });
+    if (!JSON.parse(box.files.get("/claude-link.json") ?? "{}").active) return "the link didn't reach Dropbox";
+    await changed("linking");
+    await askAI();
+    await shows("Paid by the linked account");
+
+    await page.goto(`${base}/settings`, { waitUntil: "load" });
+    await shows("Claude account linked");
+    await press("Unlink");
+    await shows("Unlink on all your devices?");
+    await press("Unlink");
+    await page.waitForSelector(".claude-button");
+    await wait(2000);
+    if (JSON.parse(box.files.get("/claude-link.json")).active) return "unlinking didn't reach Dropbox";
+    await changed("unlinking");
+  },
   [SHARE_CHECK]: async (page, base) => {
     await page.evaluateOnNewDocument(() => {
       Object.defineProperty(navigator, "clipboard", {
@@ -266,10 +335,11 @@ const CHECKS = {
   },
 };
 
-export async function checkFlows(browser, base, { testSharing = false } = {}) {
+export async function checkFlows(browser, base, { ownServer = false } = {}) {
   const problems = [];
   for (const round of [CHECKS, COOK_CHECKS]) await Promise.all(Object.entries(round).map(async ([name, check]) => {
-    if (name === SHARE_CHECK && !testSharing) return;
+    if (NEEDS_OWN_SERVER.includes(name) && !ownServer) return;
+    if (!name.includes(process.env.SMOKE_ONLY ?? "")) return; // one check while working on it
     const page = await open(browser);
     page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
     const problem = await check(page, base).catch((e) => e.message);

@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -126,7 +127,7 @@ export function PantryModal({ onClose }: PantryModalProps) {
         [...items.map(i => i.name), ...shoppingList.map(i => i.name)]
           .map(n => [n.toLowerCase(), n])
       ).values());
-      const res = await fetch("/api/pantry/categorise", {
+      const res = await aiFetch("/api/pantry/categorise", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ names }),

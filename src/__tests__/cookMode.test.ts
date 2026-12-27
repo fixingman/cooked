@@ -1,3 +1,4 @@
+import { keyClaude } from "@/lib/claude/server";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { buildStepMatcher, ingredientsForStep, stem } from "@/lib/stepIngredients";
 import { formatIngredientAmount, groupIngredients } from "@/lib/ingredientDisplay";
@@ -410,26 +411,26 @@ describe("translateRecipe reliability", () => {
 
   it("accepts a well-formed translation", async () => {
     reply({ title: "Cream sauce", description: "d", ingredientNames: ["cream", "onion"], stepInstructions: ["Fry."] });
-    expect((await translateRecipe(recipe, "k"))?.ingredientNames).toEqual(["cream", "onion"]);
+    expect((await translateRecipe(recipe, keyClaude("k")))?.ingredientNames).toEqual(["cream", "onion"]);
   });
 
   it("rejects mismatched lengths instead of shifting names out of place", async () => {
     reply({ title: "Cream sauce", description: "d", ingredientNames: ["cream"], stepInstructions: ["Fry."] });
-    expect(await translateRecipe(recipe, "k")).toBeNull();
+    expect(await translateRecipe(recipe, keyClaude("k"))).toBeNull();
     reply({ title: "Cream sauce", description: "d", ingredientNames: ["cream", "onion"], stepInstructions: [] });
-    expect(await translateRecipe(recipe, "k")).toBeNull();
+    expect(await translateRecipe(recipe, keyClaude("k"))).toBeNull();
   });
 
   it("rejects non-string entries", async () => {
     reply({ title: "x", description: "d", ingredientNames: ["cream", 5], stepInstructions: ["Fry."] });
-    expect(await translateRecipe(recipe, "k")).toBeNull();
+    expect(await translateRecipe(recipe, keyClaude("k"))).toBeNull();
   });
 
   it("scales max_tokens with recipe size", async () => {
     const f = vi.fn(async () => ({ ok: true, json: async () => ({ content: [{ text: "{}" }] }) }));
     vi.stubGlobal("fetch", f);
     const big = { ...recipe, steps: Array.from({ length: 30 }, () => ({ instruction: "Stek lök och grädde i en stor panna länge. ".repeat(6) })) };
-    await translateRecipe(big, "k");
+    await translateRecipe(big, keyClaude("k"));
     const sent = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(sent.max_tokens).toBeGreaterThan(1500);
     expect(sent.max_tokens).toBeLessThanOrEqual(6000);

@@ -89,7 +89,7 @@ describe("starter recipes on a fresh device", () => {
 describe("imports use the stable id", () => {
   // Without this, losing the line in buildImportResponse would bring duplicates back unnoticed.
   it("gives the same page the same id, slug and Dropbox identity each time", async () => {
-    const noServices = { apiKey: undefined, unsplashKey: undefined };
+    const noServices = { claude: undefined, unsplashKey: undefined };
     const imported = (randomId: string) => buildImportResponse(
       { ...recipe(randomId, "Apple Pie", ["apple"], { sourceUrl: "https://a.se/pie" }), description: "", steps: [], tags: [], dietaryTags: [], mealTimes: [] },
       "",

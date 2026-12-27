@@ -25,6 +25,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 import { startSmokeBlobStore } from "./smoke-blob-store.mjs";
+import { startSmokeClaude } from "./smoke-claude.mjs";
 import { checkFlows } from "./smoke-flows.mjs";
 
 const PORT = process.env.SMOKE_PORT || "3099";
@@ -80,16 +81,19 @@ async function main() {
   const chrome = resolveChrome();
   let server;
   let blobs;
+  let claude;
   let browser;
   try {
     if (ownServer) {
       console.log("• Building (next build)…");
-      await waitForExit(run("npm", ["run", "build"]));
+      const linking = { ...process.env, NEXT_PUBLIC_CLAUDE_CLIENT_ID: "clid_smoke" };
+      await waitForExit(run("npm", ["run", "build"], { env: linking }));
       console.log(`• Starting server on :${PORT}…`);
       blobs = await startSmokeBlobStore();
+      claude = await startSmokeClaude();
       server = spawn("npx", ["next", "start", "-p", PORT], {
         stdio: "inherit",
-        env: { ...process.env, NETLIFY_BLOBS_CONTEXT: blobs.context },
+        env: { ...linking, ...claude.env, NETLIFY_BLOBS_CONTEXT: blobs.context },
       });
       server.on("error", (e) => {
         console.error("✖ Failed to start server:", e);
@@ -178,8 +182,8 @@ async function main() {
     console.log("✓ Pages rendered with saved data");
 
     // 5. Moving around, losing the connection, photos and sync (scripts/smoke-flows.mjs)
-    if (!blobs) console.log("• Guest sharing check runs when smoke starts its own server.");
-    errors.push(...(await checkFlows(browser, BASE, { testSharing: !!blobs })));
+    if (!blobs) console.log("• The sharing and Claude account checks run when smoke starts its own server.");
+    errors.push(...(await checkFlows(browser, BASE, { ownServer: !!blobs })));
 
     // Hydration mismatches are recoverable at runtime but always a real bug (BUG-014, BUG-017 were
     // both hidden by treating them as warnings), so they fail the smoke test.
@@ -201,6 +205,7 @@ async function main() {
     await browser?.close();
     server?.kill("SIGTERM");
     blobs?.close();
+    claude?.close();
   }
 }
 

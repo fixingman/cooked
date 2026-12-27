@@ -47,6 +47,8 @@ npm run dev
 | Variable | Required | Description |
 |---|---|---|
 | `NEXT_PUBLIC_DROPBOX_APP_KEY` | No | Enables Dropbox sync. Create an app at [developer.dropbox.com](https://developer.dropbox.com) (App folder type). |
+| `ANTHROPIC_API_KEY` | No | The owner's key: AI for everyone without a linked account. Remove it once linking works. |
+| `NEXT_PUBLIC_CLAUDE_CLIENT_ID`, `CLAUDE_SIGNING_KEY`, `CLAUDE_FEDERATION_RULE_ID`, `CLAUDE_ORGANIZATION_ID` | No | All four together: people link their own Claude account. See below. |
 
 Without the Dropbox key the app runs normally — data stays in localStorage only.
 
@@ -58,6 +60,24 @@ Without the Dropbox key the app runs normally — data stays in localStorage onl
    - `https://your-production-domain.com/auth/dropbox/callback`
 3. Copy the App key → set `NEXT_PUBLIC_DROPBOX_APP_KEY` in your environment
 4. In the app go to Settings → Cloud Sync → Connect
+
+### Claude account (optional)
+
+Lets each person pay for their own AI ([Linked billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing), beta). In the Claude Console, as an Admin:
+
+1. Run `node scripts/claude-key.mjs`. It saves the secret key in a file and prints the public key.
+2. [Workload identity](https://platform.claude.com/keys/workload-identity) → **Connect workload** → **Custom OIDC**:
+   - Issuer URL `https://coooked.netlify.app`, keys: **inline**, paste the public key
+   - Subject `cooked-server`, audience empty, scope `workspace:developer`, workspace Default
+   - Note the rule ID (`fdrl_…`). The test at the end can wait.
+3. [OAuth apps](https://platform.claude.com/customers/oauth-apps) → **Create**: name `Cooked`, **Bill and link to organizations** on, and these redirect URIs:
+   - `https://coooked.netlify.app/auth/claude/callback`
+   - `https://dev--coooked.netlify.app/auth/claude/callback`
+4. In the app, **Client authentication**: the issuer from step 2, subject `cooked-server`; operator service account from step 2; default workspace **Default**. If **Expected audience** isn't `https://auth.claude.com`, set it as `CLAUDE_APP_AUDIENCE`.
+5. **Settings** → **Test users**: add each person's Claude email (up to 10).
+6. In Netlify, set the four variables (organization ID: Console → Organization) and use "Clear cache and deploy".
+
+Changing `CLAUDE_SIGNING_KEY` later cuts every link.
 
 ---
 

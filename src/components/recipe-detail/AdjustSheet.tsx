@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Loader2, Sparkles, X } from "lucide-react";
@@ -45,7 +46,7 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply,
     setState({ phase: "loading" });
     (async () => {
       try {
-        const res = await fetch("/api/recipes/adjust-nutrition", {
+        const res = await aiFetch("/api/recipes/adjust-nutrition", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

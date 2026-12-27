@@ -1,3 +1,4 @@
+import { withClaude } from "@/lib/claude/server";
 import { decodeEntities } from "@/lib/htmlEntities";
 import { extractWithClaude, buildImportResponse, RECIPE_SIGNAL_WORDS } from "@/lib/recipeImport";
 
@@ -45,7 +46,7 @@ async function fetchSupplementaryImageUrl(url: string): Promise<string | null> {
   return null;
 }
 
-export async function POST(req: Request) {
+export const POST = withClaude(async (req, claude) => {
   let text: string, url: string | undefined;
   try {
     ({ text, url } = await req.json());
@@ -56,9 +57,6 @@ export async function POST(req: Request) {
   if (!text || typeof text !== "string" || text.trim().length < 50) {
     return Response.json({ error: "Paste more text — it seems too short to contain a recipe." }, { status: 400 });
   }
-
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
 
   const lower = text.toLowerCase();
   const hasNonAscii = /[^\x00-\x7F]/.test(text);
@@ -92,7 +90,7 @@ export async function POST(req: Request) {
   try {
     // Run Claude extraction and supplementary URL fetch in parallel
     const [recipe, supplementaryImage] = await Promise.all([
-      extractWithClaude(text, sourceUrl, id, apiKey, sourceHint),
+      extractWithClaude(text, sourceUrl, id, claude, sourceHint),
       url ? fetchSupplementaryImageUrl(url) : Promise.resolve(null),
     ]);
 
@@ -106,11 +104,11 @@ export async function POST(req: Request) {
       : recipe;
 
     const result = await buildImportResponse(enrichedRecipe, text, {
-      apiKey,
+      claude,
       unsplashKey: process.env.UNSPLASH_ACCESS_KEY,
     });
     return Response.json(result);
   } catch {
     return Response.json({ error: "Request timed out — try again." }, { status: 504 });
   }
-}
+});

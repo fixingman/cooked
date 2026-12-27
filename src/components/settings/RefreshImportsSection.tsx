@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -104,7 +105,7 @@ export function RefreshImportsSection() {
       if (row.outcome.kind !== "needs-translation") continue;
       const fresh = row.outcome.fresh;
       try {
-        const res = await fetch("/api/recipes/translate", {
+        const res = await aiFetch("/api/recipes/translate", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -114,6 +115,7 @@ export function RefreshImportsSection() {
           }),
           signal: AbortSignal.timeout(29_000),
         });
+        if (res.status === 402) break; // Claude refused to bill it: the rest would be refused too
         if (!res.ok) throw new Error("translate failed");
         const translated = applyTranslation(fresh, await res.json());
         if (!translated) throw new Error("mismatch");

@@ -1,3 +1,4 @@
+import { withClaude } from "@/lib/claude/server";
 import { generateThermomixSteps } from "@/lib/recipeEnrichment";
 import type { CookingStep } from "@/types/recipe";
 
@@ -6,10 +7,7 @@ export const maxDuration = 30;
 const MAX_STEPS = 60;
 const MAX_CHARS = 20_000;
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let steps: CookingStep[];
   try {
     ({ steps } = await req.json());
@@ -28,7 +26,7 @@ export async function POST(req: Request) {
 
   let enrichedSteps: Awaited<ReturnType<typeof generateThermomixSteps>>;
   try {
-    enrichedSteps = await generateThermomixSteps(steps, apiKey);
+    enrichedSteps = await generateThermomixSteps(steps, claude);
   } catch {
     return Response.json({ error: "AI call failed or timed out" }, { status: 500 });
   }
@@ -37,4 +35,4 @@ export async function POST(req: Request) {
   }
 
   return Response.json({ steps: enrichedSteps, thermomixAvailable: true });
-}
+});

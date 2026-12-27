@@ -1,3 +1,4 @@
+import { withClaude } from "@/lib/claude/server";
 import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
 import { resolveRecipeImage } from "@/lib/imageUtils";
 import { logUsage } from "@/lib/aiUsage";
@@ -36,10 +37,7 @@ function compactLibrary(recipes: RecipeSummary[]) {
     .join("\n");
 }
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let prompt: string;
   let recipes: RecipeSummary[];
   let pantryItems: string[] | undefined;
@@ -58,24 +56,19 @@ export async function POST(req: Request) {
   // committing to a full Sonnet generation.
   if (conceptsOnly) {
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 400,
-          messages: [{
-            role: "user",
-            content: `You are a recipe assistant. The user wants to cook: "${prompt.trim()}"
+      const res = await claude.ask({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 400,
+        messages: [{
+          role: "user",
+          content: `You are a recipe assistant. The user wants to cook: "${prompt.trim()}"
 
 Generate 4 distinct recipe concepts. Make them genuinely different — vary the style, main ingredient, or technique.
 
 Return ONLY valid JSON (no markdown fences):
 {"mode":"concepts","concepts":[{"title":"...","description":"one sentence, 12 words max"},{"title":"...","description":"..."},{"title":"...","description":"..."},{"title":"...","description":"..."}]}`,
-          }],
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
+        }],
+      }, AbortSignal.timeout(10_000));
       if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
       const data = await res.json();
       logUsage("concepts", data);
@@ -131,20 +124,11 @@ Generate format:
 {"mode":"generate","recipe":{"name":"...","description":"...","prepTime":"PT15M","cookTime":"PT30M","totalTime":"PT45M","recipeYield":4,"recipeIngredient":["200g pasta","..."],"recipeInstructions":["Step 1 text","Step 2 text"],"recipeCuisine":"italian","recipeCategory":"Dinner","image":null,"suitableForDiet":[],"typeTags":[],"chefNotes":"any tips or null"}}`;
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 2048,
-        messages: [{ role: "user", content: claudePrompt }],
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
+    const res = await claude.ask({
+      model: "claude-sonnet-4-6",
+      max_tokens: 2048,
+      messages: [{ role: "user", content: claudePrompt }],
+    }, AbortSignal.timeout(20_000));
 
     if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
 
@@ -186,4 +170,4 @@ Generate format:
   } catch {
     return Response.json({ error: "Request failed — try again." }, { status: 500 });
   }
-}
+});

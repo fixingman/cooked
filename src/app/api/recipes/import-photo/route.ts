@@ -1,3 +1,4 @@
+import { withClaude, type Claude } from "@/lib/claude/server";
 import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
 import { logUsage } from "@/lib/aiUsage";
 import { estimateNutrition, classifyRecipe } from "@/lib/recipeEnrichment";
@@ -10,7 +11,7 @@ async function extractFromPhoto(
   imageBase64: string,
   mimeType: string,
   id: string,
-  apiKey: string,
+  claude: Claude,
 ) {
   const prompt = `Extract the recipe from this image and return ONLY a valid JSON object with these exact fields (use null for missing values):
 
@@ -34,35 +35,26 @@ If the recipe is not in English, translate all text fields to English.
 
 Return ONLY the JSON object, no explanation, no markdown fences.`;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
-                data: imageBase64,
-              },
+  const res = await claude.ask({
+    model: "claude-sonnet-4-6",
+    max_tokens: 2048,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
+              data: imageBase64,
             },
-            { type: "text", text: prompt },
-          ],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(45_000),
-  });
+          },
+          { type: "text", text: prompt },
+        ],
+      },
+    ],
+  }, AbortSignal.timeout(45_000));
 
   if (!res.ok) return null;
 
@@ -84,12 +76,7 @@ Return ONLY the JSON object, no explanation, no markdown fences.`;
   }
 }
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return Response.json({ error: "AI features are not configured on this server." }, { status: 503 });
-  }
-
+export const POST = withClaude(async (req, claude) => {
   let imageBase64: string;
   let mimeType: string;
   try {
@@ -109,7 +96,7 @@ export async function POST(req: Request) {
 
   let recipe;
   try {
-    recipe = await extractFromPhoto(imageBase64, mimeType, id, apiKey);
+    recipe = await extractFromPhoto(imageBase64, mimeType, id, claude);
   } catch {
     return Response.json({ error: "AI extraction timed out. Try again." }, { status: 504 });
   }
@@ -127,9 +114,9 @@ export async function POST(req: Request) {
   // Thermomix steps are generated once, by the client after save (as for link imports).
   const [nutrition, classification] = await Promise.all([
     needsNutrition
-      ? estimateNutrition(recipeWithSource as Parameters<typeof estimateNutrition>[0], apiKey)
+      ? estimateNutrition(recipeWithSource as Parameters<typeof estimateNutrition>[0], claude)
       : Promise.resolve({}),
-    classifyRecipe(recipeWithSource as Parameters<typeof classifyRecipe>[0], apiKey),
+    classifyRecipe(recipeWithSource as Parameters<typeof classifyRecipe>[0], claude),
   ]);
 
   const nutritionAdded = Object.keys(nutrition).length > 0;
@@ -154,4 +141,4 @@ export async function POST(req: Request) {
     heroImageBase64: `data:${mimeType};base64,${imageBase64}`,
     enrichments: { nutrition: nutritionAdded, thermomix: false, thermomixSuitable: classification.thermomixSuitable },
   });
-}
+});

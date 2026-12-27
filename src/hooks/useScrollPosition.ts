@@ -66,8 +66,10 @@ export function useScrollPosition(pathname: string) {
     if (previous.current === pathname) return;
     previous.current = pathname;
     const y = returnTo.current ?? 0;
+    const toSection = !!window.location.hash && returnTo.current === null; // that section scrolls to itself
     returnTo.current = null;
     setArrivedByBack(false); // the new page has rendered by now
+    if (toSection) return;
     holding.current = true;
     return holdAt(y, () => { holding.current = false; });
   }, [pathname]);

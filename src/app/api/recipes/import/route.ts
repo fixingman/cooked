@@ -1,3 +1,4 @@
+import { linkingReady, needsClaude, withClaude } from "@/lib/claude/server";
 import { parseRecipeFromHtml, stripHtmlToText } from "@/lib/parseJsonLd";
 import { fetchPage, friendlyFetchError, streamFetch, GOOGLEBOT_UA, BASE_HEADERS } from "@/lib/fetchPage";
 import { PARSER_VERSION } from "@/lib/parserVersion";
@@ -9,7 +10,7 @@ export const maxDuration = 30;
 
 const ALLOWED_PROTOCOLS = ["http:", "https:"];
 
-export async function POST(req: Request) {
+export const POST = withClaude(async (req, claude) => {
   let url: string;
   try {
     ({ url } = await req.json());
@@ -30,8 +31,7 @@ export async function POST(req: Request) {
   }
 
   const id = crypto.randomUUID();
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const opts = { apiKey, unsplashKey: process.env.UNSPLASH_ACCESS_KEY };
+  const opts = { claude, unsplashKey: process.env.UNSPLASH_ACCESS_KEY };
 
   async function finalise(recipe: import("@/types/recipe").Recipe, pageText: string) {
     // Stamp which parser produced this import so "Refresh imported recipes" can tell old from new.
@@ -43,9 +43,7 @@ export async function POST(req: Request) {
   // call Notion's internal loadPageChunk API, which works for all public pages,
   // convert the block tree to plain text, and pass it to Claude for extraction.
   if (isNotionUrl(parsed)) {
-    if (!apiKey) {
-      return Response.json({ error: "AI extraction is required for Notion pages — no API key configured." }, { status: 422 });
-    }
+    if (!claude) return needsClaude();
     const notionPageId = extractNotionPageId(parsed);
     if (!notionPageId) {
       return Response.json({ error: "Could not extract Notion page ID from this URL." }, { status: 422 });
@@ -60,7 +58,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "This Notion page doesn't appear to contain a recipe." }, { status: 422 });
     }
     try {
-      const recipe = await extractWithClaude(notionText, url, id, apiKey);
+      const recipe = await extractWithClaude(notionText, url, id, claude);
       if (!recipe) {
         return Response.json({ error: "Could not extract a recipe from this Notion page." }, { status: 422 });
       }
@@ -81,9 +79,7 @@ export async function POST(req: Request) {
     if (!videoId) {
       return Response.json({ error: "Could not extract video ID from this YouTube URL." }, { status: 422 });
     }
-    if (!apiKey) {
-      return Response.json({ error: "AI extraction is required for YouTube recipes — no API key configured." }, { status: 422 });
-    }
+    if (!claude) return needsClaude();
     const videoData = await fetchYouTubeVideoData(url, videoId);
     if (!videoData) {
       return Response.json({ error: "Could not fetch video details from YouTube." }, { status: 422 });
@@ -101,7 +97,7 @@ export async function POST(req: Request) {
       }, { status: 422 });
     }
     try {
-      const recipe = await extractWithClaude(videoText, url, id, apiKey);
+      const recipe = await extractWithClaude(videoText, url, id, claude);
       if (!recipe) {
         return Response.json({ error: "Could not extract a recipe from this video description." }, { status: 422 });
       }
@@ -149,9 +145,9 @@ export async function POST(req: Request) {
   if (jsonLdRecipe && jsonLdRecipe.steps.length > 0) return finalise(jsonLdRecipe, pageText);
 
   // JSON-LD has metadata but no steps — try Claude for steps
-  if (jsonLdRecipe && apiKey) {
+  if (jsonLdRecipe && claude) {
     try {
-      const claudeRecipe = await extractWithClaude(pageText, url, id, apiKey);
+      const claudeRecipe = await extractWithClaude(pageText, url, id, claude);
       if (claudeRecipe && claudeRecipe.steps.length > 0) {
         // Also take times from Claude if JSON-LD had 0 times
         const merged: import("@/types/recipe").Recipe = {
@@ -171,8 +167,9 @@ export async function POST(req: Request) {
   }
   if (jsonLdRecipe) return finalise(jsonLdRecipe, pageText);
 
-  // Full Claude fallback — only if API key is configured
-  if (apiKey) {
+  // Full Claude fallback
+  if (!claude && linkingReady() && RECIPE_SIGNAL_WORDS.some(w => pageText.toLowerCase().includes(w))) return needsClaude();
+  if (claude) {
     try {
       // Guard against non-recipe pages. Check common ingredient words across languages
       // so Swedish (ingredienser), French (ingrédients), German (zutaten), etc. all pass.
@@ -181,7 +178,7 @@ export async function POST(req: Request) {
       if (!hasRecipeSignal) {
         return Response.json({ error: "This page doesn't appear to contain a recipe." }, { status: 422 });
       }
-      const claudeRecipe = await extractWithClaude(pageText, url, id, apiKey);
+      const claudeRecipe = await extractWithClaude(pageText, url, id, claude);
       if (claudeRecipe) return finalise(claudeRecipe, pageText);
     } catch {}
   }
@@ -190,4 +187,4 @@ export async function POST(req: Request) {
     { error: "Couldn't find a recipe on this page — it may load its content with JavaScript. Copy the recipe text from the page and paste it here instead." },
     { status: 422 }
   );
-}
+}, { optional: true });

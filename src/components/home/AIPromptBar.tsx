@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { recipeHref } from "@/lib/recipeLinks";
 import { useState, useRef, useEffect } from "react";
 import { Sparkles, X, Loader2, Archive, ChevronRight, WandSparkles } from "lucide-react";
@@ -86,7 +87,7 @@ export function AIPromptBar() {
     }));
 
     try {
-      const res = await fetch("/api/recipes/ai-suggest", {
+      const res = await aiFetch("/api/recipes/ai-suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: q, recipes: summaries, ...(forceGenerate ? { forceGenerate: true } : {}), ...pantryCtx }),
@@ -117,7 +118,7 @@ export function AIPromptBar() {
     setError("");
     setConcepts([]);
     try {
-      const res = await fetch("/api/recipes/ai-suggest", {
+      const res = await aiFetch("/api/recipes/ai-suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: q, recipes: [], conceptsOnly: true }),

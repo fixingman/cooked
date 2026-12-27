@@ -1,5 +1,6 @@
 "use client";
 import { NavDock } from "./NavDock";
+import { ClaudeNotice } from "./ClaudeNotice";
 import { usePathname } from "next/navigation";
 import { usePhotoCleanup } from "@/hooks/usePhotoCleanup";
 import { useOfflineWarmup } from "@/hooks/useOfflineWarmup";
@@ -31,6 +32,7 @@ function LibraryShell({ children, pathname }: { children: React.ReactNode; pathn
         {children}
       </main>
       <NavDock />
+      <ClaudeNotice />
     </div>
   );
 }

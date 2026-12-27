@@ -1,3 +1,4 @@
+import { withClaude } from "@/lib/claude/server";
 import type { PantryCategory } from "@/data/ingredientCategories";
 import { logUsage } from "@/lib/aiUsage";
 
@@ -8,10 +9,7 @@ const VALID: PantryCategory[] = [
   "spices", "baking", "pantry", "nuts", "canned", "dried", "frozen", "other",
 ];
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let names: string[];
   try {
     ({ names } = await req.json());
@@ -45,20 +43,11 @@ Respond with a JSON array only, no explanation. Example:
 [{"name":"Garlic","category":"vegetables"},{"name":"Salmon","category":"meat"}]`;
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 1024,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(25_000),
-    });
+    const res = await claude.ask({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 1024,
+      messages: [{ role: "user", content: prompt }],
+    }, AbortSignal.timeout(25_000));
 
     if (!res.ok) return Response.json({ error: "AI request failed" }, { status: 502 });
 
@@ -77,4 +66,4 @@ Respond with a JSON array only, no explanation. Example:
   } catch {
     return Response.json({ error: "Request timed out" }, { status: 504 });
   }
-}
+});

@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.51.0",
+    date: "2026-12-27",
+    notes: [
+      "Getting ready for your own Claude account: soon you can link it in Settings and set your own monthly limit for the AI. Until then nothing changes.",
+    ],
+  },
+  {
     version: "0.50.3",
     date: "2026-12-27",
     notes: [

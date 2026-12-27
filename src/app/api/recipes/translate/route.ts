@@ -1,3 +1,4 @@
+import { withClaude } from "@/lib/claude/server";
 import { translateRecipe } from "@/lib/recipeEnrichment";
 
 export const maxDuration = 30;
@@ -11,10 +12,7 @@ const MAX_CHARS = 30_000;
  * confirmed "Translate & refresh" action in Settings. Paid model call behind a public route, so
  * input shape and size are bounded.
  */
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let body: { title?: unknown; ingredientNames?: unknown; stepInstructions?: unknown };
   try {
     body = await req.json();
@@ -37,9 +35,9 @@ export async function POST(req: Request) {
       ingredients: ingredientNames.map((name) => ({ name })),
       steps: stepInstructions.map((instruction) => ({ instruction })),
     },
-    apiKey,
+    claude,
     { timeoutMs: 26_000 },
   );
   if (!result) return Response.json({ error: "Translation failed — try again" }, { status: 502 });
   return Response.json({ ingredientNames: result.ingredientNames, stepInstructions: result.stepInstructions });
-}
+});

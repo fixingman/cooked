@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, freshFromDraft, mergeEditedFields, planRefresh } from "@/lib/recipeRefresh";
 import { offerUndo } from "@/lib/pendingUndo";
@@ -152,7 +153,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     setStage("loading");
     setError("");
     try {
-      const res = await fetch("/api/recipes/import", {
+      const res = await aiFetch("/api/recipes/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: link }),
@@ -183,7 +184,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     setStage("loading");
     setError("");
     try {
-      const res = await fetch("/api/recipes/import-text", {
+      const res = await aiFetch("/api/recipes/import-text", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: input, ...(sourceUrl ? { url: sourceUrl } : {}) }),
@@ -230,7 +231,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       setStage("loading");
       setError("");
       try {
-        const res = await fetch("/api/recipes/import-photo", {
+        const res = await aiFetch("/api/recipes/import-photo", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ imageBase64: base64, mimeType }),
@@ -317,11 +318,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     if (!isEditMode && finalRecipe.steps.length > 0 && enrichments?.thermomixSuitable !== false) {
       setTmEnrichState("pending");
       const recipeId = finalRecipe.id;
-      fetch("/api/recipes/enrich-thermomix", {
+      aiFetch("/api/recipes/enrich-thermomix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ steps: finalRecipe.steps }),
-      })
+      }, { background: true })
         .then(r => r.json())
         .then(data => {
           if (data.steps) {
@@ -338,7 +339,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     if (!isEditMode && !finalRecipe.totalTimeMinutes) {
       setTimesEnrichState("pending");
       const recipeId = finalRecipe.id;
-      fetch("/api/recipes/estimate-times", {
+      aiFetch("/api/recipes/estimate-times", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -347,7 +348,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           ingredients: finalRecipe.ingredients,
           steps: finalRecipe.steps,
         }),
-      })
+      }, { background: true })
         .then(r => r.json())
         .then(data => {
           if (data.times) {
@@ -364,7 +365,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     if (!isEditMode && !finalRecipe.calories && !finalRecipe.protein) {
       setNutritionEnrichState("pending");
       const recipeId = finalRecipe.id;
-      fetch("/api/recipes/estimate-nutrition", {
+      aiFetch("/api/recipes/estimate-nutrition", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -372,7 +373,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           servings: finalRecipe.servings,
           ingredients: finalRecipe.ingredients,
         }),
-      })
+      }, { background: true })
         .then(r => r.json())
         .then(data => {
           if (data.nutrition) {

@@ -1,11 +1,9 @@
+import { withClaude } from "@/lib/claude/server";
 import { suggestSubstitutes } from "@/lib/recipeEnrichment";
 
 export const maxDuration = 10;
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let body: {
     ingredient?: string;
     quantity?: number;
@@ -34,9 +32,9 @@ export async function POST(req: Request) {
       dietaryPreferences: body.dietaryPreferences,
       goal: body.goal,
     },
-    apiKey,
+    claude,
   );
 
   if (!substitutes) return Response.json({ error: "Could not find substitutes" }, { status: 422 });
   return Response.json({ substitutes });
-}
+});

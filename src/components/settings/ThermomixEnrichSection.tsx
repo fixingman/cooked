@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useState, useCallback } from "react";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -41,12 +42,13 @@ export function ThermomixEnrichSection() {
 
     for (const recipe of toProcess) {
       try {
-        const res = await fetch("/api/recipes/enrich-thermomix", {
+        const res = await aiFetch("/api/recipes/enrich-thermomix", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ steps: recipe.steps }),
           signal: AbortSignal.timeout(28_000),
         });
+        if (res.status === 402) { failed = toProcess.length - updated - noSteps; break; } // refused: the rest would be too
         if (res.status === 422) { noSteps++; setProgress(p => p ? { ...p, done: p.done + 1 } : null); continue; }
         if (!res.ok) { failed++; setProgress(p => p ? { ...p, done: p.done + 1 } : null); continue; }
         const data = await res.json() as { steps: Recipe["steps"]; thermomixAvailable: true };

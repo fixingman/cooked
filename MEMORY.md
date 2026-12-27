@@ -33,6 +33,7 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/auth/dropbox/callback` | Client | PKCE OAuth callback |
 | `/api/dropbox/token` | Route | Exchange code for tokens |
 | `/api/dropbox/refresh` | Route | Refresh access token |
+| `/api/claude/start`, `finish`, `unlink` | Route | Link the cook's Claude account (Linked billing); page `/auth/claude/callback` |
 | `/api/recipes/import` | Route | Fetch URL → JSON-LD parse → Claude fallback → returns recipe + heroImageBase64 |
 | `/api/recipes/import-text` | Route | Paste-text import — Claude extraction on user-pasted HTML/text |
 | `/api/recipes/import-photo` | Route | Photo import — Claude vision |
@@ -56,6 +57,7 @@ Sharing from a recipe creates a read-only snapshot in Netlify Blobs. Guests open
 | `/favourites.json` | `useFavourites` | `cooked-favourites` |
 | `/history.json` | `useCookingHistory` | `cooked-history` |
 | `/recipes/index.json` | `useUserRecipes` | `cooked-user-recipes` |
+| `/claude-link.json` | `useClaudeLink` | `cooked-claude-link` |
 | `/images/[id].jpg` | `useDropboxImage` + `lib/photoStore` | Cache Storage `cooked-photos`, by path and width |
 | `/pantry.json` | `usePantry` | `cooked-pantry` |
 | `/shopping-list.json` | `useShoppingList` | `cooked-shopping-list` |

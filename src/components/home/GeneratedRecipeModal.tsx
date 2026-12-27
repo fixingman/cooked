@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useState } from "react";
 import { formatQuantityRange } from "@/lib/ingredientDisplay";
 import { motion } from "framer-motion";
@@ -55,22 +56,22 @@ export function GeneratedRecipeModal({ draft, onClose, onSave, onRegenerate }: P
 
     // Deferred enrichments (fire-and-forget)
     if (!finalRecipe.calories && !finalRecipe.protein) {
-      fetch("/api/recipes/estimate-nutrition", {
+      aiFetch("/api/recipes/estimate-nutrition", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: finalRecipe.title, servings, ingredients: finalRecipe.ingredients }),
-      })
+      }, { background: true })
         .then(r => r.json())
         .then(data => { if (data.nutrition) updateRecipe(finalRecipe.id, data.nutrition); })
         .catch(() => {});
     }
 
     if (!finalRecipe.totalTimeMinutes) {
-      fetch("/api/recipes/estimate-times", {
+      aiFetch("/api/recipes/estimate-times", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: finalRecipe.title, servings, ingredients: finalRecipe.ingredients, steps: finalRecipe.steps }),
-      })
+      }, { background: true })
         .then(r => r.json())
         .then(data => { if (data.times) updateRecipe(finalRecipe.id, { ...data.times, timesEstimated: true }); })
         .catch(() => {});

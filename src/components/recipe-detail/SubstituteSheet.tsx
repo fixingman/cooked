@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, Sparkles, X } from "lucide-react";
@@ -30,7 +31,7 @@ export function SubstituteSheet({ ingredient, recipeTitle, cuisine, dietaryPrefe
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/recipes/ingredient-substitutes", {
+        const res = await aiFetch("/api/recipes/ingredient-substitutes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

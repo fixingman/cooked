@@ -1,13 +1,11 @@
+import { withClaude } from "@/lib/claude/server";
 import { suggestAdjustments } from "@/lib/recipeEnrichment";
 import { NUTRIENT_KEYS, sanitizeAdjustments } from "@/lib/nutritionAdjust";
 import type { NutrientKey } from "@/types/recipe";
 
 export const maxDuration = 30;
 
-export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return Response.json({ error: "AI not configured" }, { status: 503 });
-
+export const POST = withClaude(async (req, claude) => {
   let body: {
     recipeTitle?: string;
     servings?: number;
@@ -57,9 +55,9 @@ export async function POST(req: Request) {
       goal: body.goal,
       dietaryPreferences: Array.isArray(body.dietaryPreferences) ? body.dietaryPreferences.slice(0, 6).map(String) : [],
     },
-    apiKey,
+    claude,
   );
   if (!raw) return Response.json({ error: "Could not find a way to adjust this" }, { status: 422 });
 
   return Response.json({ suggestions: sanitizeAdjustments(raw, target, direction, ingredients.length, steps.length) });
-}
+});

@@ -1,3 +1,4 @@
+import type { Claude } from "@/lib/claude/server";
 import { buildRecipeFromSchema, slugifyTitle } from "@/lib/parseJsonLd";
 import { stableImportId } from "@/lib/recipeIdentity";
 import {
@@ -15,7 +16,7 @@ export async function extractWithClaude(
   pageText: string,
   sourceUrl: string,
   id: string,
-  apiKey: string,
+  claude: Claude,
   sourceHint?: string,
 ): Promise<Recipe | null> {
   const prompt = `Extract a recipe from the text below and return ONLY a valid JSON object with these exact fields (use null for missing values).
@@ -50,20 +51,11 @@ Return ONLY the JSON object, no explanation, no markdown fences.
 Text:
 ${pageText.slice(0, 40_000)}`;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  const res = await claude.ask({
+    model: "claude-sonnet-4-6",
+    max_tokens: 2048,
+    messages: [{ role: "user", content: prompt }],
+  }, AbortSignal.timeout(20_000));
 
   if (!res.ok) return null;
 
@@ -93,7 +85,7 @@ ${pageText.slice(0, 40_000)}`;
 export async function buildImportResponse(
   recipe: Recipe,
   pageText: string,
-  opts: { apiKey: string | undefined; unsplashKey: string | undefined },
+  opts: { claude: Claude | undefined; unsplashKey: string | undefined },
 ) {
   // Same page → same id on every device (before translation can change the title).
   let r = recipe;
@@ -101,18 +93,18 @@ export async function buildImportResponse(
     const id = stableImportId(r.sourceUrl, r.title);
     r = { ...r, id, slug: slugifyTitle(r.title, id), importedAt: new Date().toISOString() };
   }
-  const { apiKey, unsplashKey } = opts;
+  const { claude, unsplashKey } = opts;
 
   const rawSourceImageUrl = r.heroImageUrl || null; // Capture before resolveRecipeImage may replace it
   const needsTimeSplit = r.prepTimeMinutes === 0 && r.cookTimeMinutes === 0 && r.totalTimeMinutes > 0;
-  const needsTranslation = !!apiKey && looksNonEnglish(r);
+  const needsTranslation = !!claude && looksNonEnglish(r);
 
   // Nutrition estimation is deferred to client-side post-save (like Thermomix enrichment).
   // JSON-LD nutrition is preserved if already present in the source.
   const [imageResult, classification, timeSplit, translation] = await Promise.all([
     resolveRecipeImage(r.heroImageUrl, r.title, r.cuisine, unsplashKey),
-    apiKey
-      ? classifyRecipe(r, apiKey, pageText)
+    claude
+      ? classifyRecipe(r, claude, pageText)
       : Promise.resolve({
           typeTags: [] as string[],
           dietaryTags: [] as DietaryTag[],
@@ -121,8 +113,8 @@ export async function buildImportResponse(
           cuisine: undefined as string | undefined,
           thermomixSuitable: true,
         }),
-    apiKey && needsTimeSplit ? estimateTimeSplit(r, r.totalTimeMinutes, apiKey) : Promise.resolve(null),
-    needsTranslation ? translateRecipe(r, apiKey!) : Promise.resolve(null),
+    claude && needsTimeSplit ? estimateTimeSplit(r, r.totalTimeMinutes, claude) : Promise.resolve(null),
+    needsTranslation ? translateRecipe(r, claude!) : Promise.resolve(null),
   ]);
 
   const nutritionSource: "json-ld" | "none" = r.calories || r.protein ? "json-ld" : "none";

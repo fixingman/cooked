@@ -1,4 +1,5 @@
 "use client";
+import { aiFetch } from "@/lib/claude/client";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { STARTER_PLANS } from "@/data/starterPlans";
 import { STARTER_RECIPES } from "@/data/starterRecipes";
@@ -128,11 +129,11 @@ export function useAskForPlan(
     const ticket = `${recipe.id} ${key}`;
     if (!needed || asking.has(ticket) || !navigator.onLine) return;
     asking.add(ticket);
-    fetch("/api/recipes/cook-plan", {
+    aiFetch("/api/recipes/cook-plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: recipe.title, steps: recipe.steps.map((s) => s.instruction) }),
-    })
+    }, { background: true })
       .then(async (res) => {
         if (res.status === 422) return answer(key, null);
         if (!res.ok) return;
