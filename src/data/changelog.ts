@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.48.4",
+    date: "2026-12-27",
+    notes: [
+      "On small phones, Thermomix times like “11 min” stay on one line.",
+    ],
+  },
+  {
     version: "0.48.3",
     date: "2026-12-27",
     notes: [

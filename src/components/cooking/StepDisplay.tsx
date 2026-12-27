@@ -19,8 +19,8 @@ const variants = {
 
 function StatBadge({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col items-center gap-1 bg-parchment-100 border border-parchment-300 rounded-2xl px-4 py-3 min-w-[72px]">
-      <span className="font-serif text-xl font-medium text-ink-900">{value}</span>
+    <div className="flex flex-col items-center gap-1 bg-parchment-100 border border-parchment-300 rounded-2xl px-3 min-[360px]:px-4 py-3 min-w-[72px]">
+      <span data-stat className="font-serif text-xl font-medium text-ink-900 whitespace-nowrap">{value}</span>
       <span className="text-label text-ink-400 uppercase tracking-widest text-[10px]">{label}</span>
     </div>
   );
@@ -64,7 +64,7 @@ function TmSettingsPanel({ tm }: { tm: ThermomixStep }) {
         </span>
       </div>
       {/* Slots — Time | Temp | Speed matches TM6 notation (X min/Y°C/speed Z) */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <StatBadge label="Time"  value={timeDisplay} />
         <StatBadge label="Temp"  value={tempDisplay} />
         <StatBadge label="Speed" value={tm.turbo ? "Turbo" : tm.dough ? "Dough" : tm.speed === 0.5 ? "½ · spoon" : `${tm.speed}`} />

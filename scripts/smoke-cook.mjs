@@ -54,6 +54,9 @@ const screenProblems = (page) => page.evaluate(() => {
   for (const p of document.querySelectorAll(".fixed p.font-serif")) { // by width: it may still be sliding in
     if (p.offsetWidth > innerWidth || (p.scrollWidth > p.clientWidth + 1 && !p.closest(".pt-safe-top"))) out.push("text too wide");
   }
+  for (const s of document.querySelectorAll(".fixed [data-stat]")) { // Thermomix time, temperature, speed
+    if (s.offsetHeight > 1.5 * parseFloat(getComputedStyle(s).lineHeight) || s.offsetWidth > innerWidth) out.push(`on two lines: ${s.innerText}`);
+  }
   if (/undefined|NaN|\[object/.test(document.body.innerText)) out.push("broken text");
   return out;
 });
@@ -83,7 +86,7 @@ const cookEverything = (width, height, thermomix) => async (page, base) => {
     for (const r of recipes) {
       r.thermomixAvailable = true;
       r.steps.forEach((s, i) => {
-        if (i % 2 === 0) s.thermomix = { speed: 2, tempC: i % 4 ? 0 : 100, timeSeconds: s.durationSeconds || 45, instruction: s.instruction, label: "Mix" };
+        if (i % 2 === 0) s.thermomix = { speed: 2, tempC: i % 4 ? 0 : 100, timeSeconds: i === 0 ? 5400 : s.durationSeconds || 45, instruction: s.instruction, label: "Mix" };
       });
     }
   }
