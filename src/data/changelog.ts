@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.52.0",
+    date: "2026-12-28",
+    notes: [
+      "See what’s running low at the top of your shopping list, with three items shown up front.",
+      "Choose a photo from your device for a saved recipe.",
+      "Shared recipes show the cooking timeline and can carry the recipe photo.",
+    ],
+  },
+  {
     version: "0.51.2",
     date: "2026-12-27",
     notes: [

@@ -1,11 +1,12 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { Flame } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui/Badge";
 import { Divider } from "@/components/ui/Divider";
 import { IngredientList } from "@/components/recipe-detail/IngredientList";
-import { InstructionSteps } from "@/components/recipe-detail/InstructionSteps";
+import { MethodSection } from "@/components/recipe-detail/MethodSection";
+import { planPair } from "@/lib/cookPlan";
 import { NutritionPanel } from "@/components/recipe-detail/NutritionPanel";
 import { ServingsAdjuster } from "@/components/recipe-detail/ServingsAdjuster";
 import { useServingsScale } from "@/hooks/useServingsScale";
@@ -39,6 +40,9 @@ function SaveButton({ recipe }: { recipe: SharedRecipe }) {
 function Recipe({ recipe }: { recipe: SharedRecipe }) {
   const { servings, scale, increment, decrement } = useServingsScale(recipe.servings);
   const [thermomix, setThermomix] = useState(false);
+  const [faster, setFaster] = useState(true);
+  const hasThermomix = recipe.steps.some(step => step.thermomix);
+  const pair = useMemo(() => planPair(recipe.steps, recipe.timings ?? null, thermomix), [recipe, thermomix]);
   return (
     <article>
       <div className="relative h-[55vw] max-h-[480px] min-h-[260px] bg-ink-800">
@@ -69,18 +73,15 @@ function Recipe({ recipe }: { recipe: SharedRecipe }) {
           <IngredientList ingredients={recipe.ingredients} scale={scale} />
         </section>
         <Divider />
-        <section className="py-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-lg font-semibold">Method</h2>
-            {recipe.steps.some(step => step.thermomix) && (
-              <button type="button" aria-pressed={thermomix} onClick={() => setThermomix(value => !value)}
-                className="rounded-full bg-parchment-300 px-3 py-1 text-sm aria-pressed:bg-sage-600 aria-pressed:text-white">
-                Thermomix version
-              </button>
-            )}
-          </div>
-          <InstructionSteps steps={recipe.steps} thermomix={thermomix} />
-        </section>
+        <MethodSection
+          steps={recipe.steps}
+          units="metric"
+          pair={pair}
+          faster={faster}
+          onFaster={setFaster}
+          thermomix={hasThermomix ? thermomix : undefined}
+          onThermomix={setThermomix}
+        />
         {recipe.sourceUrl && <a className="underline" href={recipe.sourceUrl} rel="noreferrer">Original recipe</a>}
       </div>
     </article>

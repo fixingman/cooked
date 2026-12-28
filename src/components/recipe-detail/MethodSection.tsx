@@ -18,8 +18,8 @@ interface Props {
   thermomix?: boolean;
   onThermomix: (on: boolean) => void;
   /** The times include corrections made by hand. */
-  corrected: boolean;
-  onCorrect: () => void;
+  corrected?: boolean;
+  onCorrect?: () => void;
 }
 
 function Stat({ value, label, saved }: { value: string; label: string; saved?: boolean }) {
@@ -112,13 +112,13 @@ export function MethodSection({ steps, units, pair, faster, onFaster, thermomix,
                 ? "Where it splits, do the top part while the bottom one cooks."
                 : blocks.some((b) => b.off.length) ? "Orange is hands-on, green cooks by itself." : "Hands-on all the way."}
           </p>
-          <button
+          {onCorrect && <button
             type="button"
             onClick={onCorrect}
             className="relative text-xs text-ink-500 hover:text-ink-900 underline underline-offset-2 after:absolute after:-inset-2.5"
           >
             {corrected ? "Timing corrected by you" : "Timing off?"}
-          </button>
+          </button>}
         </div>
       )}
 

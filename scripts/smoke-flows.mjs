@@ -158,6 +158,19 @@ const CHECKS = {
     await page.goto(`${base}/recipe?slug=${STARTER}`, { waitUntil: "load" });
     await page.waitForSelector("button[aria-label='Share recipe']");
     const title = await page.$eval("main h1", el => el.textContent.trim());
+    await tap(page, "button[aria-label='More options']");
+    await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Change image").click());
+    await page.waitForSelector('input[type="file"][accept="image/*"]');
+    await page.evaluate((base64) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], "dinner.png", { type: "image/png" }));
+      const input = document.querySelector('input[type="file"][accept="image/*"]');
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, PIXEL.toString("base64"));
+    await page.waitForSelector("button[aria-pressed='true'] img[src^='data:image/jpeg']");
+    await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Use this image").click());
+    await page.waitForSelector("[data-hero-photo] img[src^='data:image/jpeg']");
     await tap(page, "button[aria-label='Share recipe']");
     const field = "dialog[open] input[aria-label='Recipe link']:not(:disabled)";
     await page.waitForSelector(field);
@@ -165,6 +178,7 @@ const CHECKS = {
     await page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find(button => button.textContent.trim() === "Copy link").click());
     if (await page.evaluate(() => window.copiedRecipeLink) !== url) return "copy button did not write the share link";
     await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("[data-hero-photo] img[src^='data:image/jpeg']");
     await page.waitForSelector("button[aria-label='Share recipe']");
     await tap(page, "button[aria-label='Share recipe']");
     await page.waitForSelector(field);
@@ -180,6 +194,10 @@ const CHECKS = {
       await guest.waitForSelector("article h1");
       await guest.reload({ waitUntil: "domcontentloaded" });
       await guest.waitForSelector("article h1");
+      await guest.waitForFunction(() => document.querySelector("article img[src^='data:image/jpeg']")?.naturalWidth > 0);
+      const timeBlock = '[aria-label="Cooking time"] [data-block]';
+      await tap(guest, timeBlock);
+      if (await guest.$eval(timeBlock, el => el.getAttribute("aria-pressed")) !== "true") return "guest timeline block did not select";
       const content = await guest.evaluate(() => ({
         title: document.querySelector("article h1").textContent.trim(),
         ingredients: document.querySelectorAll("article ul li").length,
@@ -193,13 +211,24 @@ const CHECKS = {
       // Save it: a recipe the newcomer doesn't have, then the same link again.
       const shared = await guest.evaluate((id) => fetch(`/api/shared-recipes/${id}`).then(r => r.json()), url.split("/").pop());
       const own = await guest.evaluate((recipe) => fetch("/api/shared-recipes", { method: "POST", body: JSON.stringify(recipe) }).then(r => r.json()),
-        { ...shared, title: "Aunt's secret curry" });
+        {
+          ...shared,
+          title: "Aunt's secret curry",
+          steps: shared.steps.map((step, index) => index ? step : {
+            ...step, thermomix: { instruction: "Blend the sauce in the bowl.", timeSeconds: 180, tempC: 0, speed: 4 },
+          }),
+        });
       const button = (label) => guest.waitForFunction((l) => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === l), { timeout: 6000 }, label)
         .catch(() => { throw new Error(`guest has no button "${label}"`); });
       let asked = 0;
       guest.on("request", (r) => { if (r.url().endsWith("/cook-plan")) asked++; });
       const openShare = () => guest.goto(`${base}/share/recipe/${own.id}`, { waitUntil: "load" });
       await openShare();
+      const thermomix = 'button[aria-label="Thermomix version"]';
+      await guest.waitForSelector(thermomix);
+      await tap(guest, thermomix);
+      await guest.waitForFunction(() => document.querySelector('button[aria-label="Thermomix version"]')?.getAttribute("aria-pressed") === "true"
+        && document.querySelector("article ol").textContent.includes("Blend the sauce in the bowl."));
       await (await button("Save to my recipes")).click();
       await guest.waitForFunction(() => location.pathname === "/recipe" && document.body.innerText.includes("Saved to your recipes"), { timeout: 8000 });
       await button("Connect Dropbox");

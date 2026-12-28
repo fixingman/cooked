@@ -221,8 +221,9 @@ Choices that need a future check-in once novelty wears off. **Day-14 Wallpaper T
 | Pantry combines matching ingredients during Dropbox sync and keeps the latest stock status. Clearing the low flag removes matching shopping lines | 0.36.3 |
 | Home highlight carousel (top picks, swipeable) + desktop floating bottom dock | 0.37.0 |
 | Cook-mode ingredient ticks, shopping check-off Undo, shared round tick | 0.38.0 |
+| Short recipe share links with account-free Guest view | 0.49.0 |
+| Save a shared recipe to your own library, with a Dropbox hint; link ready as soon as you tap Share | 0.50.0 |
+| Running low section in Shopping, device recipe photos, and photos and cooking timelines for guest links | 0.52.0 |
 
 ## AI cost: cheaper-model trial
 Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Not tested: Thermomix steps and recipe extraction, the costliest calls (Sonnet 4.6); try them only if the `[ai]` log lines show the spend matters.
-| Short recipe share links with account-free Guest view | 0.49.0 |
-| Save a shared recipe to your own library, with a Dropbox hint; link ready as soon as you tap Share | 0.50.0 |

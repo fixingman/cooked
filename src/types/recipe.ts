@@ -114,7 +114,7 @@ export interface Recipe {
   editedFields?: string[];  // fields the user changed by hand — a refresh never overwrites these
   importedAt?: string;      // when this copy was read from its source page (lib/recipeIdentity)
   heroImageDropboxPath?: string;
-  imageSource?: "scraped" | "photo-import" | "ai-found" | "none";
+  imageSource?: "scraped" | "photo-import" | "device-photo" | "ai-found" | "none";
   imageQuality?: "ok" | "low" | "low-checked"; // "low-checked" = tried HF+Unsplash, source is the limit
   heroImageSourceUrl?: string; // Original scraped image URL before quality resolution/replacement
 }

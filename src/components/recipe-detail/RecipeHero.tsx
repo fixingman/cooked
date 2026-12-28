@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { FoodImage } from "@/components/ui/FoodImage";
 import type { Recipe } from "@/types/recipe";
+import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useFavourites } from "@/hooks/useFavourites";
 import { useRecipeStates } from "@/hooks/useRecipeStates";
 import type { StepFact } from "@/lib/cookPlan";
@@ -22,6 +23,7 @@ interface RecipeHeroProps {
 
 export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }: RecipeHeroProps) {
   const router = useRouter();
+  const { getValidAccessToken } = useDropboxAuth();
   const { isFavourite, toggle } = useFavourites();
   const { isWantToCook, toggleWantToCook, hasCooked } = useRecipeStates();
   const saved = isFavourite(recipe.id);
@@ -70,7 +72,7 @@ export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }:
     setCopyStatus("");
     if (!shareDialog.current?.open) shareDialog.current?.showModal();
     try {
-      const link = await getShareLink(recipe, timings);
+      const link = await getShareLink(recipe, timings, getValidAccessToken);
       if (request === shareRequest.current) setShareLink(link);
     } catch {
       if (request === shareRequest.current) setShareError("Couldn’t create a link. Check your connection and try again.");
@@ -207,7 +209,7 @@ export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }:
       <dialog ref={shareDialog} onClose={() => { shareRequest.current++; }} aria-labelledby="share-title" className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-parchment-100 p-5 text-ink-900 backdrop:bg-black/40">
         <h2 id="share-title" className="font-display text-xl font-semibold">Share recipe</h2>
         <p className="mt-2 text-sm text-ink-600">
-          Anyone with this link can see this recipe. Your notes and history stay private.
+          Anyone with this link can see the recipe and its photo.
         </p>
         <input ref={shareField} readOnly aria-label="Recipe link" value={shareLink} disabled={!shareLink}
           placeholder={shareError ? "" : "Creating link…"}

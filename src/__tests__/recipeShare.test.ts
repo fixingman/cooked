@@ -46,9 +46,24 @@ describe("guest recipe links", () => {
     expect(await result.json()).toMatchObject({ steps: [{ instruction }] });
   });
 
+  it("carries a photo and timings without sharing the original Dropbox path", async () => {
+    const saved = STARTER_RECIPES[0];
+    const timings = saved.steps.map(() => ({ label: "Stir", on: 2, off: 0, needs: [] }));
+    const heroImageUrl = "data:image/jpeg;base64,/9j/2Q==";
+    const created = await create({ ...saved, heroImageUrl, heroImageDropboxPath: "/private/photo", timings });
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    const response = await GET(new Request(`${endpoint}/${id}`), { params: Promise.resolve({ id }) });
+    const snapshot = await response.json();
+    expect(snapshot).toMatchObject({ heroImageUrl, timings });
+    expect(snapshot).not.toHaveProperty("heroImageDropboxPath");
+    const invalid = await create({ ...saved, heroImageUrl: "data:image/svg+xml;base64,PHN2Zz4=" });
+    expect(store.get((await invalid.json()).id)).toMatchObject({ heroImageUrl: "" });
+  });
+
   it("rejects foreign origins, oversized requests and invalid link IDs", async () => {
     expect((await create({}, "https://other.example")).status).toBe(403);
-    expect((await create({ description: "x".repeat(256001) })).status).toBe(413);
+    expect((await create({ description: "x".repeat(376001) })).status).toBe(413);
     expect((await GET(new Request(endpoint), { params: Promise.resolve({ id: "broken" }) })).status).toBe(404);
   });
 });

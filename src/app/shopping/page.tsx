@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useState, useEffect, useMemo } from "react";
 import { Tick } from "@/components/ui/Tick";
-import { Plus, X, Archive } from "lucide-react";
+import { Plus, X, Archive, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useShoppingList } from "@/hooks/useShoppingList";
 import { usePantry } from "@/hooks/usePantry";
@@ -20,6 +20,7 @@ import { pickAfterShopping } from "@/lib/afterShopping";
 import { recipeHref } from "@/lib/recipeLinks";
 
 const UNDO_MS = 6000;
+const LOW_PREVIEW_COUNT = 3;
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
 
@@ -88,6 +89,7 @@ export default function ShoppingPage() {
   const { items: pantryItems } = usePantry();
   const [draft, setDraft] = useState("");
   const [pantryOpen, setPantryOpen] = useState(false);
+  const [showAllLow, setShowAllLow] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -119,31 +121,35 @@ export default function ShoppingPage() {
     }
   }
 
-  // Live name → category map from the pantry. The pantry is the category
-  // authority: whatever the AI categorise button assigns there wins here too.
-  const pantryCategories = useMemo(() => {
-    const m = new Map<string, PantryCategory>();
-    for (const p of pantryItems) {
-      if (p.category && VALID_CATS.has(p.category)) m.set(normalizeForMatch(p.name), p.category);
+  const { lowItems, groups } = useMemo(() => {
+    const pantryCategories = new Map<string, PantryCategory>();
+    const lowNames = new Set<string>();
+    for (const item of pantryItems) {
+      const key = normalizeForMatch(item.name);
+      if (item.low) lowNames.add(key);
+      if (item.category && VALID_CATS.has(item.category)) pantryCategories.set(key, item.category);
     }
-    return m;
-  }, [pantryItems]);
 
-  // Group items by category in CATEGORY_ORDER.
-  // Category resolution: pantry (live) → item's own AI category → static lookup.
-  const groups = useMemo(() => {
-    const byCategory = new Map<string, ShoppingItem[]>();
+    const lowItems: ShoppingItem[] = [];
+    const byCategory = new Map<PantryCategory, ShoppingItem[]>();
     for (const item of list) {
-      const cat =
-        pantryCategories.get(normalizeForMatch(item.name)) ??
+      const key = normalizeForMatch(item.name);
+      if (key && lowNames.has(key)) {
+        lowItems.push(item);
+        continue;
+      }
+      const category = pantryCategories.get(key) ??
         (item.category && VALID_CATS.has(item.category) ? item.category : inferCategory(item.name));
-      if (!byCategory.has(cat)) byCategory.set(cat, []);
-      byCategory.get(cat)!.push(item);
+      const items = byCategory.get(category);
+      if (items) items.push(item);
+      else byCategory.set(category, [item]);
     }
-    return CATEGORY_ORDER
-      .filter(cat => byCategory.has(cat))
-      .map(cat => ({ cat, label: CATEGORY_LABELS[cat], items: byCategory.get(cat)! }));
-  }, [list, pantryCategories]);
+    const groups = CATEGORY_ORDER.flatMap(category => {
+      const items = byCategory.get(category);
+      return items ? [{ category, label: CATEGORY_LABELS[category], items }] : [];
+    });
+    return { lowItems, groups };
+  }, [list, pantryItems]);
 
   function handleAdd() {
     const v = draft.trim();
@@ -222,10 +228,32 @@ export default function ShoppingPage() {
         </div>
       )}
 
+      {mounted && lowItems.length > 0 && (
+        <section className="mb-5" aria-labelledby="running-low">
+          <h2 id="running-low" className="text-label uppercase tracking-widest text-ink-500 mb-2 px-1">Running low</h2>
+          <ul id="running-low-items" className="space-y-1.5">
+            <AnimatePresence initial={false}>
+              {(showAllLow ? lowItems : lowItems.slice(0, LOW_PREVIEW_COUNT)).map(item => (
+                <ShoppingRow key={item.id} item={item} onToggle={checkOff} onRemove={removeItem} />
+              ))}
+            </AnimatePresence>
+          </ul>
+          {lowItems.length > LOW_PREVIEW_COUNT && (
+            <button type="button" aria-expanded={showAllLow} aria-controls="running-low-items"
+              onClick={() => setShowAllLow(value => !value)}
+              className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-ink-600 hover:text-ink-900"
+            >
+              {showAllLow ? "Show fewer" : `Show all ${lowItems.length}`}
+              <ChevronDown size={14} aria-hidden="true" className={showAllLow ? "rotate-180" : undefined} />
+            </button>
+          )}
+        </section>
+      )}
+
       {/* List */}
       <AnimatePresence initial={false}>
-        {mounted && groups.map(({ cat, label, items }) => (
-          <div key={cat} className="mb-5">
+        {mounted && groups.map(({ category, label, items }) => (
+          <div key={category} className="mb-5">
             <p className="text-label uppercase tracking-widest text-ink-400 mb-2 px-1">{label}</p>
             <ul className="space-y-1.5">
               {items.map(item => <ShoppingRow key={item.id} item={item} onToggle={checkOff} onRemove={removeItem} />)}

@@ -48,7 +48,7 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/flavor/pairings` | Route | FlavorGraph-style ingredient pairings |
 | `/api/pantry/categorise` | Route | AI categorise pantry items (Haiku) |
 
-Sharing from a recipe creates a read-only snapshot in Netlify Blobs. Guests open `/share/recipe/[id]` without a library or Dropbox connection, and can save it to their own (`lib/saveShared`, then `SavedNotice` suggests Dropbox). `lib/shareLinks` reuses the link of an unchanged recipe. The inbound PWA share target stays at `/share`.
+Sharing from a recipe creates a read-only snapshot in Netlify Blobs. Guests open `/share/recipe/[id]` without a library or Dropbox connection, and can save it to their own (`lib/saveShared`, then `SavedNotice` suggests Dropbox). `lib/shareLinks` reuses the link of an unchanged recipe. The guest Method section uses shared timing facts or local estimates. A shared snapshot can include a bounded JPEG copy of the recipe photo. Device photos are resized in the browser and saved with the recipe. The inbound PWA share target stays at `/share`.
 
 ## Dropbox Synced Files
 | Dropbox path | Hook | localStorage key |
@@ -121,7 +121,7 @@ Sync: favourites/history/recipe-states/settings are last-write-wins too (`useSyn
 `useUserRecipes` — `addRecipe` (upsert by id), `removeRecipe`, `getUserRecipe(slug)`
 `usePantry` + `useShoppingList` — pantry↔shopping coordination is done inline in `PantryModal` (toggle low on the same `usePantry` instance that renders, then call `addFromPantry`/`removeFromPantry`). NOTE: `useDropboxSync` state is per-instance — don't toggle one surface from a different hook instance than the one rendering, or the UI won't update.
 
-Manual and recipe additions mark matching pantry entries low. Checking off a shopping entry marks the pantry ingredient stocked. Both use normalized ingredient names. Clearing a pantry low flag removes the matching shopping line, including manual and recipe additions. During Dropbox reconciliation, Pantry combines matching ingredient names and keeps the most recent stock change. Older records fall back to their edit or creation time.
+Manual and recipe additions mark matching pantry entries low. Checking off a shopping entry marks the pantry ingredient stocked. Both use normalized ingredient names. Clearing a pantry low flag removes the matching shopping line, including manual and recipe additions. During Dropbox reconciliation, Pantry combines matching ingredient names and keeps the most recent stock change. Older records fall back to their edit or creation time. Shopping shows matching low-stock rows in a Running low section above the other categories. The first three rows are visible initially.
 `useServingsScale` — scale factor for ingredient quantities
 `useRecipeFilter` — filter reducer: query/category/dietary/sort/viewMode
 

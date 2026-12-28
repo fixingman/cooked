@@ -75,7 +75,7 @@ describe("share links", () => {
     let ok = false;
     const post = vi.fn(async () => ({ ok, json: async () => ({ id: crypto.randomUUID() }) }));
     vi.stubGlobal("fetch", post);
-    const recipe = STARTER_RECIPES[0];
+    const recipe = { ...STARTER_RECIPES[0], heroImageUrl: "data:image/jpeg;base64,/9j/2Q==" };
     await expect(getShareLink(recipe)).rejects.toThrow();
     ok = true;
     const link = await getShareLink(recipe);

@@ -4,7 +4,6 @@ import { AnimatePresence } from "framer-motion";
 import { TimeGreeting } from "@/components/home/TimeGreeting";
 import { AIPromptBar } from "@/components/home/AIPromptBar";
 import { DailyTip } from "@/components/home/DailyTip";
-import { PantryWidget } from "@/components/home/PantryWidget";
 import { ForYouSection } from "@/components/home/ForYouSection";
 import { HomeHighlight, HIGHLIGHT_COUNT } from "@/components/home/HomeHighlight";
 import { Flame } from "lucide-react";
@@ -208,7 +207,6 @@ export default function HomePage() {
       <div ref={aiPromptRef} className="w-full empty:hidden">
         <AIPromptBar />
       </div>
-      <PantryWidget />
       {mounted && !isSparse && (
         <>
           <MealTimeSection

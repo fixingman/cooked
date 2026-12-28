@@ -1,7 +1,8 @@
 import { checkFacts, type StepFact } from "@/lib/cookPlan";
+import { recipePhoto } from "@/lib/recipePhoto";
 import type { CookingStep, Ingredient, Recipe, ThermomixStep } from "@/types/recipe";
 
-export const MAX_SHARE_BYTES = 256_000;
+export const MAX_SHARE_BYTES = 376_000;
 export const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroImageUrl" | "sourceUrl" |
@@ -74,7 +75,7 @@ export function recipeForSharing(value: unknown): SharedRecipe | null {
     title, ingredients: ingredients as Ingredient[], steps: steps as CookingStep[],
     description: text(recipe.description) ?? "", subtitle: text(recipe.subtitle),
     authorName: text(recipe.authorName) ?? "", sourceUrl: webUrl(recipe.sourceUrl),
-    heroImageUrl: webUrl(recipe.heroImageUrl) ?? "",
+    heroImageUrl: recipePhoto(recipe.heroImageUrl) ?? webUrl(recipe.heroImageUrl) ?? "",
     cuisine: text(recipe.cuisine) ?? "", servings: number(recipe.servings) ?? 0,
     difficulty: recipe.difficulty === "easy" || recipe.difficulty === "hard" ? recipe.difficulty : "medium",
     prepTimeMinutes: number(recipe.prepTimeMinutes) ?? 0, cookTimeMinutes: number(recipe.cookTimeMinutes) ?? 0,

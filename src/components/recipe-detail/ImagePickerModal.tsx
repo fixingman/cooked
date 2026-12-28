@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, Loader2, Search } from "lucide-react";
+import { X, Check, Loader2, Search, ImagePlus } from "lucide-react";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
+import { makeRecipePhoto } from "@/lib/recipePhoto";
 import type { Recipe } from "@/types/recipe";
 
 interface ImageOption {
@@ -13,6 +14,7 @@ interface ImageOption {
   alt: string;
   badge?: string; // "Current" | "From source"
   isCurrent?: boolean;
+  fromDevice?: boolean;
 }
 
 interface ImagePickerModalProps {
@@ -34,6 +36,25 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
   const [searchInput, setSearchInput] = useState("");
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [devicePhoto, setDevicePhoto] = useState<ImageOption | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  async function pickPhoto(file: File) {
+    setPreparing(true);
+    setPhotoError("");
+    try {
+      const url = await makeRecipePhoto(file);
+      const option = { url, thumb: url, alt: "Your photo", badge: "Your photo", fromDevice: true };
+      setDevicePhoto(option);
+      setSelected(option);
+    } catch {
+      setPhotoError("Couldn’t open this photo. Try a JPEG or PNG.");
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 768 : false
@@ -107,8 +128,19 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
   ];
 
   async function handleSave() {
-    if (!selected) return;
+    if (!selected || preparing) return;
     if (selected.isCurrent) { onClose(); return; }
+
+    if (selected.fromDevice) {
+      updateRecipe(recipe.id, {
+        heroImageUrl: selected.url,
+        heroImageDropboxPath: undefined,
+        imageSource: "device-photo",
+        imageQuality: "ok",
+      });
+      onClose();
+      return;
+    }
 
     setSaving(true);
 
@@ -199,6 +231,28 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
         </div>
 
         <div className="shrink-0 px-5 pt-3 pb-3 border-b border-parchment-300">
+          <input ref={galleryRef} type="file" accept="image/*" hidden
+            onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void pickPhoto(file);
+            }}
+          />
+          <button type="button" onClick={() => galleryRef.current?.click()} disabled={preparing || saving}
+            className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-parchment-300 px-3 py-2 text-sm font-medium disabled:opacity-50">
+            <ImagePlus size={16} aria-hidden="true" />
+            {preparing ? "Preparing photo…" : "Choose from device"}
+          </button>
+          {photoError && <p role="alert" className="mb-3 text-sm text-red-600">{photoError}</p>}
+          {devicePhoto && (
+            <button type="button" onClick={() => setSelected(devicePhoto)} aria-pressed={selected === devicePhoto}
+              className="mb-3 flex w-full items-center gap-3 rounded-xl border border-parchment-300 p-2 text-sm aria-pressed:border-saffron-500">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={devicePhoto.thumb} alt="" className="h-14 w-20 rounded-lg object-cover" />
+              Your photo
+              {selected === devicePhoto && <Check size={16} aria-hidden="true" />}
+            </button>
+          )}
           <div className="relative flex items-center">
             <Search size={14} className="absolute left-3 text-ink-400 pointer-events-none" />
             <input
@@ -274,7 +328,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
           <motion.button
             whileTap={{ scale: 0.97 }}
             onClick={handleSave}
-            disabled={!selected || saving}
+            disabled={!selected || saving || preparing}
             className="w-full py-3 bg-sage-500 text-white rounded-xl text-sm font-medium hover:bg-sage-600 disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
           >
             {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
