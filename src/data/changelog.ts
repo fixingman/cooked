@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.52.1",
+    date: "2026-12-28",
+    notes: [
+      "The top of the installed desktop app now blends into Cooked on browsers that support window controls overlay.",
+    ],
+  },
+  {
     version: "0.52.0",
     date: "2026-12-28",
     notes: [

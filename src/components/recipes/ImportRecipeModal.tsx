@@ -427,7 +427,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
 
       {/* Panel
           Mobile  : bottom sheet, max 90dvh, rounded top corners
-          Desktop : full-height right panel, fixed top-0 + bottom-0, 480px wide, rounded left corners
+          Desktop : full-height right panel, fixed below the title bar, 480px wide, rounded left corners
       */}
       <motion.div
         key="panel"
@@ -438,9 +438,9 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
         className={[
           "fixed z-50 flex flex-col bg-parchment-100 overflow-hidden",
           // Mobile bottom sheet
-          "bottom-0 left-0 right-0 max-h-[90dvh] rounded-t-[1.5rem] shadow-[0_-8px_40px_rgba(0,0,0,0.12)]",
-          // Desktop right panel — top-0 + bottom-0 = full viewport height, no max-h conflict
-          "md:top-0 md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
+          "bottom-0 left-0 right-0 max-h-[min(90dvh,calc(100dvh-var(--window-titlebar-bottom)))] rounded-t-[1.5rem] shadow-[0_-8px_40px_rgba(0,0,0,0.12)]",
+          // Desktop right panel — fill the viewport below the title bar
+          "md:top-[var(--window-titlebar-bottom)] md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
         ].join(" ")}
         onClick={e => e.stopPropagation()}
         onDragOver={e => { if (stage !== "input" || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setIsDragging(true); }}

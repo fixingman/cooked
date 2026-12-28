@@ -4,6 +4,7 @@
   "description": "Your interactive cooking companion. Beautiful recipes, step-by-step guidance.",
   "start_url": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay"],
   "orientation": "any",
   "background_color": "#FAF7F2",
   "theme_color": "#FAF7F2",

@@ -104,7 +104,7 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply,
         exit={{ x: "100%", transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
         role="dialog"
         aria-label={`Adjust ${name}`}
-        className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-parchment-100 flex flex-col shadow-[-8px_0_48px_rgba(0,0,0,0.14)] rounded-tl-[1.5rem] rounded-bl-[1.5rem]"
+        className="fixed top-[var(--window-titlebar-bottom)] right-0 bottom-0 z-50 w-full max-w-sm bg-parchment-100 flex flex-col shadow-[-8px_0_48px_rgba(0,0,0,0.14)] rounded-tl-[1.5rem] rounded-bl-[1.5rem]"
       >
         <div className="shrink-0 px-5 pt-5 pb-3">
           <div className="flex items-start justify-between gap-3">

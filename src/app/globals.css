@@ -11,6 +11,7 @@
   --color-accent:  #E8890C;
   --color-action:  #6B8C5F;
   --nav-h: 4rem;
+  --window-titlebar-bottom: 0px;
   --spacing-header-top: max(env(safe-area-inset-top), 1rem);
 }
 
@@ -32,6 +33,42 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   overscroll-behavior: none;
+}
+
+.window-titlebar {
+  display: none;
+}
+
+@media (display-mode: window-controls-overlay) {
+  :root {
+    --window-titlebar-bottom: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px));
+  }
+
+  body {
+    padding-top: var(--window-titlebar-bottom);
+  }
+
+  /* Match the app surface and cover scrolling content behind the window controls. */
+  .window-titlebar {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--window-titlebar-bottom);
+    background: var(--color-bg);
+    pointer-events: none;
+    z-index: 70;
+  }
+
+  .window-titlebar-drag {
+    position: absolute;
+    top: env(titlebar-area-y, 0px);
+    left: env(titlebar-area-x, 0px);
+    width: env(titlebar-area-width, 0px);
+    height: env(titlebar-area-height, 0px);
+    pointer-events: auto;
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
 }
 
 .hide-scrollbar {

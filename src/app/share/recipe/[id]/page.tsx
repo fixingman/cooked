@@ -111,7 +111,7 @@ export default function SharedRecipePage({ params }: { params: Promise<{ id: str
   }, [id]);
 
   return (
-    <main className="min-h-dvh pt-safe-top text-ink-900">
+    <main className="min-h-[calc(100dvh-var(--window-titlebar-bottom))] pt-safe-top text-ink-900">
       <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
         <div>
           <div className="flex items-center gap-2 font-display font-semibold"><Flame size={18} className="text-saffron-600" /> Cooked</div>

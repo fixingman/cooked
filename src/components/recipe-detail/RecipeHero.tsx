@@ -106,7 +106,7 @@ export function RecipeHero({ recipe, timings, onEdit, onDelete, onChangeImage }:
       </div>
 
       {/* Top controls */}
-      <div className="fixed top-0 left-0 right-0 z-30 md:absolute flex items-center justify-between px-page-x pt-header-top pb-4">
+      <div className="fixed top-[var(--window-titlebar-bottom)] left-0 right-0 z-30 md:absolute md:top-0 flex items-center justify-between px-page-x pt-header-top pb-4">
         <motion.button
           whileTap={{ scale: 0.92 }}
           onClick={goBack}

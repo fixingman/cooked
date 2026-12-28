@@ -27,7 +27,7 @@ function LibraryShell({ children, pathname }: { children: React.ReactNode; pathn
   }
 
   return (
-    <div className="flex min-h-screen min-h-dvh">
+    <div className="flex min-h-[calc(100vh-var(--window-titlebar-bottom))] supports-[height:100dvh]:min-h-[calc(100dvh-var(--window-titlebar-bottom))]">
       <main className="flex-1 min-w-0 overflow-x-clip pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-safe-top">
         {children}
       </main>

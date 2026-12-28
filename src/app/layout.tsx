@@ -54,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body className="font-sans bg-parchment-100 text-ink-900 antialiased">
+        <div className="window-titlebar" aria-hidden="true"><div className="window-titlebar-drag" /></div>
         <AppShell>{children}</AppShell>
       </body>
     </html>
