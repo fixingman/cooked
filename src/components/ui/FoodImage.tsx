@@ -36,7 +36,7 @@ export function FoodImage({
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(!!priority);
   const size = priority ? 1200 : 750;
-  const { url: dropboxUrl, pending } = useDropboxImage(dropboxPath, size, near);
+  const { url: dropboxUrl, pending } = useDropboxImage(dropboxPath, size, { enabled: near });
   // A path that arrives later (upload just finished) must not blank the photo already on screen.
   const firstPath = useRef(dropboxPath);
   const hold = pending && dropboxPath === firstPath.current;

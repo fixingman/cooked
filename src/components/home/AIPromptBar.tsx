@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, X, Loader2, Archive, ChevronRight, WandSparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import Image from "next/image";
+import { FoodImage } from "@/components/ui/FoodImage";
 import { useRouter } from "next/navigation";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useSettings } from "@/hooks/useSettings";
@@ -297,8 +297,8 @@ export function AIPromptBar() {
                 if (!recipe) return null;
                 return (
                   <Link key={result.id} href={recipeHref(recipe.slug)} className="flex items-center gap-3 bg-parchment-200 border border-parchment-300 rounded-xl px-4 py-3 hover:bg-parchment-300 transition-colors group">
-                    {recipe.heroImageUrl && (
-                      <Image src={recipe.heroImageUrl} alt="" width={44} height={44} className="rounded-lg object-cover shrink-0" />
+                    {(recipe.heroImageUrl || recipe.heroImageDropboxPath) && (
+                      <FoodImage src={recipe.heroImageUrl} dropboxPath={recipe.heroImageDropboxPath} alt="" fill sizes="44px" containerClassName="relative w-11 h-11 rounded-lg shrink-0" />
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-ink-900 truncate">{recipe.title}</p>

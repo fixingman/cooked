@@ -117,7 +117,7 @@ Sync: favourites/history/recipe-states/settings are last-write-wins too (`useSyn
 ## Key Hooks
 `useDropboxSync<T>` — generic sync primitive used by all data hooks
 `useDropboxAuth` — PKCE OAuth, returns `{ status, accountName, connect, disconnect, getValidAccessToken }`
-`useDropboxImage(path, 750 or 1200, enabled)` → `{url, pending}`; `url` is a `blob:` of the copy kept on the device (`lib/photoStore`). In UI use `FoodImage` with `dropboxPath`; never put a Dropbox temporary link on screen
+`useDropboxImage(path, 750 or 1200, { enabled, upgrade })` → `{url, pending}`; 1200 starts with the kept 750 copy; `usePhotoLibrary` fetches missing 750 copies ahead; `url` is a `blob:` of the copy kept on the device (`lib/photoStore`). In UI use `FoodImage` with `dropboxPath`; never put a Dropbox temporary link on screen
 `useUserRecipes` — `addRecipe` (upsert by id), `removeRecipe`, `getUserRecipe(slug)`
 `usePantry` + `useShoppingList` — pantry↔shopping coordination is done inline in `PantryModal` (toggle low on the same `usePantry` instance that renders, then call `addFromPantry`/`removeFromPantry`). NOTE: `useDropboxSync` state is per-instance — don't toggle one surface from a different hook instance than the one rendering, or the UI won't update.
 

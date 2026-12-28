@@ -101,8 +101,9 @@ const pwaRuntimeCaching = [
   },
   {
     // Recipe photos (served through /_next/image): keep far more, for far longer, than the default 64 / 24 h.
+    // CacheFirst: a photo we have isn't downloaded again every time it is shown.
     urlPattern: /\/_next\/image\?url=.+$/i,
-    handler: "StaleWhileRevalidate",
+    handler: "CacheFirst",
     options: {
       cacheName: "next-image",
       expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },

@@ -66,6 +66,21 @@ describe("photoStore", () => {
     expect(most).toBe(4);
   });
 
+  it("fetches the missing photos ahead, once each, and gives up when Dropbox doesn't answer", async () => {
+    const store = await visit();
+    await store.loadPhoto("/a.jpg", 750, token);
+    await store.keepPhotos(["/a.jpg", "/b.jpg", "/c.jpg", "/b.jpg"], token);
+    expect(answer).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+    expect(store.peekPhoto("/b.jpg", 750)).toBeNull(); // on the device, not in memory
+    expect(await store.keptPhoto("/b.jpg", 750)).toMatch(/^blob:/);
+    expect(await store.keptPhoto("/b.jpg", 1200)).toBeNull();
+
+    const noToken = vi.fn(async () => null);
+    await store.keepPhotos(["/1", "/2", "/3", "/4", "/5"], noToken);
+    expect(noToken).toHaveBeenCalledTimes(3);
+  });
+
   it("forgets a rewritten photo and prunes the ones no recipe uses", async () => {
     const store = await visit();
     for (const p of ["/images/å b.jpg", "/images/old.jpg"]) await store.loadPhoto(p, 750, token);

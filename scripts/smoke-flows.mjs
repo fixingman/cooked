@@ -45,6 +45,7 @@ async function pretendDropbox(page) {
     const photo = url.pathname === "/_next/image";
     if (!dropbox && !photo) return req.continue();
     if (!box.online) return req.abort();
+    if (photo && url.searchParams.get("w") === box.stuck) return; // never answered: a slow connection
     if (req.method() === "OPTIONS") return req.respond({ status: 200, headers: cors });
     if (photo) {
       box.photos.push(url.searchParams.get("url"));
@@ -397,6 +398,35 @@ CHECKS["the Chrome extension's recipe text waits in the import form"] = async (p
   if (await page.evaluate(() => location.hash)) return "the recipe text is still in the address";
   await wait(500);
   if (imports.length) return "it was imported before the cook could look at it";
+};
+
+CHECKS["recipe photos are on the device before they are needed"] = async (page, base) => {
+  const box = await pretendDropbox(page);
+  box.stuck = "1200"; // the large photos never arrive
+  await page.goto(`${base}/settings`, { waitUntil: "load" });
+  await page.waitForFunction(() => localStorage.getItem("cooked-user-recipes"));
+  await connect(page);
+  const count = await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("cooked-user-recipes"));
+    localStorage.setItem("cooked-user-recipes", JSON.stringify(all.map((r, i) => ({ ...r, heroImageDropboxPath: `/images/${i}.jpg` }))));
+    return all.length;
+  });
+  await page.reload({ waitUntil: "load" }); // a page without photos
+  const kept = () => page.evaluate(async () => (await (await caches.open("cooked-photos")).keys()).filter((k) => k.url.includes("/750/")).length);
+  for (let i = 0; i < 50 && (await kept()) < count; i++) await wait(200);
+  if ((await kept()) < count) return `only ${await kept()} of ${count} photos were fetched ahead`;
+
+  for (const path of ["/", `/recipe?slug=${STARTER}`]) {
+    await page.goto(base + path, { waitUntil: "load" });
+    // Sooner than the 4 s after which another photo would stand in.
+    const quick = await page.waitForFunction(() => {
+      const main = document.querySelector("main");
+      return main.querySelector("img[src^='blob:'], canvas") && !main.querySelector("[aria-hidden] > div > .skeleton");
+    }, { timeout: 2500 }).then(() => true, () => false);
+    if (!quick) return `${path} waited for the large photo`;
+  }
+  const again = box.photos.filter((u) => u.includes("dropboxusercontent")).length - count;
+  if (again) return `${again} photo(s) downloaded again`;
 };
 
 export async function checkFlows(browser, base, { ownServer = false } = {}) {

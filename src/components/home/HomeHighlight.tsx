@@ -15,6 +15,9 @@ import type { Recipe } from "@/types/recipe";
 
 export const HIGHLIGHT_COUNT = 5;
 
+/** Show what the device has: a sharper photo arriving later would rebuild the carousel. */
+const atOnce = { upgrade: false };
+
 // Remote photos go through the image optimiser: WebGL refuses cross-origin pictures without CORS.
 function textureUrl(url: string) {
   if (!url.startsWith("http")) return url;
@@ -36,11 +39,11 @@ export function HomeHighlight({ picks, label }: HomeHighlightProps) {
 
   // The Dropbox original wins over the source URL, as in FoodImage. Fixed count, so hooks are stable.
   const dropbox = [
-    useDropboxImage(picks[0]?.heroImageDropboxPath, 1200),
-    useDropboxImage(picks[1]?.heroImageDropboxPath, 1200),
-    useDropboxImage(picks[2]?.heroImageDropboxPath, 1200),
-    useDropboxImage(picks[3]?.heroImageDropboxPath, 1200),
-    useDropboxImage(picks[4]?.heroImageDropboxPath, 1200),
+    useDropboxImage(picks[0]?.heroImageDropboxPath, 1200, atOnce),
+    useDropboxImage(picks[1]?.heroImageDropboxPath, 1200, atOnce),
+    useDropboxImage(picks[2]?.heroImageDropboxPath, 1200, atOnce),
+    useDropboxImage(picks[3]?.heroImageDropboxPath, 1200, atOnce),
+    useDropboxImage(picks[4]?.heroImageDropboxPath, 1200, atOnce),
   ];
   const sources = picks.slice(0, HIGHLIGHT_COUNT).map((r, i) => ({ recipe: r, url: dropbox[i].url ?? r.heroImageUrl }));
 

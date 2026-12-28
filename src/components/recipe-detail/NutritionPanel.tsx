@@ -68,8 +68,8 @@ function Stat({
   return (
     <Tile
       onClick={onAdjust}
-      aria-label={onAdjust ? `${label} ${value} ${unit}, adjust` : undefined}
-      className={`group relative flex flex-col items-center border rounded-2xl px-1.5 sm:px-3 py-3 min-w-[64px] flex-1 ${bg} ${onAdjust ? "hover:border-saffron-400 transition-colors" : ""}`}
+      aria-label={onAdjust ? `${label === unit ? "Calories" : label} ${value} ${unit}, adjust` : undefined}
+      className={`group relative flex flex-col items-center border rounded-2xl px-1.5 sm:px-3 py-3 min-w-0 flex-1 ${bg} ${onAdjust ? "hover:border-saffron-400 transition-colors" : ""}`}
     >
       {onAdjust && (
         // Always visible on touch screens, where there is no hover to reveal it.
@@ -78,11 +78,10 @@ function Stat({
           className="absolute top-1.5 right-1.5 text-ink-300 group-hover:text-saffron-600 [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 group-focus-visible:!opacity-100"
         />
       )}
-      <span className="flex items-center gap-1">
-        <span className={`font-serif text-lg font-medium ${valCl}`}>
-          {estimated && "~"}<RollingNumber value={value} /><span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>
-        </span>
-        {warning && <AlertTriangle size={11} className={iconCl} />}
+      {/* In the corner, so the number keeps the whole width on a phone. */}
+      {warning && <AlertTriangle size={11} className={`absolute top-1.5 left-1.5 ${iconCl}`} />}
+      <span className={`whitespace-nowrap font-serif text-lg max-[359px]:text-base font-medium ${valCl}`}>
+        {estimated && "~"}<RollingNumber value={value} />{unit !== label && <span className="text-sm font-sans font-normal text-ink-400 ml-0.5">{unit}</span>}
       </span>
       <span className="text-[10px] uppercase tracking-widest text-ink-400 font-semibold">{label}</span>
     </Tile>
@@ -118,7 +117,7 @@ export function NutritionPanel({ recipe, onAdjust, onRestore }: NutritionPanelPr
       </div>
 
       <div className="flex gap-2">
-        {!!calories && <Stat label="Cal"     value={calories} unit="kcal" estimated={estimated} onAdjust={adjust("calories")} />}
+        {!!calories && <Stat label="kcal"    value={calories} unit="kcal" estimated={estimated} onAdjust={adjust("calories")} />}
         {!!protein  && <Stat label="Protein" value={protein}  unit="g"    estimated={estimated} onAdjust={adjust("protein")} />}
         {!!carbs    && <Stat label="Carbs"   value={carbs}    unit="g"    estimated={estimated} onAdjust={adjust("carbs")} />}
         {!!fat      && <Stat label="Fat"     value={fat}      unit="g"    estimated={estimated} onAdjust={adjust("fat")} />}
@@ -153,7 +152,7 @@ export function NutritionPanel({ recipe, onAdjust, onRestore }: NutritionPanelPr
         </div>
       )}
       {hasSecondary && expanded && (
-        <div className="flex gap-2 flex-wrap mt-2">
+        <div className="grid grid-cols-3 gap-2 mt-2 sm:flex">
           {secondary.map(s => (
             <Stat
               key={s.key}

@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.53.1",
+    date: "2026-12-28",
+    notes: [
+      "Your recipe photos are now fetched ahead and kept on your device, so they're there when you open Cooked.",
+      "Nutrition values fit their boxes on phones again.",
+    ],
+  },
+  {
     version: "0.53.0",
     date: "2026-12-28",
     notes: [

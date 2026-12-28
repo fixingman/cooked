@@ -156,6 +156,36 @@ async function cardsFit(page, base) {
   return problems.slice(0, 5).join("; ");
 }
 
+/** Large values with a warning sign, on the narrowest phones: nothing may leave its box. */
+async function nutritionFits(page, base) {
+  await start(page, base);
+  const recipes = await read(page, "cooked-user-recipes");
+  const values = { calories: 1285, protein: 104, carbs: 128, fat: 124, fiber: 12, sugar: 120, sodium: 2520, saturatedFat: 115, cholesterol: 1165, transFat: 10.5 };
+  recipes.forEach((r) => Object.assign(r, values, { beforeAdjust: values })); // adjusted, so with "~"
+  await write(page, "cooked-user-recipes", recipes);
+  const problems = [];
+  for (const width of [320, 390]) {
+    await page.setViewport({ width, height: 800 });
+    await page.goto(`${base}/recipe?slug=${recipes[0].slug}`, { waitUntil: "load" });
+    await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.innerText.includes("Show full breakdown") && (b.click(), true)));
+    await page.waitForFunction(() => /trans fat/i.test(document.querySelector("main").innerText));
+    await new Promise((r) => setTimeout(r, 1200)); // the numbers roll in
+    problems.push(...await page.evaluate(() => [...document.querySelectorAll("main .rounded-2xl")].filter((b) => b.querySelector(".uppercase") && b.querySelector(".font-serif")).flatMap((box) => {
+      const edge = box.getBoundingClientRect();
+      const label = box.querySelector(".uppercase").innerText;
+      const out = edge.right > innerWidth ? [`${label} is off the screen`] : [];
+      for (const s of box.querySelectorAll(":scope > span")) {
+        const range = document.createRange();
+        range.selectNodeContents(s);
+        const text = range.getBoundingClientRect();
+        if (text.left < edge.left + 1 || text.right > edge.right - 1) out.push(`"${s.innerText.replace(/\s+/g, " ")}" doesn't fit`);
+      }
+      return out;
+    })).then((list) => list.map((p) => `${width}: ${p}`)));
+  }
+  return problems.slice(0, 5).join("; ");
+}
+
 /** The cart button on a card appears under a mouse; on a phone it must not be there unseen, catching taps. */
 async function cardTaps(page, base) {
   await start(page, base);
@@ -319,6 +349,7 @@ export const COOK_CHECKS = {
   "every recipe cooks through on a small phone with Thermomix": cookEverything(320, 640, true),
   "every recipe cooks through on a desktop with Thermomix": cookEverything(1280, 800, true),
   "recipe cards fit on a phone": cardsFit,
+  "nutrition values fit on a phone": nutritionFits,
   "tapping anywhere on a card opens the recipe": cardTaps,
   "timers survive a reload, finishing logs one cook": timersAndFinishing,
   "pasting text updates a saved recipe, with Undo": pasteUpdate,
