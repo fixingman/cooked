@@ -22,15 +22,16 @@ import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { RankSignals } from "@/lib/rankRecipes";
 import type { MealTime } from "@/types/recipe";
 
-function BookmarkletHandler({ onOpen }: { onOpen: (url: string, text?: string) => void }) {
+function CaptureHandler({ onOpen }: { onOpen: (url: string, text: string | undefined, review: boolean) => void }) {
   useEffect(() => {
     const hash = window.location.hash;
-    if (!hash.startsWith('#bm?')) return;
-    const params = new URLSearchParams(hash.slice(4));
+    const review = hash.startsWith('#capture?');
+    if (!review && !hash.startsWith('#bm?')) return;
+    const params = new URLSearchParams(hash.slice(hash.indexOf('?') + 1));
     const url = params.get('url') ?? '';
     const text = params.get('text') ?? '';
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    onOpen(url, text || undefined);
+    onOpen(url, text || undefined, review);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
@@ -61,7 +62,7 @@ function getSecondaryMeal(primary: MealTime): { mealTime: MealTime; label: strin
 }
 
 export default function HomePage() {
-  const [bookmarkletImport, setBookmarkletImport] = useState<{ open: boolean; url: string; text?: string }>({ open: false, url: "" });
+  const [captureImport, setCaptureImport] = useState<{ open: boolean; url: string; text?: string; review?: boolean }>({ open: false, url: "" });
   const [shareImport, setShareImport] = useState<{ open: boolean; url: string }>({ open: false, url: "" });
   const [importModalOpen, setImportModalOpen] = useState(false);
   const aiPromptRef = useRef<HTMLDivElement>(null);
@@ -187,7 +188,7 @@ export default function HomePage() {
   return (
     <div className="px-4 py-6 md:px-8 max-w-6xl mx-auto space-y-8">
       <Suspense fallback={null}>
-        <BookmarkletHandler onOpen={(url, text) => setBookmarkletImport({ open: true, url, text })} />
+        <CaptureHandler onOpen={(url, text, review) => setCaptureImport({ open: true, url, text, review })} />
         <ShareHandler onOpen={(url) => setShareImport({ open: true, url })} />
       </Suspense>
       <header className="flex flex-col items-center gap-3 text-center pt-2 md:pt-6">
@@ -243,11 +244,12 @@ export default function HomePage() {
             onClose={() => setImportModalOpen(false)}
           />
         )}
-        {bookmarkletImport.open && (
+        {captureImport.open && (
           <ImportRecipeModal
-            initialPasteUrl={bookmarkletImport.url}
-            initialPasteText={bookmarkletImport.text}
-            onClose={() => setBookmarkletImport({ open: false, url: "" })}
+            initialPasteUrl={captureImport.url}
+            initialPasteText={captureImport.text}
+            reviewSharedText={captureImport.review}
+            onClose={() => setCaptureImport({ open: false, url: "" })}
           />
         )}
         {shareImport.open && (

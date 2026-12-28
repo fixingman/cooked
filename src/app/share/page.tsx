@@ -1,17 +1,16 @@
 import { redirect } from "next/navigation";
+import { sharedImport } from "@/lib/sharedImport";
 
 interface Props {
-  searchParams: Promise<{ url?: string; title?: string; text?: string }>;
+  searchParams: Promise<{ url?: string | string[]; text?: string | string[] }>;
 }
 
-// Web Share Target handler — registered in manifest.json share_target.action
-// Browser navigates here when user shares a page to Cooked via native share sheet.
-// Redirects to home with share_url param; ShareHandler on the home page opens the import modal.
+// The Web Share Target receives whatever the browser sends: a URL or selected recipe text.
 export default async function SharePage({ searchParams }: Props) {
-  const shared = await searchParams;
-  const url = shared.url ?? shared.text ?? "";
-  if (url.startsWith("http")) {
-    redirect(`/?share_url=${encodeURIComponent(url)}`);
-  }
-  redirect("/");
+  const incoming = sharedImport(await searchParams);
+  if (!incoming) redirect("/");
+  if (!incoming.text) redirect(`/?share_url=${encodeURIComponent(incoming.url)}`);
+
+  const params = new URLSearchParams({ url: incoming.url, text: incoming.text });
+  redirect(`/#capture?${params}`);
 }

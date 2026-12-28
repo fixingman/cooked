@@ -34,7 +34,7 @@
 | F-24 | "Stop sharing": withdraw a shared recipe link; end date or clean-up for old ones (they are kept forever today) | 🔴 Not started | — |
 | F-25 | Link Claude: the AI routes are public and paid by the owner's key. Each person links their own Claude Console account instead (Anthropic "Linked billing", beta) and pays for their own use. Not a Pro/Max login: those can't pay in other apps. No API-key field, OpenRouter or private code. Feasible on Netlify (own signing key registered as an inline issuer). Max 10 named testers until published, which needs an own domain and Anthropic's review. Live, and works with a real account. The owner's key is ignored from 0.51.2 | ✅ Shipped | 0.51.2 |
 | F-26 | Open Link Claude to everyone: own domain (netlify.app isn't accepted; proven with a DNS record), then Submit for review in the Claude Console. Before that: a "bring my recipes along" step, because browsers keep saved data per address; add the new address in Dropbox and the Claude app (redirect URIs); keep the old address and shared links working. Until then: test users only, max 10, added by email | 🔴 Not started | — |
-| F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🔴 Not started | — |
+| F-21 | Browser-side capture for sites that block server fetch (Food Network/Dotdash 402/403) — browser extension / share target; server-side bypass is out of scope | 🟡 In progress | — |
 | U-30 | Cooking tip of the day — homepage section | ✅ Shipped | 0.45.0 |
 | U-31 | Unified import input — single field, auto-detected mode | ✅ Shipped | 0.44.0 |
 | U-32 | Cooking strip — when you are busy, what cooks by itself, faster order | ✅ Shipped | 0.46.0 |
@@ -51,15 +51,17 @@
 - **Works in tested Chromium production build:** warmed recipe/cook routes, foreground timer, local pantry/shopping edits, and complete browser restart with local data intact. Warm-session reconnect uploaded the final snapshots.
 - **Blockers (both fixed):** ~~saved-but-unvisited recipe cannot open offline~~ (v0.32.9, warm-up + PWA cache config); ~~offline restart + reconnect resurrects checked-off items / reverts pantry flags~~ (v0.32.8, last-write-wins + tombstones).
 - **Configuration finding (fixed v0.32.9):** `runtimeCaching` now under `workboxOptions`; emitted `sw.js` verified.
-- **Still open:** real iOS standalone test (waiting on a device); offline recipe photos (cache raised to 300 / 30 d, untested); ~~cooking step/timer progress resets on reload~~ (fixed 0.33.0); ~~favourites/history/states/settings sync union/remote-wins~~ (fixed 0.35.0).
+- **Still open:** real iOS standalone test (waiting on a device); recipe photo retention on iOS (warmed images and the Dropbox card-to-hero fallback verified in Chromium after an offline restart); ~~cooking step/timer progress resets on reload~~ (fixed 0.33.0); ~~favourites/history/states/settings sync union/remote-wins~~ (fixed 0.35.0).
 - **Deferred:** import/AI queues until this saved-recipe and local-data foundation passes. No queue implementation added during verification.
 - **Limits:** synthetic Dropbox transport, desktop Chromium; live Dropbox, actual installed iOS PWA, OS suspension/eviction and remote recipe image availability remain unverified.
 
 ### ✅ F-18 — Constant-cost offline documents (shipped 0.36.0)
 User recipes are client-rendered from localStorage, so `/recipe?slug=…` and `/recipe/cook?slug=…` are two static shells; the SW cache key ignores the query, so one cached document serves the whole library. Warm-up is 6 static documents per release per device regardless of library size, zero function invocations (was 2 server-rendered requests per recipe). Old `/recipes/[slug]` URLs still work. In-app link taps while offline use plain page loads (BUG-018, fixed in the same release).
 
-### 🔴 F-21 — Browser-side capture for blocked sites
-Food Network / Dotdash sites answer Netlify's IPs with 402/403. Bypassing bot walls is not attempted; the honest message + Paste tab exist. A legitimate fix is capturing the page from the user's own browser (extension or share target). The bookmarklet approach failed on Dia/Chromium (see 0.20.31).
+### 🟡 F-21 — Browser-side capture for blocked sites
+The Web Share Target accepts recipe text selected by the cook and retains the source link when the browser sends it. The import form lets the cook review the selection before sending it to the existing text importer. URL-only shares still use link import, with the Paste fallback on blocked sites. The receiving flow has been verified using a synthetic share payload in Chromium. An unpacked desktop Chrome extension in `extensions/cooked-capture` adds a toolbar button and a selection menu action. Cooked's side shipped in 0.53.0. Its loaded extension worker was tested against the local production build with a simulated menu event. A real right-click test and the mobile share sheet check remain open.
+
+- **Extension setup in Cooked:** When a link import is blocked and the capture extension is not detected, offer a **Set up recipe capture** link for supported desktop browsers. Provide installation instructions and keep **Paste recipe text** available. Confirm that capture works after setup and suppress the install prompt once the extension is detected.
 
 ### ✅ F-22 — Update a blocked recipe by pasting (shipped 0.47.0)
 Importing a recipe that is already saved offers "Update the saved recipe" with a summary of the changes. Hand edits, name, photo, rating and cooking history stay. Settings → Refresh has "Paste its text" on pages it couldn't re-read.

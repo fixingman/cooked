@@ -33,6 +33,7 @@
 | Flows — quick back, quick tabs, short connection drop: no reloads | script + unit (`tapGuard`) | ✅ (v0.48.1) | `scripts/smoke-flows.mjs`, part of `npm run smoke` and CI |
 | Cooking every starter recipe on three screens; timers; finishing | script | ✅ (v0.48.3) | `scripts/smoke-cook.mjs`, part of `npm run smoke` and CI |
 | Save a shared recipe (new visitor, already saved, deleted before, starter); link reuse | unit + browser smoke | ✅ (v0.50.0) | `saveShared.test.ts`, `scripts/smoke-flows.mjs`. Connecting real Dropbox from the notice not tested. |
+| Recipe text from the Chrome extension or share sheet waits in the import form | unit + browser smoke | ✅ (v0.53.0) | `sharedImport.test.ts`, `scripts/smoke-flows.mjs` (the extension's code with a pretend `chrome`). Real click in Chrome and phone share sheet not tried |
 | Share recipe with a guest and reopen the same link | API test + browser smoke | ✅ | Separate browser profiles, real share routes and Netlify SDK, local Blob endpoint. Live Netlify verification pending. |
 | Recipe cards with long names and times, 320 and 390 px | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |
 | Recipe card: tap anywhere opens it (touch); cart button with a mouse | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |

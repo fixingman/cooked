@@ -29,7 +29,7 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/recipes/[slug]/cook` | Client | Full-screen cooking mode — no nav shell; `?servings=N` persists ingredient scaling on refresh, alongside `tm=1`. Invalid overrides/unknown yields use original quantities via `getServingScale`. |
 | `/shopping` | Client | Shopping list — add from recipe, dedupe + sum qty, check→pantry; emptied by ticking → "cook next" (`lib/afterShopping`) |
 | `/settings` | Client | Units, dietary, AI toggle, Dropbox connect |
-| `/share` | Server | Web Share Target — redirects to `/?share_url=…` for native share sheet |
+| `/share` | Server | Web Share Target — URL shares auto-import; selected text opens the import form for review with its source link |
 | `/auth/dropbox/callback` | Client | PKCE OAuth callback |
 | `/api/dropbox/token` | Route | Exchange code for tokens |
 | `/api/dropbox/refresh` | Route | Refresh access token |

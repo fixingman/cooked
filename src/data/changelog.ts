@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.53.0",
+    date: "2026-12-28",
+    notes: [
+      "When a site won't let Cooked read a recipe, select the recipe text and share it to Cooked. It opens in the import form so you can check it first.",
+      "Recipe photos you've seen on a card now also show when you open the recipe offline.",
+    ],
+  },
+  {
     version: "0.52.1",
     date: "2026-12-28",
     notes: [

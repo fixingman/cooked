@@ -42,11 +42,12 @@ interface ImportRecipeModalProps {
   initialPasteUrl?: string;
   initialPasteText?: string;
   autoImport?: boolean;
+  reviewSharedText?: boolean;
   /** Saved recipe this import is meant to update (Settings → Refresh, for pages that can't be re-read). */
   updateOf?: Recipe;
 }
 
-export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport, updateOf }: ImportRecipeModalProps) {
+export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport, reviewSharedText, updateOf }: ImportRecipeModalProps) {
   const router = useRouter();
   const { recipes, addRecipe, updateRecipe } = useUserRecipes();
   const { status: dropboxStatus, getValidAccessToken } = useDropboxAuth();
@@ -99,7 +100,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
     const given = detectImport(input);
-    if (initialPasteText && given.kind === "text" && given.ready) handleTextImport();
+    if (!reviewSharedText && initialPasteText && given.kind === "text" && given.ready) handleTextImport();
     else if (autoImport && given.kind === "link") handleImport(given.url);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

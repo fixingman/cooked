@@ -33,7 +33,10 @@ export function useDropboxImage(
       setSettled({ key, url: found });
     };
     const timer = setTimeout(() => settle(null), HOLD_MS);
-    void loadPhoto(path, size, getValidAccessToken).then(settle);
+    void loadPhoto(path, size, getValidAccessToken).then(async photo => {
+      // The card may already have the photo even if the full-width copy was never opened.
+      settle(photo ?? (size === 1200 ? await loadPhoto(path, 750, async () => null) : null));
+    });
     return () => { done = true; clearTimeout(timer); };
   }, [path, key, size, enabled, getValidAccessToken]);
 

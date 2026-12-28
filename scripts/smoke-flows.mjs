@@ -3,6 +3,8 @@
  * Run by smoke-boot.mjs, so also on every push. Each check has its own browser profile and they
  * run side by side, in two rounds so a small CI machine keeps up. Returns a list of problems (empty = fine).
  */
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { COOK_CHECKS } from "./smoke-cook.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -362,6 +364,39 @@ const CHECKS = {
     if (names() !== "Eggs,Milk,Rice") return `Dropbox ended up with: ${names()}`;
     if (!(await page.evaluate(() => document.querySelector("main").innerText.includes("Eggs")))) return "the other device's item isn't on screen";
   },
+};
+
+/** The Chrome extension's own code with a pretend `chrome`: the address it opens for a click on the toolbar button. */
+async function extensionOpens(pageUrl, pageText) {
+  let click, opened;
+  const event = { addListener() {} };
+  vm.runInNewContext(readFileSync(new URL("../extensions/cooked-capture/capture.js", import.meta.url), "utf8"), {
+    URL, URLSearchParams,
+    chrome: {
+      runtime: { onInstalled: event },
+      contextMenus: { onClicked: event },
+      action: { onClicked: { addListener: (fn) => { click = fn; } } },
+      scripting: { executeScript: async () => [{ result: pageText }] },
+      tabs: { create: async ({ url }) => { opened = url; } },
+    },
+  });
+  await click({ id: 1, url: pageUrl });
+  return new URL(opened);
+}
+
+CHECKS["the Chrome extension's recipe text waits in the import form"] = async (page, base) => {
+  const text = "Lentil soup & bread\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender, 100% done.";
+  const imports = [];
+  page.on("request", (r) => { if (r.url().includes("/api/recipes/import")) imports.push(r.url()); });
+  const to = await extensionOpens("https://example.com/soup", text);
+  await page.goto(base + to.pathname + to.search + to.hash, { waitUntil: "load" });
+  const shown = await page.waitForFunction(() => [...document.querySelectorAll("textarea")].find((t) => t.value.includes("Lentil soup"))?.value, { timeout: 10_000 })
+    .then((h) => h.jsonValue(), () => null);
+  if (!shown) return "the import form didn't open with the text";
+  if (!shown.includes(text)) return `the text changed: ${shown}`;
+  if (await page.evaluate(() => location.hash)) return "the recipe text is still in the address";
+  await wait(500);
+  if (imports.length) return "it was imported before the cook could look at it";
 };
 
 export async function checkFlows(browser, base, { ownServer = false } = {}) {
