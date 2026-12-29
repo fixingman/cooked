@@ -6,11 +6,19 @@ import {
   classifyRecipe,
   translateRecipe,
   looksNonEnglish,
+  readTags,
+  type RecipeTags,
 } from "@/lib/recipeEnrichment";
 import { resolveRecipeImage } from "@/lib/imageUtils";
 import { withStepsSignals } from "@/lib/stepSignals";
 import { logUsage } from "@/lib/aiUsage";
-import type { Recipe, DietaryTag, MealTime } from "@/types/recipe";
+import type { Recipe } from "@/types/recipe";
+
+/** A recipe read from text. `tags` come with it, so they need no second request (null if the answer left them out). */
+export interface Extracted {
+  recipe: Recipe;
+  tags: RecipeTags | null;
+}
 
 export async function extractWithClaude(
   pageText: string,
@@ -18,7 +26,7 @@ export async function extractWithClaude(
   id: string,
   claude: Claude,
   sourceHint?: string,
-): Promise<Recipe | null> {
+): Promise<Extracted | null> {
   const prompt = `Extract a recipe from the text below and return ONLY a valid JSON object with these exact fields (use null for missing values).
 
 The input may be a full recipe page, a structured recipe, or informal cooking notes (e.g. a bullet list of steps). In all cases:
@@ -32,17 +40,20 @@ The input may be a full recipe page, a structured recipe, or informal cooking no
   "name": "recipe title",
   "description": "1-2 sentence description",
   "author": "author name or site name",
-  "prepTime": "ISO 8601 duration e.g. PT15M",
-  "cookTime": "ISO 8601 duration e.g. PT30M",
+  "prepTime": "ISO 8601 duration e.g. PT15M — if the text gives no times at all, your realistic estimate",
+  "cookTime": "ISO 8601 duration e.g. PT30M — same",
   "totalTime": "ISO 8601 duration",
+  "timesStated": true if the text gives a prep, cook or total time; false if you estimated them,
   "recipeYield": "number of servings as integer",
   "recipeIngredient": ["ingredient string with quantity and unit", ...],
   "recipeInstructions": ["step 1 text", "step 2 text", ...],
-  "recipeCuisine": "cuisine type",
+  "cuisine": "cuisine as one lowercase word or short phrase e.g. italian, middle eastern — infer it from the dish and ingredients; any only if impossible to tell",
   "recipeCategory": "meal type e.g. Dinner, Breakfast, Dessert",
   "image": "image URL if found",
-  "suitableForDiet": ["VegetarianDiet", "VeganDiet", etc — only if clearly stated],
-  "typeTags": ["soup"|"pasta"|"bake"|"salad" — only tags that clearly apply, can be empty array],
+  "dietaryTags": ["vegetarian"|"vegan"|"gluten-free"|"dairy-free"|"pescatarian" — only if clearly true of all ingredients],
+  "mealTimes": ["breakfast"|"lunch"|"dinner"|"snack"|"dessert" — at least one; a light dish is lunch, a hearty main is dinner],
+  "typeTags": ["soup"|"pasta"|"bake"|"salad"|"freezable" — only tags that clearly apply, freezable only if the text says it freezes well, can be empty array],
+  "thermomixSuitable": true if a step mixes, blends, chops, cooks, steams or kneads; false for pure assembly or a salad,
   "chefNotes": "any chef tips, notes, variations or serving suggestions — concise prose, or null"
 }
 
@@ -67,25 +78,38 @@ ${pageText.slice(0, 40_000)}`;
   // A model that finds no recipe on the page (JS-rendered content, wrong page) can still return a
   // titled-but-empty object. That is a failed extraction — never hand the user a blank recipe
   // (seen live: tasteline.com → "Classic Swedish Pancakes", 0 ingredients, 0 steps).
-  const nonEmpty = (r: Recipe) => (r.ingredients.length > 0 || r.steps.length > 0 ? r : null);
-
+  const raw = text.match(/\{[\s\S]+\}/)?.[0];
+  if (!raw) return null;
   try {
-    const schema = JSON.parse(text.trim());
-    return nonEmpty(buildRecipeFromSchema(schema, sourceUrl, id));
+    const schema = JSON.parse(raw);
+    const recipe: Recipe = buildRecipeFromSchema({ ...schema, recipeCuisine: schema.cuisine }, sourceUrl, id);
+    if (!recipe.ingredients.length && !recipe.steps.length) return null;
+    const tags = readTags(schema);
+    if (schema.timesStated === false && recipe.prepTimeMinutes + recipe.cookTimeMinutes > 0) recipe.timesEstimated = true;
+    return { recipe, tags: tags.mealTimes.length ? tags : null };
   } catch {
-    const jsonMatch = text.match(/\{[\s\S]+\}/);
-    if (!jsonMatch) return null;
-    try {
-      const schema = JSON.parse(jsonMatch[0]);
-      return nonEmpty(buildRecipeFromSchema(schema, sourceUrl, id));
-    } catch { return null; }
+    return null;
+  }
+}
+
+async function downloadPhoto(url: string | null): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const type = res.headers.get("content-type") ?? "image/jpeg";
+    if (!res.ok || !type.startsWith("image/")) return null;
+    const buf = await res.arrayBuffer();
+    // A function response tops out around 6 MB; a bigger photo stays a link only.
+    return buf.byteLength <= 4_000_000 ? `data:${type};base64,${Buffer.from(buf).toString("base64")}` : null;
+  } catch {
+    return null;
   }
 }
 
 export async function buildImportResponse(
   recipe: Recipe,
   pageText: string,
-  opts: { claude: Claude | undefined; unsplashKey: string | undefined },
+  opts: { claude: Claude | undefined; unsplashKey: string | undefined; tags?: RecipeTags | null },
 ) {
   // Same page → same id on every device (before translation can change the title).
   let r = recipe;
@@ -101,18 +125,10 @@ export async function buildImportResponse(
 
   // Nutrition estimation is deferred to client-side post-save (like Thermomix enrichment).
   // JSON-LD nutrition is preserved if already present in the source.
-  const [imageResult, classification, timeSplit, translation] = await Promise.all([
-    resolveRecipeImage(r.heroImageUrl, r.title, r.cuisine, unsplashKey),
-    claude
-      ? classifyRecipe(r, claude, pageText)
-      : Promise.resolve({
-          typeTags: [] as string[],
-          dietaryTags: [] as DietaryTag[],
-          mealTimes: [] as MealTime[],
-          chefNotes: undefined as string | undefined,
-          cuisine: undefined as string | undefined,
-          thermomixSuitable: true,
-        }),
+  const [{ imageResult, heroImageBase64 }, classification, timeSplit, translation] = await Promise.all([
+    resolveRecipeImage(r.heroImageUrl, r.title, r.cuisine, unsplashKey)
+      .then(async (imageResult) => ({ imageResult, heroImageBase64: await downloadPhoto(imageResult.url) })),
+    opts.tags ?? (claude ? classifyRecipe(r, claude, pageText) : readTags({})),
     claude && needsTimeSplit ? estimateTimeSplit(r, r.totalTimeMinutes, claude) : Promise.resolve(null),
     needsTranslation ? translateRecipe(r, claude!) : Promise.resolve(null),
   ]);
@@ -128,22 +144,6 @@ export async function buildImportResponse(
         ...aiMealTimes,
       ]))
     : r.mealTimes;
-
-  let heroImageBase64: string | null = null;
-  if (imageResult.url) {
-    try {
-      const imgRes = await fetch(imageResult.url, { signal: AbortSignal.timeout(8_000) });
-      if (imgRes.ok) {
-        const ct = imgRes.headers.get("content-type") ?? "image/jpeg";
-        if (ct.startsWith("image/")) {
-          const buf = await imgRes.arrayBuffer();
-          // A function response tops out around 6 MB; a bigger photo stays a link only.
-          if (buf.byteLength <= 4_000_000)
-          heroImageBase64 = `data:${ct};base64,${Buffer.from(buf).toString("base64")}`;
-        }
-      }
-    } catch {}
-  }
 
   const enriched: Recipe = {
     ...r,

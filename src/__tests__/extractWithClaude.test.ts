@@ -1,6 +1,6 @@
 import { keyClaude } from "@/lib/claude/server";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { extractWithClaude } from "@/lib/recipeImport";
+import { buildImportResponse, extractWithClaude } from "@/lib/recipeImport";
 
 function mockClaude(json: unknown) {
   vi.stubGlobal("fetch", vi.fn(async () => ({
@@ -24,8 +24,33 @@ describe("extractWithClaude — empty extractions are failures (tasteline.com)",
       recipeInstructions: [{ "@type": "HowToStep", text: "Whisk." }],
     });
     const r = await extractWithClaude("page text", "https://example.com", "id", keyClaude("key"));
-    expect(r?.ingredients).toHaveLength(1);
-    expect(r?.steps).toHaveLength(1);
+    expect(r?.recipe.ingredients).toHaveLength(1);
+    expect(r?.recipe.steps).toHaveLength(1);
+    expect(r?.tags).toBeNull(); // left out → asked for separately
+  });
+
+  const risotto = {
+    name: "Risotto", prepTime: "PT15M", cookTime: "PT30M", timesStated: false, cuisine: "Italian", recipeIngredient: ["300 g rice"], recipeInstructions: ["Stir."],
+    mealTimes: ["dinner", "brunch"], dietaryTags: ["vegetarian"], typeTags: [], thermomixSuitable: true,
+  };
+
+  it("takes tags from the same answer: one request per import, unknown values dropped", async () => {
+    mockClaude(risotto);
+    const claude = keyClaude("key");
+    const read = await extractWithClaude("page text", "https://example.com/risotto", "id", claude);
+    const { recipe, enrichments } = await buildImportResponse(read!.recipe, "page text", { claude, unsplashKey: undefined, tags: read!.tags });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(recipe).toMatchObject({ cuisine: "italian", mealTimes: ["dinner"], dietaryTags: ["vegetarian"] });
+    expect(enrichments.thermomixSuitable).toBe(true);
+    expect(recipe).toMatchObject({ totalTimeMinutes: 45, timesEstimated: true });
+  });
+
+  it("asks for tags separately when the answer left them out", async () => {
+    mockClaude({ ...risotto, mealTimes: undefined });
+    const claude = keyClaude("key");
+    const read = await extractWithClaude("page text", "https://example.com/risotto", "id", claude);
+    await buildImportResponse(read!.recipe, "page text", { claude, unsplashKey: undefined, tags: read!.tags });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 

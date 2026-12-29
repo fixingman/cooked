@@ -19,8 +19,8 @@
 | — | "Eat at 19:00" | ⏸ Not needed now |
 
 ### 🟡 F-21 — Recipe capture for blocked sites
-Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0. Left:
-- Put 0.53.0 or later on `main` (the extension opens the live site), then click it for real on a blocked site, both the toolbar button and the right-click menu.
+Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0; since 0.54.0 it uses the link when the page has recipe data (faster, no AI to read it) and the text otherwise. Left:
+- The toolbar button works for real (Dec 2026). Still to try: a blocked site (Food Network) and the right-click menu.
 - **Set up recipe capture:** when a link import is blocked on a desktop browser that supports it and the extension isn't detected, offer setup with instructions. Keep **Paste recipe text**. Hide the offer once the extension is detected.
 - For other people: publish in the Chrome Web Store (developer account needed); until then it is loaded by hand as an unpacked folder.
 - Phone share sheet: try on Android. Safari on iPhone doesn't offer web apps as share targets, so there it stays Paste.
@@ -170,6 +170,7 @@ Explicit rejections — recorded so we don't relitigate them. Reopen only with a
 | F-25 Link Claude: each person pays for their own AI use | 0.51.0–0.51.2 |
 | F-21 Recipe capture: Chrome extension + shared text (remaining work above) | 0.53.0 |
 | Recipe photos fetched ahead; nutrition values fit on phones | 0.53.1 |
+| Extension prefers the link; see-through desktop title bar; imports without flashes, text imports with one AI request | 0.54.0 |
 
 ## AI cost: cheaper-model trial
 Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Not tested: Thermomix steps and recipe extraction, the costliest calls (Sonnet 4.6); try them only if the `[ai]` log lines show the spend matters.

@@ -39,24 +39,48 @@ body {
   display: none;
 }
 
+/* `space-y-*` on a parent would push a window or its backdrop down from the edge it is pinned to. */
+.fixed {
+  margin: 0 !important;
+}
+
 @media (display-mode: window-controls-overlay) {
   :root {
     --window-titlebar-bottom: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px));
+    /* Where Chrome's own buttons end on the left and begin on the right. */
+    --window-buttons-left: env(titlebar-area-x, 0px);
+    --window-buttons-right: calc(env(titlebar-area-x, 0px) + env(titlebar-area-width, 100vw));
   }
 
   body {
     padding-top: var(--window-titlebar-bottom);
   }
 
-  /* Match the app surface and cover scrolling content behind the window controls. */
+  /* See-through: the page runs up to the window's edge. Only there to drag the window. */
   .window-titlebar {
     display: block;
     position: fixed;
     inset: 0 0 auto;
     height: var(--window-titlebar-bottom);
-    background: var(--color-bg);
     pointer-events: none;
     z-index: 70;
+  }
+
+  /* Chrome paints theme_color behind its buttons. Fade the same colour out around them, so they don't sit
+     on hard patches. Never change theme-color while running: Chrome then shows the site name again. */
+  .window-titlebar::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--window-titlebar-bottom) + 1.5rem);
+    background: linear-gradient(to bottom, var(--color-bg) var(--window-titlebar-bottom), transparent);
+    mask-image: linear-gradient(
+      to right,
+      #000 var(--window-buttons-left),
+      transparent calc(var(--window-buttons-left) + 2rem),
+      transparent calc(var(--window-buttons-right) - 2rem),
+      #000 var(--window-buttons-right)
+    );
   }
 
   .window-titlebar-drag {

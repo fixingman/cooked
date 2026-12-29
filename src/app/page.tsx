@@ -22,16 +22,21 @@ import { normalizeForMatch } from "@/lib/ingredientUtils";
 import type { RankSignals } from "@/lib/rankRecipes";
 import type { MealTime } from "@/types/recipe";
 
-function CaptureHandler({ onOpen }: { onOpen: (url: string, text: string | undefined, review: boolean) => void }) {
+interface Capture { url: string; text?: string; review?: boolean; linkFirst?: boolean }
+
+function CaptureHandler({ onOpen }: { onOpen: (capture: Capture) => void }) {
   useEffect(() => {
     const hash = window.location.hash;
     const review = hash.startsWith('#capture?');
     if (!review && !hash.startsWith('#bm?')) return;
     const params = new URLSearchParams(hash.slice(hash.indexOf('?') + 1));
-    const url = params.get('url') ?? '';
-    const text = params.get('text') ?? '';
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    onOpen(url, text || undefined, review);
+    onOpen({
+      url: params.get('url') ?? '',
+      text: params.get('text') || undefined,
+      review,
+      linkFirst: params.get('link') === '1', // the page has recipe data, so its link needs no AI to read
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
@@ -62,9 +67,10 @@ function getSecondaryMeal(primary: MealTime): { mealTime: MealTime; label: strin
 }
 
 export default function HomePage() {
-  const [captureImport, setCaptureImport] = useState<{ open: boolean; url: string; text?: string; review?: boolean }>({ open: false, url: "" });
+  const [captureImport, setCaptureImport] = useState<Capture & { open: boolean }>({ open: false, url: "" });
   const [shareImport, setShareImport] = useState<{ open: boolean; url: string }>({ open: false, url: "" });
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const aiPromptRef = useRef<HTMLDivElement>(null);
 
   const [mounted, setMounted] = useState(false);
@@ -83,7 +89,6 @@ export default function HomePage() {
     if (!prefs.length) return base;
     return base.filter(r => prefs.every(d => r.dietaryTags.includes(d)));
   }, [userRecipes, settings.dietaryPreferences]);
-  const isSparse = allRecipes.length < 5;
 
   // Deferred to after mount — server and client clocks can differ, causing hydration mismatch.
   const primary = useMemo(
@@ -104,7 +109,7 @@ export default function HomePage() {
 
   // All carousels computed in priority order, each excluding already-placed recipes.
   // ContinueCooking is history-based and exempt from dedup.
-  const carousels = useMemo(() => {
+  const latest = useMemo(() => {
     const used = new Set<string>();
 
     // 1. Highlight — the top picks for this meal time (else overall), opening on today's rotation
@@ -177,8 +182,16 @@ export default function HomePage() {
         })()
       : [];
 
-    return { highlights, readyToCook, wantToCook, primaryRecipes, untriedFavourites, secondaryRecipes, forYou };
+    return { isSparse: allRecipes.length < 5, highlights, readyToCook, wantToCook, primaryRecipes, untriedFavourites, secondaryRecipes, forYou };
   }, [allRecipes, primary.mealTime, secondary.mealTime, signals, pantryNames, favouriteIds, hasCooked, states]);
+
+  // Under an open window the page holds still: a recipe being saved, or arriving from Dropbox,
+  // would rebuild the photo row right behind it.
+  const windowOpen = importModalOpen || captureImport.open || shareImport.open || reviewing;
+  const held = useRef(latest);
+  if (!windowOpen) held.current = latest;
+  const carousels = held.current;
+  const { isSparse } = carousels;
 
   function handleInspire() {
     aiPromptRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -188,7 +201,7 @@ export default function HomePage() {
   return (
     <div className="px-4 py-6 md:px-8 max-w-6xl mx-auto space-y-8">
       <Suspense fallback={null}>
-        <CaptureHandler onOpen={(url, text, review) => setCaptureImport({ open: true, url, text, review })} />
+        <CaptureHandler onOpen={(capture) => setCaptureImport({ open: true, ...capture })} />
         <ShareHandler onOpen={(url) => setShareImport({ open: true, url })} />
       </Suspense>
       <header className="flex flex-col items-center gap-3 text-center pt-2 md:pt-6">
@@ -206,7 +219,7 @@ export default function HomePage() {
       )}
       {/* Below the highlight, so the food leads. Empty (and gapless) when AI is off. */}
       <div ref={aiPromptRef} className="w-full empty:hidden">
-        <AIPromptBar />
+        <AIPromptBar onReviewing={setReviewing} />
       </div>
       {mounted && !isSparse && (
         <>
@@ -249,6 +262,7 @@ export default function HomePage() {
             initialPasteUrl={captureImport.url}
             initialPasteText={captureImport.text}
             reviewSharedText={captureImport.review}
+            linkFirst={captureImport.linkFirst}
             onClose={() => setCaptureImport({ open: false, url: "" })}
           />
         )}

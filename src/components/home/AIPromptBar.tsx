@@ -1,5 +1,6 @@
 "use client";
 import { aiFetch } from "@/lib/claude/client";
+import { openSaved } from "@/lib/openSaved";
 import { recipeHref } from "@/lib/recipeLinks";
 import { useState, useRef, useEffect } from "react";
 import { Sparkles, X, Loader2, Archive, ChevronRight, WandSparkles } from "lucide-react";
@@ -37,7 +38,8 @@ const EXAMPLE_PROMPTS = [
   "Impress guests on a Sunday",
 ];
 
-export function AIPromptBar() {
+/** `onReviewing`: a new recipe's window is open over the page. */
+export function AIPromptBar({ onReviewing }: { onReviewing?: (open: boolean) => void }) {
   const { settings } = useSettings();
   const { recipes } = useUserRecipes();
   const { items: pantryItems } = usePantry();
@@ -50,6 +52,8 @@ export function AIPromptBar() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [concepts, setConcepts] = useState<Concept[]>([]);
   const [generatedRecipe, setGeneratedRecipe] = useState<Recipe | null>(null);
+  const reviewing = !!generatedRecipe;
+  useEffect(() => onReviewing?.(reviewing), [reviewing, onReviewing]);
   const [error, setError] = useState("");
   const [focused, setFocused] = useState(false);
   // Wide screens put the suggestions beside the field, so they collapse sideways rather than up.
@@ -397,7 +401,7 @@ export function AIPromptBar() {
           <GeneratedRecipeModal
             draft={generatedRecipe}
             onClose={() => { setGeneratedRecipe(null); setPrompt(""); }}
-            onSave={saved => { setGeneratedRecipe(null); setPrompt(""); router.push(recipeHref(saved.slug)); }}
+            onSave={saved => openSaved(router, saved.slug, () => { setGeneratedRecipe(null); setPrompt(""); })}
             onRegenerate={() => {
               setGeneratedRecipe(null);
               handleGenerateConcepts(prompt);

@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.0",
+    date: "2026-12-29",
+    notes: [
+      "The Chrome extension reads most big recipe sites straight from their link: faster, and without AI for the recipe itself. If a site refuses, you get the page's text to check instead.",
+      "In the desktop app, photos and pages now run right up to the top edge of the window.",
+      "Importing no longer makes the home page flash, and a saved recipe opens straight away.",
+      "Importing from recipe text or an article page takes less waiting, and uses fewer AI requests.",
+    ],
+  },
+  {
     version: "0.53.1",
     date: "2026-12-28",
     notes: [

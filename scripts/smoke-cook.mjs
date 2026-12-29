@@ -156,6 +156,40 @@ async function cardsFit(page, base) {
   return problems.slice(0, 5).join("; ");
 }
 
+/** From "Save" to the recipe: the window stays up and the page behind it holds still. Works for a slow connection too. */
+async function savingDoesNotFlash(page, base) {
+  await start(page, base, { aiEnabled: true });
+  const [one] = await read(page, "cooked-user-recipes");
+  const recipe = { ...one, id: "import-1", slug: "user-import-1", title: "Butternut risotto", sourceUrl: "https://site.example/r", sourceType: "url", heroImageUrl: "" };
+  await pretendApi(page, { "/import-text": async () => [200, { recipe, enrichments: { nutritionSource: "json-ld", thermomix: false, thermomixSuitable: false } }] });
+  const text = "Butternut risotto\nIngredients: 300 g rice\nMethod: " + "Stir until done. ".repeat(10);
+  await page.goto("about:blank");
+  await page.goto(`${base}/#capture?${new URLSearchParams({ url: "https://site.example/r", text })}`, { waitUntil: "load" });
+  await press(page, "Import from text");
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.innerText.trim() === "Save Recipe"));
+  await new Promise((r) => setTimeout(r, 1500)); // Home behind the window has finished loading
+  await page.evaluate(() => {
+    window.__seen = [];
+    const behind = () => [...document.querySelectorAll("main h2, main h3, main a[href^='/recipe?']")].map((e) => e.innerText).join();
+    const before = behind();
+    const look = () => {
+      const open = [...document.querySelectorAll("h2")].some((h) => h.innerText === "Review Recipe");
+      const there = document.querySelector("main h1")?.innerText === "Butternut risotto";
+      if (!there) {
+        if (location.pathname === "/" && !open) window.__seen.push("the window closed and showed Home");
+        else if (location.pathname === "/" && behind() !== before) window.__seen.push("Home changed behind the window");
+        else if (location.pathname !== "/") window.__seen.push("an empty page came before the recipe");
+        requestAnimationFrame(look);
+      }
+    };
+    requestAnimationFrame(look);
+  });
+  await press(page, "Save Recipe");
+  await see(page, "Butternut risotto");
+  await page.waitForFunction(() => document.querySelector("main h1")?.innerText === "Butternut risotto", { timeout: 8000 });
+  return [...new Set(await page.evaluate(() => window.__seen))].join("; ");
+}
+
 /** Large values with a warning sign, on the narrowest phones: nothing may leave its box. */
 async function nutritionFits(page, base) {
   await start(page, base);
@@ -350,6 +384,7 @@ export const COOK_CHECKS = {
   "every recipe cooks through on a desktop with Thermomix": cookEverything(1280, 800, true),
   "recipe cards fit on a phone": cardsFit,
   "nutrition values fit on a phone": nutritionFits,
+  "saving an import goes straight to the recipe": savingDoesNotFlash,
   "tapping anywhere on a card opens the recipe": cardTaps,
   "timers survive a reload, finishing logs one cook": timersAndFinishing,
   "pasting text updates a saved recipe, with Undo": pasteUpdate,

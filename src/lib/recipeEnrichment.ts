@@ -338,11 +338,38 @@ export function sanitizeThermomixItem(
   };
 }
 
+export interface RecipeTags {
+  typeTags: string[];
+  dietaryTags: DietaryTag[];
+  mealTimes: MealTime[];
+  chefNotes?: string;
+  cuisine?: string;
+  thermomixSuitable: boolean;
+}
+
+/** What a model answered, reduced to the values the app knows. */
+export function readTags(json: Record<string, unknown>, needsCuisine = true): RecipeTags {
+  const known = <T extends string>(value: unknown, allowed: readonly T[]) =>
+    Array.isArray(value) ? value.filter((v): v is T => allowed.includes(v as T)) : [];
+  const chefNotes = typeof json.chefNotes === "string" && json.chefNotes.trim() ? json.chefNotes.trim() : undefined;
+  const cuisine = needsCuisine && typeof json.cuisine === "string" && json.cuisine.trim() && json.cuisine !== "null"
+    ? json.cuisine.trim().toLowerCase().slice(0, 25)
+    : undefined;
+  return {
+    typeTags: known(json.typeTags, TYPE_TAGS),
+    dietaryTags: known(json.dietaryTags, ["vegetarian", "vegan", "gluten-free", "dairy-free", "pescatarian"] as const),
+    mealTimes: known(json.mealTimes, ["breakfast", "lunch", "dinner", "snack", "dessert"] as const),
+    chefNotes,
+    cuisine,
+    thermomixSuitable: json.thermomixSuitable !== false,
+  };
+}
+
 export async function classifyRecipe(
   recipe: { title: string; description: string; tags: string[]; dietaryTags: DietaryTag[]; mealTimes: MealTime[]; ingredients: { name: string }[]; cuisine?: string },
   claude: Claude,
   pageText?: string,
-): Promise<{ typeTags: string[]; dietaryTags: DietaryTag[]; mealTimes: MealTime[]; chefNotes?: string; cuisine?: string; thermomixSuitable: boolean }> {
+): Promise<RecipeTags> {
   const ingredientSample = recipe.ingredients.slice(0, 8).map(i => i.name).join(", ");
   const context = pageText ? `\n\nPage text excerpt:\n${pageText.slice(0, 2500)}` : "";
   const needsCuisine = !recipe.cuisine || recipe.cuisine === "any";
@@ -381,18 +408,7 @@ Return ONLY valid JSON: {"typeTags": [...], "dietaryTags": [...], "mealTimes": [
     logUsage("classify", data);
     const text = (data?.content as { type: string; text?: string }[] | undefined)?.find(c => c.type === "text")?.text ?? "";
     const raw = text.match(/\{[\s\S]+\}/)?.[0] ?? text.trim();
-    const json = JSON.parse(raw);
-    const MEAL_TIMES = ["breakfast", "lunch", "dinner", "snack", "dessert"] as const;
-    const typeTags = (json.typeTags as unknown[])?.filter((t): t is string => TYPE_TAGS.includes(t as never)) ?? [];
-    const dietary = (json.dietaryTags as unknown[])?.filter((t): t is DietaryTag =>
-      ["vegetarian","vegan","gluten-free","dairy-free","pescatarian"].includes(t as string)) ?? [];
-    const mealTimes = (json.mealTimes as unknown[])?.filter((t): t is MealTime => MEAL_TIMES.includes(t as never)) ?? [];
-    const chefNotes = typeof json.chefNotes === "string" && json.chefNotes.trim() ? json.chefNotes.trim() : undefined;
-    const cuisine = needsCuisine && typeof json.cuisine === "string" && json.cuisine.trim() && json.cuisine !== "null"
-      ? json.cuisine.trim().toLowerCase().slice(0, 25)
-      : undefined;
-    const thermomixSuitable = json.thermomixSuitable !== false;
-    return { typeTags, dietaryTags: dietary, mealTimes, chefNotes, cuisine, thermomixSuitable };
+    return readTags(JSON.parse(raw), needsCuisine);
   } catch {
     return { typeTags: [], dietaryTags: [], mealTimes: [], thermomixSuitable: true };
   }

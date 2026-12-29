@@ -1,5 +1,6 @@
 "use client";
 import { aiFetch } from "@/lib/claude/client";
+import { openSaved } from "@/lib/openSaved";
 import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, freshFromDraft, mergeEditedFields, planRefresh } from "@/lib/recipeRefresh";
 import { offerUndo } from "@/lib/pendingUndo";
@@ -43,11 +44,13 @@ interface ImportRecipeModalProps {
   initialPasteText?: string;
   autoImport?: boolean;
   reviewSharedText?: boolean;
+  /** The page has recipe data the server can read from its link; the text is for when the site refuses. */
+  linkFirst?: boolean;
   /** Saved recipe this import is meant to update (Settings → Refresh, for pages that can't be re-read). */
   updateOf?: Recipe;
 }
 
-export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport, reviewSharedText, updateOf }: ImportRecipeModalProps) {
+export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSave, initialPasteUrl, initialPasteText, autoImport, reviewSharedText, linkFirst, updateOf }: ImportRecipeModalProps) {
   const router = useRouter();
   const { recipes, addRecipe, updateRecipe } = useUserRecipes();
   const { status: dropboxStatus, getValidAccessToken } = useDropboxAuth();
@@ -57,7 +60,8 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   // generatedDraft: AI-created recipe — starts at review but saves like a fresh import
   const isEditMode = !!initialDraft;
   const seedDraft = initialDraft ?? generatedDraft ?? null;
-  const [stage, setStage] = useState<Stage>(seedDraft ? "review" : "input");
+  const startWithLink = !!linkFirst && !!initialPasteUrl && !unfetchableReason(initialPasteUrl);
+  const [stage, setStage] = useState<Stage>(seedDraft ? "review" : startWithLink ? "loading" : "input");
   const [importMode, setImportMode] = useState<ImportMode>("url");
   // One box takes a link or recipe text. A link arriving with text, or alone without auto-import
   // (the bookmarklet's "paste it" route), is the text's source.
@@ -66,6 +70,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [sourceEdit, setSourceEdit] = useState<string | null>(!autoImport && initialPasteUrl ? initialPasteUrl : null);
   const [errorNeedsText, setErrorNeedsText] = useState(false); // the link can't be read → offer to paste the text
   const [inputError, setInputError] = useState("");
+  const [linkRefused, setLinkRefused] = useState(false); // the page's text is offered instead
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<(Recipe & { sourceUrl?: string }) | null>(seedDraft);
   const [editTitle, setEditTitle] = useState(seedDraft?.title ?? "");
@@ -100,10 +105,16 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   // Auto-import when pre-filled from bookmarklet (text) or Web Share Target (url)
   useEffect(() => {
     const given = detectImport(input);
-    if (!reviewSharedText && initialPasteText && given.kind === "text" && given.ready) handleTextImport();
+    if (startWithLink) handleImport(initialPasteUrl, { orText: true });
+    else if (!reviewSharedText && initialPasteText && given.kind === "text" && given.ready) handleTextImport();
     else if (autoImport && given.kind === "link") handleImport(given.url);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fetch the recipe page while the cook looks the recipe over, so saving opens it at once.
+  useEffect(() => {
+    if (stage === "review" && !isEditMode) router.prefetch(recipeHref(""));
+  }, [stage, isEditMode, router]);
 
   const detected = detectImport(input);
   // A few typed letters may still be the start of a link, so the box only opens up once it reads as text.
@@ -143,7 +154,12 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     else if (detected.kind === "text" && detected.ready) handleTextImport();
   }
 
-  async function handleImport(link: string) {
+  function offerText() {
+    setLinkRefused(true);
+    setStage("input");
+  }
+
+  async function handleImport(link: string, { orText = false } = {}) {
     if (unfetchableReason(link)) {
       setInputError(unfetchableReason(link)!);
       return;
@@ -161,6 +177,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       });
       const data = await res.json();
       if (!res.ok || !data.recipe) {
+        if (orText) return offerText();
         setError(data.error ?? "Could not extract a recipe from this page.");
         setErrorNeedsText(true);
         setStage("error");
@@ -174,6 +191,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       if (data.enrichments) setEnrichments(data.enrichments);
       setStage("review");
     } catch {
+      if (orText) return offerText();
       setError("Network error — check your connection and try again.");
       setStage("error");
     }
@@ -269,9 +287,9 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     if (!duplicateOf || updatePlan?.kind !== "updated") return;
     const patch = { ...updatePlan.patch, parserVersion: PARSER_VERSION };
     offerUndo({ recipeId: duplicateOf.id, label: "Recipe updated", before: snapshotFields(duplicateOf, patch) });
+    setSaving(true);
     updateRecipe(duplicateOf.id, patch);
-    onClose();
-    router.push(recipeHref(duplicateOf.slug));
+    openSaved(router, duplicateOf.slug, onClose);
   }
 
   async function handleSave() {
@@ -295,15 +313,16 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     addRecipe(finalRecipe);
 
     if (!isEditMode && heroImageBase64 && dropboxStatus === "connected") {
-      try {
+      const { id, heroImageUrl } = finalRecipe;
+      const upload = (async () => {
         const token = await getValidAccessToken();
-        if (token) {
-          const imagePath = `/images/${finalRecipe.id}.jpg`;
-          await uploadBinary(token, imagePath, heroImageBase64);
-          finalRecipe = { ...finalRecipe, heroImageDropboxPath: imagePath };
-          addRecipe(finalRecipe);
-        }
-      } catch {}
+        if (!token) return;
+        const heroImageDropboxPath = `/images/${id}.jpg`;
+        await uploadBinary(token, heroImageDropboxPath, heroImageBase64);
+        updateRecipe(id, { heroImageDropboxPath });
+      })().catch(() => {});
+      // The site's own photo shows meanwhile. A scanned recipe has only this one, so wait for it.
+      if (!heroImageUrl) await upload;
     }
 
     // Signal recipe page that enrichment is pending (read on mount to show skeletons)
@@ -389,11 +408,10 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     }
 
     onSave?.(finalRecipe);
+    // Callers that provide onSave are responsible for navigation (avoids double push).
+    if (!isEditMode && !onSave) return openSaved(router, finalRecipe.slug, onClose);
     await new Promise(r => setTimeout(r, 50));
     onClose();
-    // Only navigate from here when no onSave handler — callers that provide
-    // onSave are responsible for navigation (avoids double push).
-    if (!isEditMode && !onSave) router.push(recipeHref(finalRecipe.slug));
   }
 
   let hostname = "";
@@ -441,7 +459,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           // Mobile bottom sheet
           "bottom-0 left-0 right-0 max-h-[min(90dvh,calc(100dvh-var(--window-titlebar-bottom)))] rounded-t-[1.5rem] shadow-[0_-8px_40px_rgba(0,0,0,0.12)]",
           // Desktop right panel — fill the viewport below the title bar
-          "md:top-[var(--window-titlebar-bottom)] md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
+          "md:top-0 md:pt-[var(--window-titlebar-bottom)] md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
         ].join(" ")}
         onClick={e => e.stopPropagation()}
         onDragOver={e => { if (stage !== "input" || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setIsDragging(true); }}
@@ -556,6 +574,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
             {/* Input */}
             {stage === "input" && (
               <>
+                {linkRefused && (
+                  <p role="status" className="text-sm text-ink-500">
+                    Cooked couldn&rsquo;t open this page itself, so here is the text from your browser.
+                  </p>
+                )}
                 <div
                   className={`rounded-xl border bg-parchment-200 transition-colors focus-within:ring-1 ${
                     isDragging

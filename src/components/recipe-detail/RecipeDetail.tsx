@@ -3,7 +3,7 @@ import { Tick } from "@/components/ui/Tick";
 import { formatQuantityRange } from "@/lib/ingredientDisplay";
 import React from "react";
 import { notFound, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Clock, Users, BarChart2, Star, CheckCircle, X, Archive, ShoppingCart, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { RecipeHero } from "@/components/recipe-detail/RecipeHero";
@@ -58,7 +58,8 @@ export function RecipeDetail({ slug }: { slug: string }) {
     isUserSlug ? undefined : null
   );
 
-  useEffect(() => {
+  // Before the first paint, so the placeholder doesn't flash when the page is opened inside the app.
+  useLayoutEffect(() => {
     if (!isUserSlug) return;
     try {
       const stored = localStorage.getItem("cooked-user-recipes");

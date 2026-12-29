@@ -104,7 +104,7 @@ export function GeneratedRecipeModal({ draft, onClose, onSave, onRegenerate }: P
 
       {/* Panel */}
       <motion.div
-        className="fixed inset-y-0 right-0 w-full md:w-[480px] bg-parchment-100 z-50 flex flex-col shadow-2xl rounded-l-panel overflow-hidden"
+        className="fixed inset-y-0 pt-[var(--window-titlebar-bottom)] right-0 w-full md:w-[480px] bg-parchment-100 z-50 flex flex-col shadow-2xl rounded-l-panel overflow-hidden"
         initial={{ x: "100%" }}
         animate={{ x: 0 }}
         exit={{ x: "100%", transition: { duration: 0.22, ease: EXIT_EASE } }}

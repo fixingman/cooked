@@ -3,6 +3,7 @@ import { parseRecipeFromHtml, stripHtmlToText } from "@/lib/parseJsonLd";
 import { fetchPage, friendlyFetchError, streamFetch, GOOGLEBOT_UA, BASE_HEADERS } from "@/lib/fetchPage";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import { extractWithClaude, buildImportResponse, RECIPE_SIGNAL_WORDS } from "@/lib/recipeImport";
+import type { RecipeTags } from "@/lib/recipeEnrichment";
 import { isYouTubeUrl, extractVideoId, fetchYouTubeVideoData } from "@/lib/youtubeImport";
 import { isNotionUrl, extractNotionPageId, fetchNotionPageData } from "@/lib/notionImport";
 
@@ -33,9 +34,9 @@ export const POST = withClaude(async (req, claude) => {
   const id = crypto.randomUUID();
   const opts = { claude, unsplashKey: process.env.UNSPLASH_ACCESS_KEY };
 
-  async function finalise(recipe: import("@/types/recipe").Recipe, pageText: string) {
+  async function finalise(recipe: import("@/types/recipe").Recipe, pageText: string, tags?: RecipeTags | null) {
     // Stamp which parser produced this import so "Refresh imported recipes" can tell old from new.
-    return Response.json(await buildImportResponse({ ...recipe, parserVersion: PARSER_VERSION }, pageText, opts));
+    return Response.json(await buildImportResponse({ ...recipe, parserVersion: PARSER_VERSION }, pageText, { ...opts, tags }));
   }
 
   // --- Notion import path ----------------------------------------------------
@@ -58,15 +59,16 @@ export const POST = withClaude(async (req, claude) => {
       return Response.json({ error: "This Notion page doesn't appear to contain a recipe." }, { status: 422 });
     }
     try {
-      const recipe = await extractWithClaude(notionText, url, id, claude);
-      if (!recipe) {
+      const read = await extractWithClaude(notionText, url, id, claude);
+      if (!read) {
         return Response.json({ error: "Could not extract a recipe from this Notion page." }, { status: 422 });
       }
+      const { recipe, tags } = read;
       // Use the page's image as hero if present and the recipe has none
       if (notionImageUrl && !recipe.heroImageUrl) {
         recipe.heroImageUrl = notionImageUrl;
       }
-      return finalise(recipe, notionText);
+      return finalise(recipe, notionText, tags);
     } catch {
       return Response.json({ error: "Could not extract a recipe from this Notion page." }, { status: 422 });
     }
@@ -97,13 +99,15 @@ export const POST = withClaude(async (req, claude) => {
       }, { status: 422 });
     }
     try {
-      const recipe = await extractWithClaude(videoText, url, id, claude);
-      if (!recipe) {
+      const read = await extractWithClaude(videoText, url, id, claude);
+      if (!read) {
         return Response.json({ error: "Could not extract a recipe from this video description." }, { status: 422 });
       }
+      const { recipe, tags } = read;
       return finalise(
         { ...recipe, heroImageUrl: videoData.thumbnailUrl, authorName: recipe.authorName || videoData.channelName },
         videoText,
+        tags,
       );
     } catch {
       return Response.json({ error: "Could not extract a recipe from this video." }, { status: 422 });
@@ -147,7 +151,8 @@ export const POST = withClaude(async (req, claude) => {
   // JSON-LD has metadata but no steps — try Claude for steps
   if (jsonLdRecipe && claude) {
     try {
-      const claudeRecipe = await extractWithClaude(pageText, url, id, claude);
+      const read = await extractWithClaude(pageText, url, id, claude);
+      const claudeRecipe = read?.recipe;
       if (claudeRecipe && claudeRecipe.steps.length > 0) {
         // Also take times from Claude if JSON-LD had 0 times
         const merged: import("@/types/recipe").Recipe = {
@@ -158,9 +163,9 @@ export const POST = withClaude(async (req, claude) => {
           ...(jsonLdRecipe.cookTimeMinutes === 0 && claudeRecipe.cookTimeMinutes > 0
             ? { cookTimeMinutes: claudeRecipe.cookTimeMinutes } : {}),
           ...(jsonLdRecipe.totalTimeMinutes <= 30 && claudeRecipe.totalTimeMinutes > 0
-            ? { totalTimeMinutes: claudeRecipe.totalTimeMinutes } : {}),
+            ? { totalTimeMinutes: claudeRecipe.totalTimeMinutes, ...(claudeRecipe.timesEstimated ? { timesEstimated: true } : {}) } : {}),
         };
-        return finalise(merged, pageText);
+        return finalise(merged, pageText, read?.tags);
       }
     } catch {}
     return finalise(jsonLdRecipe, pageText);
@@ -178,8 +183,8 @@ export const POST = withClaude(async (req, claude) => {
       if (!hasRecipeSignal) {
         return Response.json({ error: "This page doesn't appear to contain a recipe." }, { status: 422 });
       }
-      const claudeRecipe = await extractWithClaude(pageText, url, id, claude);
-      if (claudeRecipe) return finalise(claudeRecipe, pageText);
+      const read = await extractWithClaude(pageText, url, id, claude);
+      if (read) return finalise(read.recipe, pageText, read.tags);
     } catch {}
   }
 

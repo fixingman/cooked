@@ -58,9 +58,10 @@ async function pretendDropbox(page) {
     }
     const arg = JSON.parse(req.headers()["dropbox-api-arg"] ?? "{}");
     if (url.pathname.endsWith("/files/download")) {
-      return box.files.has(arg.path)
+      const answer = () => box.files.has(arg.path)
         ? req.respond({ status: 200, headers: cors, body: box.files.get(arg.path) })
         : json(409, { error_summary: "path/not_found/" });
+      return box.held ? void box.held.push(answer) : answer();
     }
     if (url.pathname.endsWith("/files/upload")) {
       box.uploads++;
@@ -105,10 +106,10 @@ const CHECKS = {
       await page.goto(base + path, { waitUntil: "load" });
       await wait(1200);
     }
-    // All but the link itself and the tip of the day, which opening Home marks as read.
+    // All but the link itself, the tip of the day (opening Home marks it read) and the list of pages kept for offline use.
     const everything = async () => {
       const local = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)
-        .filter(([key]) => /^(cooked|dropbox)-/.test(key) && !["cooked-claude-link", "cooked-tips-seen", "dropbox-last-sync"].includes(key)).sort()));
+        .filter(([key]) => /^(cooked|dropbox)-/.test(key) && !["cooked-claude-link", "cooked-tips-seen", "cooked-warmed-routes", "dropbox-last-sync"].includes(key)).sort()));
       const files = Object.fromEntries([...box.files].filter(([path]) => !["/claude-link.json", "/tips-seen.json"].includes(path)).sort());
       return { ...local, ...files };
     };
@@ -126,7 +127,14 @@ const CHECKS = {
       await page.type("input[placeholder^='What are you']", "dinner");
       await page.keyboard.press("Enter");
     };
-    const before = await everything();
+    // Nothing new for 3 s: the last uploads can be late on a busy machine.
+    let before = await everything();
+    for (let i = 0, still = 0; i < 40 && still < 6; i++) {
+      await wait(500);
+      const now = await everything();
+      still = JSON.stringify(now) === JSON.stringify(before) ? still + 1 : 0;
+      before = now;
+    }
     if (Object.keys(before).length < 15) return `too little saved to compare: ${Object.keys(before)}`;
 
     await askAI();
@@ -367,8 +375,9 @@ const CHECKS = {
   },
 };
 
-/** The Chrome extension's own code with a pretend `chrome`: the address it opens for a click on the toolbar button. */
-async function extensionOpens(pageUrl, pageText) {
+/** The Chrome extension's own code with a pretend `chrome`, reading `html` in a real page: the address it opens for a click on the toolbar button. */
+async function extensionOpens(page, pageUrl, html) {
+  await page.setContent(html);
   let click, opened;
   const event = { addListener() {} };
   vm.runInNewContext(readFileSync(new URL("../extensions/cooked-capture/capture.js", import.meta.url), "utf8"), {
@@ -377,7 +386,7 @@ async function extensionOpens(pageUrl, pageText) {
       runtime: { onInstalled: event },
       contextMenus: { onClicked: event },
       action: { onClicked: { addListener: (fn) => { click = fn; } } },
-      scripting: { executeScript: async () => [{ result: pageText }] },
+      scripting: { executeScript: async ({ func }) => [{ result: await page.evaluate(`(${func})()`) }] },
       tabs: { create: async ({ url }) => { opened = url; } },
     },
   });
@@ -389,7 +398,8 @@ CHECKS["the Chrome extension's recipe text waits in the import form"] = async (p
   const text = "Lentil soup & bread\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender, 100% done.";
   const imports = [];
   page.on("request", (r) => { if (r.url().includes("/api/recipes/import")) imports.push(r.url()); });
-  const to = await extensionOpens("https://example.com/soup", text);
+  const to = await extensionOpens(page, "https://example.com/soup", `<nav>Menu</nav><main style="white-space: pre">${text.replace("&", "&amp;")}</main>`);
+  if (to.hash.includes("link=1")) return "a page without recipe data was sent as a link";
   await page.goto(base + to.pathname + to.search + to.hash, { waitUntil: "load" });
   const shown = await page.waitForFunction(() => [...document.querySelectorAll("textarea")].find((t) => t.value.includes("Lentil soup"))?.value, { timeout: 10_000 })
     .then((h) => h.jsonValue(), () => null);
@@ -398,6 +408,82 @@ CHECKS["the Chrome extension's recipe text waits in the import form"] = async (p
   if (await page.evaluate(() => location.hash)) return "the recipe text is still in the address";
   await wait(500);
   if (imports.length) return "it was imported before the cook could look at it";
+};
+
+CHECKS["the Chrome extension uses the link when the page has recipe data, its text if the site refuses"] = async (page, base) => {
+  const data = { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, { "@type": ["Recipe"], name: "Soup", recipeIngredient: ["200 g lentils"], recipeInstructions: ["Simmer."] }] };
+  const text = "Lentil soup\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender, then season well.";
+  const to = await extensionOpens(page, "https://example.com/soup", `<script type="application/ld+json">{broken</script><script type="application/ld+json">${JSON.stringify(data)}</script><main style="white-space: pre">${text}</main>`);
+  const asked = [];
+  let refuse = false;
+  await page.setBypassServiceWorker(true);
+  await page.setRequestInterception(true);
+  let recipe;
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname;
+    if (!path.startsWith("/api/")) return req.continue();
+    asked.push(`${path} ${req.postData() ?? ""}`);
+    const [status, body] = refuse ? [422, { error: "Blocked", code: "blocked" }] : [200, { recipe, enrichments: { nutritionSource: "json-ld", thermomix: false } }];
+    return req.respond({ status, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.goto(`${base}/settings`, { waitUntil: "load" });
+  recipe = await page.evaluate(() => ({ ...JSON.parse(localStorage.getItem("cooked-user-recipes"))[0], id: "x1", slug: "user-x1", title: "Soup from the link" }));
+  const open = async () => {
+    asked.length = 0;
+    await page.goto("about:blank");
+    await page.goto(base + to.pathname + to.hash, { waitUntil: "load" });
+  };
+  await open();
+  await page.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => i.value === "Soup from the link"), { timeout: 8000 })
+    .catch(() => { throw new Error(`the link wasn't imported (asked: ${asked})`); });
+  if (asked.some((a) => a.includes("import-text") || a.includes("Lentil"))) return "the text was sent although the link worked";
+
+  refuse = true;
+  await open();
+  await page.waitForFunction((t) => [...document.querySelectorAll("textarea")].some((e) => e.value.includes(t)) && document.body.innerText.includes("here is the text from your browser"), { timeout: 8000 }, text)
+    .catch(() => { throw new Error("the page's text wasn't offered when the site refused"); });
+  if (asked.some((a) => a.includes("import-text"))) return "the text was sent before the cook looked at it";
+};
+
+CHECKS["desktop app: the page runs up to the top edge, behind the window buttons"] = async (page, base) => {
+  await page.setViewport({ width: 1100, height: 700 });
+  // Chrome only applies these styles in an installed window: switch them on, with a 40 px title bar.
+  const desktopApp = () => page.evaluate(() => {
+    let found = 0;
+    for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) {
+      if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("window-controls-overlay")) { rule.media.mediaText = "all"; found++; }
+    }
+    document.documentElement.style.setProperty("--window-titlebar-bottom", "40px");
+    return found;
+  });
+  const visit = async (path, ready) => {
+    await page.goto("about:blank");
+    await page.goto(base + path, { waitUntil: "load" });
+    await page.waitForSelector(ready);
+    if (!(await desktopApp())) throw new Error("the title bar styles are gone");
+    await wait(900);
+  };
+  await visit(`/recipe?slug=${STARTER}`, "[data-hero-photo]");
+  const recipe = await page.evaluate(() => ({
+    bar: getComputedStyle(document.querySelector(".window-titlebar")).backgroundColor,
+    blend: getComputedStyle(document.querySelector(".window-titlebar"), "::before").maskImage,
+    themes: document.querySelectorAll("meta[name='theme-color'][content='#FAF7F2']").length,
+    photo: document.querySelector("[data-hero-photo]").getBoundingClientRect().top,
+    button: document.querySelector("[aria-label='More options']").getBoundingClientRect().top,
+  }));
+  if (recipe.bar !== "rgba(0, 0, 0, 0)") return "Cooked paints a bar behind the window buttons";
+  if (!recipe.blend.includes("gradient")) return "Chrome's buttons sit on hard patches";
+  if (recipe.themes !== 1) return "theme-color changed: Chrome shows the site name again";
+  if (recipe.photo !== 0) return `the recipe photo starts at ${recipe.photo}`;
+  if (recipe.button < 40) return "the recipe's buttons are under the window buttons";
+
+  await visit(`/#capture?${new URLSearchParams({ url: "https://example.com", text: "Soup. ".repeat(20) })}`, ".fixed textarea");
+  const windowOpen = await page.evaluate(() => ({
+    tops: [...document.querySelectorAll(".fixed.z-50")].map((e) => e.getBoundingClientRect().top),
+    title: [...document.querySelectorAll(".fixed h2")][0].getBoundingClientRect().top,
+  }));
+  if (windowOpen.tops.length < 2 || windowOpen.tops.some((t) => t !== 0)) return `a strip shows above the import window: ${windowOpen.tops}`;
+  if (windowOpen.title < 40) return "the window's title is under the window buttons";
 };
 
 CHECKS["recipe photos are on the device before they are needed"] = async (page, base) => {
@@ -427,6 +513,34 @@ CHECKS["recipe photos are on the device before they are needed"] = async (page, 
   }
   const again = box.photos.filter((u) => u.includes("dropboxusercontent")).length - count;
   if (again) return `${again} photo(s) downloaded again`;
+};
+
+CHECKS["Home holds still behind an open window while Dropbox data arrives"] = async (page, base) => {
+  const box = await pretendDropbox(page);
+  await page.goto(`${base}/recipes`, { waitUntil: "load" });
+  await page.waitForSelector("main a[href^='/recipe?']");
+  await connect(page);
+  const library = await page.evaluate(() => localStorage.getItem("cooked-user-recipes"));
+  const updatedAt = new Date().toISOString();
+  box.files.set("/recipes/index.json", JSON.stringify(JSON.parse(library).map((r) => ({ ...r, title: `Synced ${r.title}`, updatedAt }))));
+  box.held = []; // Dropbox answers when we say so
+
+  const text = "Lentil soup\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender.";
+  await page.goto("about:blank");
+  await page.goto(`${base}/#capture?${new URLSearchParams({ url: "https://example.com/soup", text })}`, { waitUntil: "load" });
+  await page.waitForSelector(".fixed textarea");
+  for (let i = 0; i < 40 && !box.held.length; i++) await wait(100);
+  await wait(500);
+  const answers = box.held;
+  box.held = null;
+  answers.forEach((answer) => answer());
+  await page.waitForFunction(() => localStorage.getItem("cooked-user-recipes").includes("Synced "), { timeout: 5000 });
+  await wait(800);
+  const shown = () => page.evaluate(() => document.querySelector("main").innerText.includes("Synced "));
+  if (await shown()) return "Home was rebuilt behind the import window";
+  await page.keyboard.press("Escape");
+  await wait(800);
+  if (!(await shown())) return "Home didn't catch up after the window closed";
 };
 
 export async function checkFlows(browser, base, { ownServer = false } = {}) {

@@ -212,7 +212,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
         className={[
           "fixed z-50 flex flex-col bg-parchment-100 overflow-hidden",
           "bottom-0 left-0 right-0 max-h-[min(90dvh,calc(100dvh-var(--window-titlebar-bottom)))] rounded-t-[1.5rem] shadow-[0_-8px_40px_rgba(0,0,0,0.12)]",
-          "md:top-[var(--window-titlebar-bottom)] md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
+          "md:top-0 md:pt-[var(--window-titlebar-bottom)] md:bottom-0 md:right-0 md:left-auto md:w-[480px] md:max-h-none md:rounded-none md:rounded-tl-[1.5rem] md:rounded-bl-[1.5rem] md:shadow-[-8px_0_48px_rgba(0,0,0,0.14)]",
         ].join(" ")}
         onClick={e => e.stopPropagation()}
       >

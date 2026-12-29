@@ -89,22 +89,24 @@ export const POST = withClaude(async (req, claude) => {
 
   try {
     // Run Claude extraction and supplementary URL fetch in parallel
-    const [recipe, supplementaryImage] = await Promise.all([
+    const [read, supplementaryImage] = await Promise.all([
       extractWithClaude(text, sourceUrl, id, claude, sourceHint),
       url ? fetchSupplementaryImageUrl(url) : Promise.resolve(null),
     ]);
 
-    if (!recipe) {
+    if (!read) {
       return Response.json({ error: "Could not extract a recipe from the pasted text." }, { status: 422 });
     }
 
     // Use supplementary image if Claude didn't find one (text rarely contains image URLs)
+    const { recipe, tags } = read;
     const enrichedRecipe = supplementaryImage && !recipe.heroImageUrl
       ? { ...recipe, heroImageUrl: supplementaryImage }
       : recipe;
 
     const result = await buildImportResponse(enrichedRecipe, text, {
       claude,
+      tags,
       unsplashKey: process.env.UNSPLASH_ACCESS_KEY,
     });
     return Response.json(result);

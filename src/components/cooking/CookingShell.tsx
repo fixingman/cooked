@@ -174,7 +174,7 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-x-0 bottom-0 top-[var(--window-titlebar-bottom)] bg-parchment-100 z-50 flex flex-col overflow-hidden"
+      className="fixed inset-0 pt-[var(--window-titlebar-bottom)] bg-parchment-100 z-50 flex flex-col overflow-hidden"
       {...swipe}
     >
       {/* Header — safe-area inset on the wrapper, padding on the row (pt-safe-top and py-* on one

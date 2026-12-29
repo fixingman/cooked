@@ -36,6 +36,11 @@
 | Recipe text from the Chrome extension or share sheet waits in the import form | unit + browser smoke | ✅ (v0.53.0) | `sharedImport.test.ts`, `scripts/smoke-flows.mjs` (the extension's code with a pretend `chrome`). Real click in Chrome and phone share sheet not tried |
 | Photos on the device before they are needed; large photo never holds up Home or a recipe | unit + browser smoke | ✅ (v0.53.1) | `photoStore.test.ts`, `scripts/smoke-flows.mjs`; real iPhone not measured |
 | Nutrition values fit their boxes at 320 and 390 px | browser smoke | ✅ (v0.53.1) | `scripts/smoke-cook.mjs` |
+| Saving an import: window stays until the recipe is there, Home holds still, no empty page | browser smoke | ✅ (v0.54.0) | `scripts/smoke-cook.mjs` |
+| Home holds still behind a window while Dropbox data arrives, catches up after | browser smoke | ✅ (v0.54.0) | `scripts/smoke-flows.mjs` |
+| Extension: link when the page has recipe data, text when the site refuses | browser smoke | ✅ (v0.54.0) | `scripts/smoke-flows.mjs`, the extension's code in a real page |
+| Desktop title bar: photo and windows reach the top edge, controls stay clear | browser smoke | ✅ (v0.54.0) | `scripts/smoke-flows.mjs` imitates it; real installed window to be checked by eye |
+| Text import asks the AI once | unit | ✅ (v0.54.0) | `extractWithClaude.test.ts`; real answers and speed to be checked with a linked account |
 | Share recipe with a guest and reopen the same link | API test + browser smoke | ✅ | Separate browser profiles, real share routes and Netlify SDK, local Blob endpoint. Live Netlify verification pending. |
 | Recipe cards with long names and times, 320 and 390 px | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |
 | Recipe card: tap anywhere opens it (touch); cart button with a mouse | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |
