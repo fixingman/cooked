@@ -63,7 +63,9 @@ Text:
 ${pageText.slice(0, 40_000)}`;
 
   const res = await claude.ask({
-    model: "claude-sonnet-4-6",
+    model: "claude-haiku-5-5",
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
     max_tokens: 2048,
     messages: [{ role: "user", content: prompt }],
   }, AbortSignal.timeout(20_000));

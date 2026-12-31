@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.2",
+    date: "2026-12-31",
+    notes: [
+      "Recipe imports from text now use Haiku 5.5 to reduce AI costs.",
+    ],
+  },
+  {
     version: "0.54.1",
     date: "2026-12-31",
     notes: [
