@@ -82,26 +82,24 @@ export const POST = withClaude(async (req, claude) => {
       return Response.json({ error: "Could not extract video ID from this YouTube URL." }, { status: 422 });
     }
     if (!claude) return needsClaude();
-    const videoData = await fetchYouTubeVideoData(url, videoId);
+    const videoData = await fetchYouTubeVideoData(videoId);
     if (!videoData) {
       return Response.json({ error: "Could not fetch video details from YouTube." }, { status: 422 });
     }
-    if (!videoData.description) {
+    if (!videoData.description && !videoData.transcript) {
       return Response.json({
-        error: "This video has no description. Copy the recipe text and paste it here instead.",
+        error: "Cooked couldn’t read a description or transcript for this YouTube video.",
       }, { status: 422 });
     }
-    const videoText = `Video: ${videoData.title}\nChannel: ${videoData.channelName}\n\n${videoData.description}`;
-    const lower = videoText.toLowerCase();
-    if (!RECIPE_SIGNAL_WORDS.some(w => lower.includes(w))) {
-      return Response.json({
-        error: "This video description doesn't appear to contain a recipe. Copy the recipe text and paste it here instead.",
-      }, { status: 422 });
-    }
+    const videoText = [
+      `Video: ${videoData.title}\nChannel: ${videoData.channelName}`,
+      videoData.description && `Description:\n${videoData.description.slice(0, 10_000)}`,
+      videoData.transcript && `Transcript:\n${videoData.transcript}`,
+    ].filter(Boolean).join("\n\n");
     try {
       const read = await extractWithClaude(videoText, url, id, claude);
       if (!read) {
-        return Response.json({ error: "Could not extract a recipe from this video description." }, { status: 422 });
+        return Response.json({ error: "Could not extract enough recipe details from this video." }, { status: 422 });
       }
       const { recipe, tags } = read;
       return finalise(

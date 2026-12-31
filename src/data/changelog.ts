@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.1",
+    date: "2026-12-31",
+    notes: [
+      "Cooked reads more YouTube descriptions and uses captions when YouTube makes them available.",
+    ],
+  },
+  {
     version: "0.54.0",
     date: "2026-12-29",
     notes: [

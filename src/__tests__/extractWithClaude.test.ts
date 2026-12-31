@@ -58,7 +58,7 @@ describe("extractWithClaude — empty extractions are failures (tasteline.com)",
 // Thermomix output validation + translation gating + YouTube unescape
 // ---------------------------------------------------------------------------
 import { generateThermomixSteps, sanitizeThermomixItem, looksNonEnglish } from "@/lib/recipeEnrichment";
-import { unescapeJsonString } from "@/lib/youtubeImport";
+import { unescapeJsonString, youtubeDescription } from "@/lib/youtubeImport";
 import type { CookingStep } from "@/types/recipe";
 
 const steps: CookingStep[] = [
@@ -165,5 +165,16 @@ describe("unescapeJsonString (YouTube description)", () => {
 
   it("returns the input when the literal is malformed", () => {
     expect(unescapeJsonString('bad \\u12 "')).toBe('bad \\u12 "');
+  });
+});
+
+
+describe("youtubeDescription", () => {
+  it("reads formatted JSON and preserves line breaks", () => {
+    expect(youtubeDescription(String.raw`"shortDescription" : "Ingredients\n2 eggs"`)).toBe("Ingredients\n2 eggs");
+  });
+
+  it("returns empty when the fetched page omits the description", () => {
+    expect(youtubeDescription("<title>Recipe video</title>")).toBe("");
   });
 });

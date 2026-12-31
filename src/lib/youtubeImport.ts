@@ -15,6 +15,7 @@ export function extractVideoId(url: URL): string | null {
 export interface YouTubeVideoData {
   title: string;
   description: string;
+  transcript: string;
   channelName: string;
   thumbnailUrl: string;
 }
@@ -27,6 +28,48 @@ export function unescapeJsonString(s: string): string {
     return JSON.parse(`"${s}"`) as string;
   } catch {
     return s; // malformed/truncated literal — return as-is rather than lose the description
+  }
+}
+
+/** Read the full description when YouTube includes it in the returned page. */
+export function youtubeDescription(html: string): string {
+  // Full description from ytInitialPlayerResponse.videoDetails.shortDescription —
+  // this is the most reliable source and contains the complete description text.
+  const full = html.match(/"shortDescription"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  const expanded = html.match(/"attributedDescriptionBodyText"\s*:\s*\{\s*"content"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  const structured = html.match(/"attributedDescription"\s*:\s*\{\s*"content"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  for (const match of [full, expanded, structured]) {
+    const description = match && unescapeJsonString(match[1]).trim();
+    if (description) return description;
+  }
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/\b(?:name|property)=["'](?:og:)?description["']/i.test(tag[0])) continue;
+    const content = tag[0].match(/\bcontent=(?:"([^"]*)"|'([^']*)')/i);
+    const description = content && decodeEntities(content[1] ?? content[2]).trim();
+    if (description && !description.startsWith("Enjoy the videos and music you love")) return description;
+  }
+  return "";
+}
+
+/** Fetch only a caption track advertised in the public watch page. */
+async function fetchTranscript(html: string): Promise<string> {
+  const match = html.match(/"captionTracks"\s*:\s*(\[(?:"(?:[^"\\]|\\.)*"|[^"\]])*\])/);
+  if (!match) return "";
+  try {
+    const tracks: { baseUrl?: string; kind?: string; vssId?: string }[] = JSON.parse(match[1]);
+    const original = tracks.find(track => track.vssId?.endsWith("-orig"));
+    const track = original ?? tracks.find(track => track.kind === "asr") ?? tracks[0];
+    if (!track?.baseUrl) return "";
+    const url = new URL(track.baseUrl);
+    if (url.origin !== "https://www.youtube.com" || url.pathname !== "/api/timedtext") return "";
+    url.searchParams.set("fmt", "json3");
+    const response = await fetch(url, { signal: AbortSignal.timeout(4_000), redirect: "error" });
+    if (!response.ok) return "";
+    const payload: { events?: { segs?: { utf8?: string }[] }[] } = await response.json();
+    return (payload.events ?? []).map(event => (event.segs ?? []).map(segment => segment.utf8 ?? "").join("").trim())
+      .filter(Boolean).join(" ").slice(0, 30_000);
+  } catch {
+    return "";
   }
 }
 
@@ -43,9 +86,10 @@ async function resolveYouTubeThumbnail(videoId: string): Promise<string> {
 }
 
 export async function fetchYouTubeVideoData(
-  url: string,
   videoId: string,
 ): Promise<YouTubeVideoData | null> {
+  if (!/^[\w-]{11}$/.test(videoId)) return null;
+  const url = `https://www.youtube.com/watch?v=${videoId}`;
   let html: string;
   try {
     const res = await fetch(url, {
@@ -72,16 +116,13 @@ export async function fetchYouTubeVideoData(
     ? decodeEntities(titleMatch[1])
     : "YouTube Recipe";
 
-  // Full description from ytInitialPlayerResponse.videoDetails.shortDescription —
-  // this is the most reliable source and contains the complete description text.
-  const descMatch = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
-  const description = descMatch ? unescapeJsonString(descMatch[1]) : "";
+  const description = youtubeDescription(html);
 
   // Channel name from the same ytInitialPlayerResponse blob
   const authorMatch = html.match(/"author":"((?:[^"\\]|\\.)*)"/);
   const channelName = authorMatch ? unescapeJsonString(authorMatch[1]) : "YouTube";
 
-  const thumbnailUrl = await resolveYouTubeThumbnail(videoId);
+  const [thumbnailUrl, transcript] = await Promise.all([resolveYouTubeThumbnail(videoId), fetchTranscript(html)]);
 
-  return { title, description, channelName, thumbnailUrl };
+  return { title, description, transcript, channelName, thumbnailUrl };
 }
