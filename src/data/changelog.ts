@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.56.2",
+    date: "2027-01-02",
+    notes: [
+      "Recipe cards on Home now respond when you hover over them.",
+    ],
+  },
+  {
     version: "0.56.1",
     date: "2027-01-01",
     notes: [

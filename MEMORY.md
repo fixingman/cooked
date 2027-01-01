@@ -18,6 +18,8 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 - Dropbox downloads: max once per 15 min per path (`lastDownloadedAt` module map)
 - User recipe slugs always prefixed `user-` — used as guard throughout the app
 
+Home recipe rails and Continue Cooking use the recipe card hover shadow on fine pointers; reduced-motion settings shorten transitions.
+
 ## Routes
 | Route | Type | Notes |
 |-------|------|-------|

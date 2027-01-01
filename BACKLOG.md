@@ -4,6 +4,8 @@
 >
 > Open work first; everything finished is in the [shipped log](#-shipped-log), details in `VERSION_HISTORY.md`.
 
+Home recipe card hover feedback shipped in 0.56.2.
+
 ## Open
 
 | # | What | Status |

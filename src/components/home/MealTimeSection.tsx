@@ -61,7 +61,7 @@ export function MealTimeSection({ recipes, label, mealTime, seeAllHref, pantryNa
                 transition={{ delay: 0.3 + i * 0.06, duration: 0.35 }}
                 className="group"
               >
-                <div className="relative aspect-[3/4] rounded-xl overflow-hidden mb-2">
+                <div className="relative aspect-[3/4] rounded-xl overflow-hidden mb-2 mouse:group-hover:shadow-card-lg transition-shadow duration-300">
                   <FoodImage
                     src={recipe.heroImageUrl}
                     alt={recipe.title}
@@ -70,7 +70,7 @@ export function MealTimeSection({ recipes, label, mealTime, seeAllHref, pantryNa
                     dropboxPath={recipe.heroImageDropboxPath}
                     containerClassName="absolute inset-0"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/15 to-transparent transition-opacity duration-300 group-hover:opacity-0" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/15 to-transparent transition-opacity duration-300 mouse:group-hover:opacity-0" />
                   {showBadge && (
                     <div className="absolute top-2 left-2 bg-sage-500/90 backdrop-blur-sm text-white text-[0.6rem] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full">
                       {matched}/{recipe.ingredients.length} in pantry

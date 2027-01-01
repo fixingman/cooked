@@ -54,7 +54,7 @@ export function ContinueCooking() {
               initial={{ opacity: 0, x: -12 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.4 + i * 0.07 }}
-              className="flex items-center gap-3.5 p-3 bg-parchment-200 border border-parchment-300 rounded-card hover:shadow-card transition-shadow duration-200 group"
+              className="flex items-center gap-3.5 p-3 bg-parchment-200 border border-parchment-300 rounded-card mouse:hover:shadow-card-lg transition-shadow duration-300 group"
             >
               <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0">
                 <FoodImage
