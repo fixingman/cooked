@@ -88,6 +88,7 @@ export function AIPromptBar({ onReviewing }: { onReviewing?: (open: boolean) => 
     const summaries = forceGenerate ? [] : recipes.map(r => ({
       id: r.id, slug: r.slug, title: r.title, description: r.description,
       cuisine: r.cuisine, mealTimes: r.mealTimes, tags: r.tags, dietaryTags: r.dietaryTags,
+      totalTimeMinutes: r.totalTimeMinutes,
     }));
 
     try {
@@ -141,7 +142,7 @@ export function AIPromptBar({ onReviewing }: { onReviewing?: (open: boolean) => 
   }
 
   async function handleSelectConcept(concept: Concept) {
-    setState("loading");
+    if (isBusy) return;
     setConcepts([]);
     // Enrich the prompt with the chosen concept so generation stays on target.
     const enriched = `${prompt.trim()} — make specifically: ${concept.title}. ${concept.description}`;
@@ -294,8 +295,9 @@ export function AIPromptBar({ onReviewing }: { onReviewing?: (open: boolean) => 
         <div className="max-w-xl mx-auto">
         <AnimatePresence>
           {/* Suggest results */}
-          {state === "suggest" && results.length > 0 && (
+          {state === "suggest" && (
             <motion.div key="suggest" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }} className="space-y-2 pt-1">
+              {results.length === 0 && <p role="status" className="px-1 text-sm text-ink-600">No saved recipes matched your request.</p>}
               {results.map(result => {
                 const recipe = recipes.find(r => r.id === result.id);
                 if (!recipe) return null;
@@ -315,19 +317,6 @@ export function AIPromptBar({ onReviewing }: { onReviewing?: (open: boolean) => 
               <button
                 onClick={() => handleGenerateConcepts(prompt)}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-saffron-200 bg-saffron-50 text-sm font-medium text-saffron-700 hover:bg-saffron-100 hover:border-saffron-300 transition-colors mt-1"
-              >
-                <WandSparkles size={13} />
-                Generate a new recipe instead
-              </button>
-            </motion.div>
-          )}
-
-          {state === "suggest" && results.length === 0 && (
-            <motion.div key="no-results" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2 pt-1">
-              <p className="text-xs text-ink-400 px-1">Nothing in your library matched.</p>
-              <button
-                onClick={() => handleGenerateConcepts(prompt)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-saffron-200 bg-saffron-50 text-sm font-medium text-saffron-700 hover:bg-saffron-100 hover:border-saffron-300 transition-colors"
               >
                 <WandSparkles size={13} />
                 Generate a new recipe instead

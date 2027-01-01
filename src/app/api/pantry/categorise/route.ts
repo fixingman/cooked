@@ -44,7 +44,9 @@ Respond with a JSON array only, no explanation. Example:
 
   try {
     const res = await claude.ask({
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
       max_tokens: 1024,
       messages: [{ role: "user", content: prompt }],
     }, AbortSignal.timeout(25_000));

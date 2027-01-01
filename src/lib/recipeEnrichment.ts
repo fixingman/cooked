@@ -57,7 +57,9 @@ Return ONLY valid JSON matching the input structure exactly.`;
 
   try {
     const res = await claude.ask({
-      model: "claude-sonnet-4-6",
+      model: "claude-haiku-5-5",
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
       // Scale with the recipe: a fixed 1500 truncated long recipes mid-JSON → parse failure →
       // silently untranslated. ~1 token per 3 chars of output, with headroom, capped.
       max_tokens: Math.min(6000, Math.max(1500, Math.ceil(JSON.stringify(payload).length / 2))),
@@ -249,7 +251,9 @@ timeSeconds: extract from text (e.g. "5 sec" → 5, "2 min" → 120). Use 30 if 
 Return [] only if truly no steps involve the Thermomix.`;
 
   const res = await claude.ask({
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5-6",
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
     max_tokens: 2048,
     messages: [{ role: "user", content: prompt }],
   }, AbortSignal.timeout(timeoutMs));

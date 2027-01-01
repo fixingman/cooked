@@ -17,6 +17,14 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.3",
+    date: "2027-01-01",
+    notes: [
+      "Shopping keeps every item in its grocery category and labels items that are running low.",
+      "Saved recipe suggestions use a lighter AI model. If nothing matches, you can choose to create a recipe.",
+    ],
+  },
+  {
     version: "0.54.2",
     date: "2026-12-31",
     notes: [

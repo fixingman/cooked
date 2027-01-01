@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useState, useEffect, useMemo } from "react";
 import { Tick } from "@/components/ui/Tick";
-import { Plus, X, Archive, ChevronDown } from "lucide-react";
+import { Plus, X, Archive } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useShoppingList } from "@/hooks/useShoppingList";
 import { usePantry } from "@/hooks/usePantry";
@@ -20,12 +20,12 @@ import { pickAfterShopping } from "@/lib/afterShopping";
 import { recipeHref } from "@/lib/recipeLinks";
 
 const UNDO_MS = 6000;
-const LOW_PREVIEW_COUNT = 3;
 
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
 
-function ShoppingRow({ item, onToggle, onRemove }: {
+function ShoppingRow({ item, runningLow, onToggle, onRemove }: {
   item: ShoppingItem;
+  runningLow: boolean;
   onToggle: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
@@ -59,6 +59,7 @@ function ShoppingRow({ item, onToggle, onRemove }: {
 
           <div className="flex-1 min-w-0">
             <p className="text-sm text-ink-900">{item.name}</p>
+            {runningLow && <p className="text-xs text-ink-600 mt-0.5">Running low</p>}
             {titles.length > 0 && (
               <p className="text-xs text-ink-400 mt-0.5 truncate">
                 {titles.map(t => `from ${t}`).join(" · ")}
@@ -89,7 +90,6 @@ export default function ShoppingPage() {
   const { items: pantryItems } = usePantry();
   const [draft, setDraft] = useState("");
   const [pantryOpen, setPantryOpen] = useState(false);
-  const [showAllLow, setShowAllLow] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -121,23 +121,18 @@ export default function ShoppingPage() {
     }
   }
 
-  const { lowItems, groups } = useMemo(() => {
+  const { lowNames, groups } = useMemo(() => {
     const pantryCategories = new Map<string, PantryCategory>();
     const lowNames = new Set<string>();
     for (const item of pantryItems) {
       const key = normalizeForMatch(item.name);
-      if (item.low) lowNames.add(key);
+      if (key && item.low) lowNames.add(key);
       if (item.category && VALID_CATS.has(item.category)) pantryCategories.set(key, item.category);
     }
 
-    const lowItems: ShoppingItem[] = [];
     const byCategory = new Map<PantryCategory, ShoppingItem[]>();
     for (const item of list) {
       const key = normalizeForMatch(item.name);
-      if (key && lowNames.has(key)) {
-        lowItems.push(item);
-        continue;
-      }
       const category = pantryCategories.get(key) ??
         (item.category && VALID_CATS.has(item.category) ? item.category : inferCategory(item.name));
       const items = byCategory.get(category);
@@ -148,7 +143,7 @@ export default function ShoppingPage() {
       const items = byCategory.get(category);
       return items ? [{ category, label: CATEGORY_LABELS[category], items }] : [];
     });
-    return { lowItems, groups };
+    return { lowNames, groups };
   }, [list, pantryItems]);
 
   function handleAdd() {
@@ -228,35 +223,16 @@ export default function ShoppingPage() {
         </div>
       )}
 
-      {mounted && lowItems.length > 0 && (
-        <section className="mb-5" aria-labelledby="running-low">
-          <h2 id="running-low" className="text-label uppercase tracking-widest text-ink-500 mb-2 px-1">Running low</h2>
-          <ul id="running-low-items" className="space-y-1.5">
-            <AnimatePresence initial={false}>
-              {(showAllLow ? lowItems : lowItems.slice(0, LOW_PREVIEW_COUNT)).map(item => (
-                <ShoppingRow key={item.id} item={item} onToggle={checkOff} onRemove={removeItem} />
-              ))}
-            </AnimatePresence>
-          </ul>
-          {lowItems.length > LOW_PREVIEW_COUNT && (
-            <button type="button" aria-expanded={showAllLow} aria-controls="running-low-items"
-              onClick={() => setShowAllLow(value => !value)}
-              className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-ink-600 hover:text-ink-900"
-            >
-              {showAllLow ? "Show fewer" : `Show all ${lowItems.length}`}
-              <ChevronDown size={14} aria-hidden="true" className={showAllLow ? "rotate-180" : undefined} />
-            </button>
-          )}
-        </section>
-      )}
-
       {/* List */}
       <AnimatePresence initial={false}>
         {mounted && groups.map(({ category, label, items }) => (
           <div key={category} className="mb-5">
             <p className="text-label uppercase tracking-widest text-ink-400 mb-2 px-1">{label}</p>
             <ul className="space-y-1.5">
-              {items.map(item => <ShoppingRow key={item.id} item={item} onToggle={checkOff} onRemove={removeItem} />)}
+              {items.map(item => (
+                <ShoppingRow key={item.id} item={item} runningLow={lowNames.has(normalizeForMatch(item.name))}
+                  onToggle={checkOff} onRemove={removeItem} />
+              ))}
             </ul>
           </div>
         ))}
