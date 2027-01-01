@@ -1,12 +1,17 @@
 "use client";
 import { NavDock } from "./NavDock";
 import { ClaudeNotice } from "./ClaudeNotice";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { usePhotoLibrary } from "@/hooks/usePhotoLibrary";
 import { useOfflineWarmup } from "@/hooks/useOfflineWarmup";
 import { useOfflineLinks } from "@/hooks/useOfflineLinks";
 import { usePhotoTransition } from "@/hooks/usePhotoTransition";
 import { useScrollPosition } from "@/hooks/useScrollPosition";
+
+// Not a plain import: this file also serves shared recipes, and loading the library code there would
+// put the starter recipes on a guest's device.
+const DeletedNotice = dynamic(() => import("./DeletedNotice").then((m) => m.DeletedNotice), { ssr: false });
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -32,6 +37,7 @@ function LibraryShell({ children, pathname }: { children: React.ReactNode; pathn
         {children}
       </main>
       <NavDock />
+      <DeletedNotice />
       <ClaudeNotice />
     </div>
   );

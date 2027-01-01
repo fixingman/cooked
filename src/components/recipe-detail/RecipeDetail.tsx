@@ -44,10 +44,12 @@ import { decodeEntities } from "@/lib/htmlEntities";
 import { TimingSheet } from "@/components/recipe-detail/TimingSheet";
 import { SavedNotice } from "@/components/recipe-detail/SavedNotice";
 import { takeUndo } from "@/lib/pendingUndo";
+import { offerDeleted } from "@/lib/deletedRecipe";
+import { watchTap } from "@/lib/tapGuard";
+import { hardNavigate } from "@/hooks/useOfflineLinks";
 import { DrainLine } from "@/components/ui/DrainLine";
 
 const UNDO_CHANGE_MS = 7000;
-const UNDO_DELETE_MS = 5000;
 
 /** A recipe by slug, built-in or from the library. Used by /recipe?slug=… and /recipes/<slug>. */
 export function RecipeDetail({ slug }: { slug: string }) {
@@ -168,10 +170,9 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
     return () => clearTimeout(t);
   }, [enriching, initialRecipe.id]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState(false);
-  const deleteTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const { removeRecipe, updateRecipe } = useUserRecipes();
-  const { addEntry, deleteLastEntry, deleteRecipeHistory } = useCookingHistory();
+  const [deleting, setDeleting] = useState(false);
+  const { recipes, removeRecipe, updateRecipe } = useUserRecipes();
+  const { history, addEntry, deleteLastEntry, deleteRecipeHistory } = useCookingHistory();
   const { deleteState, markCooked, unmarkCooked, hasCooked, getState } = useRecipeStates();
   const { settings } = useSettings();
 
@@ -187,7 +188,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
   const pair = tmView && tmPair ? tmPair : plan.standard;
   const shownPlan = (p: typeof plan.standard) => (faster && p.faster) || p.original;
   useAskForPlan(recipe, plan, {
-    enabled: isUserRecipe && settings.aiEnabled,
+    enabled: isUserRecipe && settings.aiEnabled && !deleting,
     thermomix: !!tmPair,
     onNew: () => setFaster(false),
   });
@@ -266,24 +267,28 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
     addEntry({ recipeId: recipe.id, cookedAt });
   }
 
+  // Deleted at once; the Undo waits on the recipes page (DeletedNotice). The confirm window stays up
+  // until that page is there, so the emptied recipe doesn't show for a moment.
   function handleDelete() {
-    setShowDeleteConfirm(false);
-    setPendingDelete(true);
-    deleteTimerRef.current = setTimeout(() => {
-      removeRecipe(recipe.id);
-      deleteRecipeHistory(recipe.id);
-      deleteState(recipe.id);
-      plan.remove();
-      router.push("/recipes");
-    }, UNDO_DELETE_MS);
+    if (deleting) return;
+    setDeleting(true);
+    const index = recipes.findIndex(r => r.id === recipe.id);
+    const deleted = {
+      recipe: recipes[index] ?? recipe,
+      index: Math.max(0, index),
+      history: history.filter(e => e.recipeId === recipe.id),
+      state,
+      plan: plan.saved,
+    };
+    removeRecipe(recipe.id);
+    deleteRecipeHistory(recipe.id);
+    deleteState(recipe.id);
+    plan.remove();
+    offerDeleted(deleted);
+    if (!navigator.onLine) return hardNavigate("/recipes", true);
+    router.replace("/recipes");
+    watchTap(() => window.location.href, () => hardNavigate("/recipes", true));
   }
-
-  function handleUndoDelete() {
-    clearTimeout(deleteTimerRef.current);
-    setPendingDelete(false);
-  }
-
-  useEffect(() => () => clearTimeout(deleteTimerRef.current), []);
 
   return (
     <div className="relative">
@@ -528,7 +533,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
       {showDeleteConfirm && (
         <DeleteConfirmSheet
           recipeTitle={recipe.title}
-          onCancel={() => setShowDeleteConfirm(false)}
+          onCancel={() => { if (!deleting) setShowDeleteConfirm(false); }}
           onConfirm={handleDelete}
         />
       )}
@@ -584,30 +589,6 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
               <button
                 onClick={handleUndoSwap}
                 className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors shrink-0"
-              >
-                Undo
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Undo delete toast */}
-      <AnimatePresence>
-        {pendingDelete && (
-          <div className="fixed bottom-24 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-3 bg-ink-900 text-parchment-100 text-sm px-4 py-2.5 rounded-xl shadow-card-md whitespace-nowrap relative overflow-hidden"
-            >
-              <DrainLine ms={UNDO_DELETE_MS} />
-              <span>Recipe deleted</span>
-              <button
-                onClick={handleUndoDelete}
-                className="text-saffron-400 font-semibold hover:text-saffron-300 transition-colors"
               >
                 Undo
               </button>
@@ -840,7 +821,7 @@ function DeleteConfirmSheet({ recipeTitle, onCancel, onConfirm }: {
         </div>
         <h2 className="font-serif text-lg font-semibold text-ink-900 mb-1">Delete this recipe?</h2>
         <p className="text-sm text-ink-500 mb-6">
-          &ldquo;{recipeTitle}&rdquo; will be removed. This can&apos;t be undone.
+          &ldquo;{recipeTitle}&rdquo; will be removed, along with its rating and cooking history.
         </p>
         <div className="flex gap-3">
           <motion.button

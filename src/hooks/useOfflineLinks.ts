@@ -2,13 +2,15 @@
 import { useEffect } from "react";
 import { watchTap } from "@/lib/tapGuard";
 
-function hardNavigate(href: string) {
+/** Opens a page with a normal page load. `replace`: Back must not return to the current one. */
+export function hardNavigate(href: string, replace = false) {
   // Next's router re-syncs history (replaceState to the *current* URL) around a failed
   // navigation, which cancels a pending page load. The page is about to be replaced, so freeze it.
   const noop = () => undefined;
   window.history.pushState = noop;
   window.history.replaceState = noop;
-  window.location.assign(href);
+  if (replace) window.location.replace(href);
+  else window.location.assign(href);
 }
 
 /**

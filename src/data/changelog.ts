@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.55.1",
+    date: "2027-01-01",
+    notes: [
+      "Deleting a recipe takes you straight back to your recipes, with a few seconds to undo it there. Undo brings back its rating and cooking history too.",
+    ],
+  },
+  {
     version: "0.55.0",
     date: "2027-01-01",
     notes: [

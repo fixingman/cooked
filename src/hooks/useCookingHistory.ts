@@ -18,7 +18,7 @@ export function useCookingHistory() {
     defaultValue:    normalizeHistory(mockHistory),
   });
 
-  const history: CookingHistoryEntry[] = useMemo(
+  const history: HistoryItem[] = useMemo(
     () => [...items].sort((a, b) => b.cookedAt.localeCompare(a.cookedAt)),
     [items],
   );
@@ -43,5 +43,11 @@ export function useCookingHistory() {
     commit((prev) => prev.filter((e) => e.recipeId !== recipeId));
   }, [commit]);
 
-  return { history, addEntry, clearHistory, deleteLastEntry, deleteRecipeHistory };
+  /** Undo a delete. */
+  const restoreEntries = useCallback((entries: HistoryItem[]) => {
+    const ids = new Set(entries.map((e) => e.id));
+    commit((prev) => [...prev.filter((e) => !ids.has(e.id)), ...entries]);
+  }, [commit]);
+
+  return { history, addEntry, clearHistory, deleteLastEntry, deleteRecipeHistory, restoreEntries };
 }

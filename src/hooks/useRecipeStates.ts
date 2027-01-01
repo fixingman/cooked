@@ -75,5 +75,10 @@ export function useRecipeStates() {
     commit(prev => prev.filter(s => s.recipeId !== recipeId));
   }, [commit]);
 
-  return { states, getState, isWantToCook, hasCooked, toggleWantToCook, markCooked, unmarkCooked, updateRating, deleteState };
+  /** Undo a delete. */
+  const restoreState = useCallback((state: StateItem) => {
+    commit(prev => [...prev.filter(s => s.id !== state.id), state]);
+  }, [commit]);
+
+  return { states, getState, isWantToCook, hasCooked, toggleWantToCook, markCooked, unmarkCooked, updateRating, deleteState, restoreState };
 }

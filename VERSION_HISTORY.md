@@ -2,6 +2,7 @@
 
 Dev-facing detail: root causes, function names, rationale. The latest releases are in `CLAUDE.md`; when its list grows past ten, move the oldest here, on top. Search this file before changing something that looks odd: the reason is often here.
 
+- `0.52.1` style: the desktop PWA opts into Window Controls Overlay. The root layout paints the app background behind native controls and limits dragging to the browser-reported title bar rectangle. Cooking controls and side sheets clear that rectangle.
 - `0.52.0` feat: Shopping groups pantry items marked low by normalized ingredient name, with three rows initially and a disclosure for the rest. The photo picker saves a bounded JPEG with the recipe. Shared snapshots can carry a JPEG copy of the displayed photo, and the guest Method section builds the standard and Thermomix timelines locally from the snapshot.
 - `0.51.2` fix: AI requests without a link were still accepted after `ANTHROPIC_API_KEY` was deleted from Netlify and redeployed. Netlify's AI Gateway sets `ANTHROPIC_API_KEY` itself in functions when the owner hasn't, so "is it set" says nothing. `withClaude` now ignores it whenever linking is set up; it only serves installs without linking.
 - `0.51.1` style: `ClaudeAccount` before linking: one left edge (button in the text column, its font size scales down on narrow phones), Claude's logo only on the button, one explanation instead of two. The setup in the README is done: linking and billing work on the dev site with a real account.

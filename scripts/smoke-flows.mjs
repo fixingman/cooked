@@ -589,6 +589,74 @@ CHECKS["Home holds still behind an open window while Dropbox data arrives"] = as
   if (!(await shown())) return "Home didn't catch up after the window closed";
 };
 
+CHECKS["a deleted recipe is gone at once, and Undo on the recipes page brings all of it back"] = async (page, base) => {
+  const box = await pretendDropbox(page);
+  await page.goto(`${base}/recipes`, { waitUntil: "load" });
+  await page.waitForSelector("main a[href^='/recipe?']");
+  await connect(page);
+  const id = await page.evaluate((slug) => {
+    const now = new Date().toISOString();
+    const { id } = JSON.parse(localStorage.getItem("cooked-user-recipes")).find((r) => r.slug === slug);
+    const save = (key, value) => localStorage.setItem(key, JSON.stringify([{ updatedAt: now, ...value }]));
+    save("cooked-history", { id: now, recipeId: id, cookedAt: now, notes: "More lime" });
+    save("cooked-recipe-states", { id, recipeId: id, wantToCook: true, cookedAt: [now], rating: 4 });
+    save("cooked-cook-plans", { id, order: "original" });
+    return id;
+  }, STARTER);
+  const FILES = { "cooked-user-recipes": "id", "cooked-history": "recipeId", "cooked-recipe-states": "id", "cooked-cook-plans": "id" };
+  /** Everything kept about the recipe, without sync stamps, and its place in the library. */
+  const kept = () => page.evaluate((files, id) => Object.entries(files).map(([key, field]) => {
+    const live = JSON.parse(localStorage.getItem(key)).filter((i) => !i.deletedAt);
+    const index = live.findIndex((i) => i[field] === id);
+    return index < 0 ? null : JSON.stringify([index, Object.entries({ ...live[index], updatedAt: 0 }).sort()]);
+  }), FILES, id);
+  const listed = () => page.evaluate((slug) => !!document.querySelector(`main a[href='/recipe?slug=${slug}']`), STARTER);
+  const press = (label) => page.evaluate((l) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === l).click(), label);
+  const undoShown = () => page.evaluate(() => [...document.querySelectorAll("[role=status]")].some((e) => e.innerText.includes("Recipe deleted")));
+  const remove = async (arrival = 2500) => {
+    await page.waitForSelector("button[aria-label='More options']");
+    await wait(300);
+    await tap(page, "button[aria-label='More options']");
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /^Delete/.test(b.textContent.trim())).click());
+    await page.waitForFunction(() => document.body.innerText.includes("Delete this recipe?"));
+    await press("Delete Recipe");
+    await page.waitForFunction(() => location.pathname === "/recipes" && document.querySelector("main a[href^='/recipe?']"), { timeout: arrival })
+      .catch(() => { throw new Error("didn't go to the recipes at once"); });
+  };
+
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector(`main a[href='/recipe?slug=${STARTER}']`);
+  await tap(page, `main a[href='/recipe?slug=${STARTER}']`);
+  await page.waitForFunction(() => location.pathname === "/recipe");
+  await page.waitForSelector("button[aria-label='More options']");
+  await wait(500);
+  const before = await kept();
+  if (before.includes(null)) return "the recipe wasn't set up";
+  await remove();
+  if (await listed()) return "the deleted recipe is still listed";
+  if ((await kept()).some(Boolean)) return "something of the recipe was left behind";
+  if (!(await undoShown())) return "no Undo on the recipes page";
+  await press("Undo");
+  await wait(600);
+  if (!(await listed())) return "Undo didn't put the recipe back in the list";
+  const after = await kept();
+  const lost = Object.keys(FILES).filter((_, i) => before[i] !== after[i]);
+  if (lost.length) return `Undo changed ${lost.join(", ")}`;
+  if (await undoShown()) return "the notice stayed after Undo";
+
+  await tap(page, `main a[href='/recipe?slug=${STARTER}']`);
+  await page.waitForFunction(() => location.pathname === "/recipe");
+  await remove();
+  await wait(7000);
+  if (await undoShown()) return "the notice never left";
+  const saved = JSON.parse(box.files.get("/recipes/index.json") ?? "[]").find((r) => r.id === id);
+  if (!saved?.deletedAt) return "the delete didn't reach Dropbox";
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector("main a[href^='/recipe?']");
+  if (await listed()) return "the recipe came back after a reload";
+  if (await undoShown()) return "the notice came back after a reload";
+};
+
 export async function checkFlows(browser, base, { ownServer = false } = {}) {
   const problems = [];
   for (const round of [CHECKS, COOK_CHECKS]) await Promise.all(Object.entries(round).map(async ([name, check]) => {

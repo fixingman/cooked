@@ -98,6 +98,7 @@ export function useCookPlan(recipe: Recipe) {
 
   return {
     key,
+    saved,
     standard,
     thermomix,
     known: !!facts,

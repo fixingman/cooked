@@ -55,7 +55,8 @@
 | Cook mode — adjusted servings | unit + browser verification | ✅ | v0.32.4: standard and Thermomix entry links, refresh, fractional/doubled amounts, invalid URL fallback, 20→1 reduction, unknown yield. Browser check: `.context/check-cooking-servings.mjs` (local, gitignored). |
 | Mark as cooked + rating + notes | manual | ⚠️ | |
 | Undo mark as cooked | manual | ⚠️ | |
-| Edit / delete user recipe | manual | ⚠️ | `user-*` slugs only |
+| Edit user recipe | manual | ⚠️ | `user-*` slugs only |
+| Delete a recipe: gone at once, Undo on the recipes page restores all of it, delete reaches Dropbox | browser smoke | ✅ (v0.55.1) | `scripts/smoke-flows.mjs`; offline tried by hand in headless Chrome |
 
 ## Parser / extraction (unit — `src/__tests__/smoke.test.ts`)
 

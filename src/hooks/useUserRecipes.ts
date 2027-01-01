@@ -60,9 +60,17 @@ export function useUserRecipes() {
     setValue(prev => prev.filter(r => r.id !== id));
   }, [setValue]);
 
+  /** Undo a delete: back in its old place. */
+  const restoreRecipe = useCallback((recipe: Recipe, index: number) => {
+    setValue(prev => {
+      const others = prev.filter(r => r.id !== recipe.id);
+      return [...others.slice(0, index), recipe, ...others.slice(index)];
+    });
+  }, [setValue]);
+
   const getUserRecipe = useCallback((slug: string): Recipe | undefined => {
     return recipes.find(r => r.slug === slug);
   }, [recipes]);
 
-  return { recipes, addRecipe, updateRecipe, removeRecipe, getUserRecipe, syncing };
+  return { recipes, addRecipe, updateRecipe, removeRecipe, restoreRecipe, getUserRecipe, syncing };
 }
