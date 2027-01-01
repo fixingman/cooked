@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.4",
+    date: "2027-01-01",
+    notes: [
+      "Capture YouTube descriptions and available captions in the browser extension",
+    ],
+  },
+  {
     version: "0.54.3",
     date: "2027-01-01",
     notes: [

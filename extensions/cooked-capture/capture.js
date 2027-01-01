@@ -43,13 +43,49 @@ function readPage() {
   return { text: root?.innerText ?? "", hasRecipeData };
 }
 
+// Use the same on-page controls available to the viewer.
+async function readYouTubeRecipe() {
+  const waitFor = async (find) => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const match = find();
+      if (match) return match;
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    return null;
+  };
+  const page = await waitFor(() => document.querySelector("ytd-watch-metadata"));
+  if (!page) return null;
+  page.querySelector("#description-inline-expander #expand")?.click();
+  const description = page.querySelector("#description-inline-expander #expanded, #description-inline-expander #attributed-snippet-text")?.innerText.trim();
+  const title = page.querySelector("h1")?.innerText.trim();
+  const segments = () => [...document.querySelectorAll(
+    "ytd-transcript-segment-renderer .segment-text, transcript-segment-view-model .ytAttributedStringHost",
+  )].map(row => row.textContent.trim()).filter(Boolean).join(" ");
+  let transcript = segments();
+  if (!transcript) {
+    const button = await waitFor(() => page.querySelector("ytd-video-description-transcript-section-renderer button"));
+    if (button) {
+      button.click();
+      transcript = await waitFor(segments);
+    }
+  }
+  if (!description && !transcript) return null;
+  return { text: [
+    title,
+    description && `Description:\n${description}`,
+    transcript && `Transcript:\n${transcript}`,
+  ].filter(Boolean).join("\n\n") };
+}
+
 async function capturePage(tab) {
   if (!tab.id || !/^https?:\/\//i.test(tab.url ?? "")) return;
+  const url = new URL(tab.url);
+  const youtubeWatch = url.pathname === "/watch" && /^(?:(?:www|m)\.)?youtube\.com$/i.test(url.hostname);
   let read;
   try {
     const [page] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: readPage,
+      func: youtubeWatch ? readYouTubeRecipe : readPage,
     });
     read = page?.result;
   } catch {

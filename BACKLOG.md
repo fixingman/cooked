@@ -21,6 +21,7 @@
 ### 🟡 F-21 — Recipe capture for blocked sites
 Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0; since 0.54.0 it uses the link when the page has recipe data (faster, no AI to read it) and the text otherwise. Left:
 - The toolbar button works for real (Dec 2026). Still to try: a blocked site (Food Network) and the right-click menu.
+- Extension 0.3.1 captures YouTube descriptions and existing captions. Verified on the chocolate cake video in Dia.
 - **Set up recipe capture:** when a link import is blocked on a desktop browser that supports it and the extension isn't detected, offer setup with instructions. Keep **Paste recipe text**. Hide the offer once the extension is detected.
 - For other people: publish in the Chrome Web Store (developer account needed); until then it is loaded by hand as an unpacked folder.
 - Phone share sheet: try on Android. Safari on iPhone doesn't offer web apps as share targets, so there it stays Paste.

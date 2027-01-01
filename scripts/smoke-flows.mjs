@@ -410,6 +410,46 @@ CHECKS["the Chrome extension's recipe text waits in the import form"] = async (p
   if (imports.length) return "it was imported before the cook could look at it";
 };
 
+CHECKS["the Chrome extension captures YouTube captions when available"] = async (page) => {
+  const url = "https://www.youtube.com/watch?v=recipe";
+  const metadata = (controls = "") => `
+    <ytd-watch-metadata>
+      <h1>Lentil soup</h1>
+      <div id="description-inline-expander">
+        <button id="expand" onclick="this.nextElementSibling.hidden = false">More</button>
+        <div id="expanded" hidden>Ingredients: 200 g lentils, 1 onion and 1 litre of stock.</div>
+      </div>
+      ${controls}
+    </ytd-watch-metadata>`;
+  const captions = `<ytd-video-description-transcript-section-renderer>
+    <button onclick="setTimeout(() => { document.querySelector('#transcript').innerHTML = document.querySelector('template').innerHTML }, 200)">Show transcript</button>
+  </ytd-video-description-transcript-section-renderer>
+  <div id="transcript"></div>
+  <template>
+    <transcript-segment-view-model>
+      <div>0:10</div><span class="ytAttributedStringHost">Dice the onion.</span>
+    </transcript-segment-view-model>
+    <transcript-segment-view-model>
+      <div>0:35</div><span class="ytAttributedStringHost">Simmer for 25 minutes.</span>
+    </transcript-segment-view-model>
+  </template>`;
+
+  const captured = async (html) => {
+    const destination = await extensionOpens(page, url, html);
+    return new URLSearchParams(destination.hash.slice("#capture?".length));
+  };
+  const withCaptions = await captured(metadata(captions));
+  if (withCaptions.get("url") !== url || withCaptions.has("link")) return "the video source was not handed off for text review";
+  const text = withCaptions.get("text") ?? "";
+  if (!text.includes("Description:\nIngredients: 200 g lentils")) return "the expanded description was missing";
+  if (!text.includes("Transcript:\nDice the onion. Simmer for 25 minutes.")) return "the transcript text was missing or included timestamps";
+
+  const descriptionOnly = (await captured(metadata())).get("text") ?? "";
+  if (!descriptionOnly.includes("Description:\nIngredients: 200 g lentils") || descriptionOnly.includes("Transcript:")) {
+    return "a video without captions did not fall back to its description";
+  }
+};
+
 CHECKS["the Chrome extension uses the link when the page has recipe data, its text if the site refuses"] = async (page, base) => {
   const data = { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, { "@type": ["Recipe"], name: "Soup", recipeIngredient: ["200 g lentils"], recipeInstructions: ["Simmer."] }] };
   const text = "Lentil soup\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender, then season well.";
