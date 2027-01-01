@@ -139,3 +139,5 @@ SW disabled in dev. **Caching rules live in `next.config.mjs` → `workboxOption
 Every model call logs token counts via `lib/aiUsage.logUsage` (`[ai]` lines in function logs); add it to new calls.
 
 Import window: one box (link or text, `lib/detectImport`) plus Photo; photos are shrunk before upload.
+
+Image search uses a strongly consistent `image-search-quota` Netlify Blob counter, per-instance stock cache, and browser-side photo comparison. Source-page image discovery connects only to validated public IPv4 addresses and revalidates redirects.

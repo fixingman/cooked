@@ -394,6 +394,31 @@ async function extensionOpens(page, pageUrl, html) {
   return new URL(opened);
 }
 
+CHECKS["the image picker removes duplicate photos and keeps distinct photos"] = async (page, base) => {
+  await page.setBypassServiceWorker(true);
+  await page.setRequestInterception(true);
+  const photo = color => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" fill="${color}"/><circle cx="70" cy="60" r="35" fill="white"/></svg>`)}`;
+  const images = [
+    { url: "https://example.com/first.jpg", thumb: photo("red"), alt: "First result", credit: { text: "First photographer", url: "https://example.com/first" } },
+    { url: "https://example.com/copy.jpg", thumb: photo("red") + "#copy", alt: "Duplicate result", credit: { text: "Second photographer", url: "https://example.com/copy" } },
+    { url: "https://example.com/other.jpg", thumb: photo("blue"), alt: "Different result", credit: { text: "Third photographer", url: "https://example.com/other" } },
+  ];
+  page.on("request", req => {
+    if (new URL(req.url()).pathname === "/api/recipes/search-images") {
+      return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ images }) });
+    }
+    return req.continue();
+  });
+  await page.goto(`${base}/recipe?slug=${STARTER}`, { waitUntil: "load" });
+  await page.waitForSelector("button[aria-label='More options']");
+  await tap(page, "button[aria-label='More options']");
+  await page.evaluate(() => [...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Change image").click());
+  await page.waitForSelector('img[alt="First result"]');
+  if (!await page.$('img[alt="Different result"]')) return "a distinct photo was removed";
+  if (await page.$('img[alt="Duplicate result"]')) return "a duplicate photo was shown";
+  if (!await page.evaluate(() => document.body.innerText.includes("First photographer"))) return "the retained photo lost its credit";
+};
+
 CHECKS["the Chrome extension's recipe text waits in the import form"] = async (page, base) => {
   const text = "Lentil soup & bread\nIngredients: 200 g lentils, 1 onion\nMethod: Simmer until tender, 100% done.";
   const imports = [];

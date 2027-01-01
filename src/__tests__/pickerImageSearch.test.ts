@@ -60,3 +60,23 @@ it("keeps stock results when Wikipedia is unavailable and retries only a dish-sp
   expect((await search("Easy lemon garlic pasta")).images).toEqual([expect.objectContaining({ alt: "Lemon garlic pasta" })]);
   expect(queries).toEqual(["A photo of the prepared dish Easy lemon garlic pasta", "A photo of the prepared dish lemon garlic pasta"]);
 });
+
+it("does not fetch private source URLs", async () => {
+  const { fetchSourceImageUrl } = await import("@/lib/safeSourceImage");
+  for (const address of ["http://127.0.0.1/", "http://169.254.169.254/latest", "http://[::1]/", "file:///etc/passwd"]) {
+    expect(await fetchSourceImageUrl(address)).toBeNull();
+  }
+});
+
+it("reports failed sources while keeping results from another source", async () => {
+  vi.stubEnv("PEXAFY_API_KEY", "fixture-key");
+  vi.stubEnv("UNSPLASH_ACCESS_KEY", "");
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname === "api.pexafy.com") return new Response(null, { status: 429 });
+    return Response.json({ query: { pages: [] } });
+  }));
+  const result = await search("a unique fish soup");
+  expect(result.unavailable).toContain("Pexels");
+  expect(result.unavailable).not.toContain("Wikipedia");
+});

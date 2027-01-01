@@ -1,4 +1,5 @@
 import { decodeEntities } from "@/lib/htmlEntities";
+import { reserveImageSearch } from "@/lib/imageSearchQuota";
 import type { ImageCredit } from "@/types/recipe";
 
 export interface SearchImage {
@@ -24,17 +25,31 @@ function httpsUrl(value: unknown): string | undefined {
   } catch {}
 }
 
-export async function searchStock(query: string, shorter: string, title: string) {
+const stockCache = new Map<string, { expires: number; result: Promise<{ images: SearchImage[]; unavailable: string[] }> }>();
+
+export function searchStock(query: string, shorter: string, title: string) {
+  const key = JSON.stringify([query, shorter, title]);
+  const cached = stockCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.result;
+  const result = searchStockSources(query, shorter, title);
+  stockCache.set(key, { expires: Date.now() + 5 * 60_000, result });
+  if (stockCache.size > 100) stockCache.delete(stockCache.keys().next().value!);
+  result.then(value => { if (value.unavailable.length) stockCache.delete(key); }, () => stockCache.delete(key));
+  return result;
+}
+
+async function searchStockSources(query: string, shorter: string, title: string) {
   const pexafy = process.env.PEXAFY_API_KEY;
   const unsplash = process.env.UNSPLASH_ACCESS_KEY;
 
   async function searchPexafy(q: string): Promise<SearchImage[]> {
     if (!pexafy) return [];
+    if (!await reserveImageSearch()) throw new Error("Image search limit reached");
     const params = new URLSearchParams({ q: `A photo of the prepared dish ${q}`, source: "Pexels", orientation: "landscape", per_page: "9" });
     const res = await fetch(`https://api.pexafy.com/api/v1/search/photos?${params}`, {
       headers: { "x-api-key": pexafy }, signal: deadline(),
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error("Image provider unavailable");
     const { data } = await res.json();
     if (!Array.isArray(data)) return [];
     return data.flatMap(photo => {
@@ -51,11 +66,12 @@ export async function searchStock(query: string, shorter: string, title: string)
 
   async function searchUnsplash(q: string): Promise<SearchImage[]> {
     if (!unsplash) return [];
+    if (!await reserveImageSearch()) throw new Error("Image search limit reached");
     const params = new URLSearchParams({ query: q, per_page: "9", orientation: "landscape", content_filter: "high" });
     const res = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
       headers: { Authorization: `Client-ID ${unsplash}` }, signal: deadline(),
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error("Image provider unavailable");
     const { results } = await res.json();
     if (!Array.isArray(results)) return [];
     return results.flatMap(photo => {
@@ -71,21 +87,27 @@ export async function searchStock(query: string, shorter: string, title: string)
   }
 
   async function searchWithFallback(search: (q: string) => Promise<SearchImage[]>) {
+    const results = await search(query);
+    if (results.length >= 3 || !shorter || normalize(query) === normalize(shorter)) return { images: results, partial: false };
     try {
-      const results = await search(query);
-      if (results.length >= 3 || !shorter || normalize(query) === normalize(shorter)) return results;
-      const fallback = await search(shorter).catch(() => []);
-      return [...results, ...fallback];
+      const fallback = await search(shorter);
+      return { images: [...results, ...fallback], partial: false };
     } catch {
-      return [];
+      return { images: results, partial: true };
     }
   }
 
-  const [pexels, unsplashImages] = await Promise.all([searchWithFallback(searchPexafy), searchWithFallback(searchUnsplash)]);
+  const [pexels, unsplashImages] = await Promise.allSettled([searchWithFallback(searchPexafy), searchWithFallback(searchUnsplash)]);
+  const unavailable = [
+    pexels.status === "rejected" || pexels.value.partial ? "Pexels" : null,
+    unsplashImages.status === "rejected" || unsplashImages.value.partial ? "Unsplash" : null,
+  ].filter((name): name is string => name !== null);
+  const results = [pexels, unsplashImages].flatMap(result => result.status === "fulfilled" ? result.value.images : []);
   const name = ` ${normalize(query)} `;
   const score = (image: SearchImage) => Number(` ${normalize(image.alt)} `.includes(name));
-  return [...new Map([...pexels, ...unsplashImages].map(image => [image.url, image])).values()]
+  const images = [...new Map(results.map(image => [image.url, image])).values()]
     .sort((a, b) => score(b) - score(a)).slice(0, 18);
+  return { images, unavailable };
 }
 
 interface WikiPage {
@@ -103,16 +125,17 @@ export async function searchWikipedia(query: string): Promise<SearchImage | null
   });
   async function wikipedia(parameters: URLSearchParams) {
     const response = await fetch(`https://en.wikipedia.org/w/api.php?${parameters}`, { headers: wikiHeaders, signal: deadline() });
-    return response.ok ? (await response.json()).query : undefined;
+    if (!response.ok) throw new Error("Wikipedia unavailable");
+    return (await response.json()).query;
   }
   const exactParams = new URLSearchParams(params);
   for (const key of ["generator", "gsrsearch", "gsrlimit", "gsrnamespace"]) exactParams.delete(key);
   exactParams.set("titles", query.includes("|") ? query.replaceAll("|", " ") : `${query}|${query} (food)`);
   exactParams.set("redirects", "1");
-  const [exact, search] = await Promise.all([
-    wikipedia(exactParams).catch(() => undefined),
-    wikipedia(params).catch(() => undefined),
-  ]);
+  const [exactResult, searchResult] = await Promise.allSettled([wikipedia(exactParams), wikipedia(params)]);
+  if (exactResult.status === "rejected" && searchResult.status === "rejected") throw new Error("Wikipedia unavailable");
+  const exact = exactResult.status === "fulfilled" ? exactResult.value : undefined;
+  const search = searchResult.status === "fulfilled" ? searchResult.value : undefined;
   const redirect = (exact?.redirects as { from: string; to: string }[] | undefined)
     ?.find(link => normalize(link.from) === normalize(query))?.to;
   const pages: WikiPage[] = [...(exact?.pages ?? []), ...(search?.pages ?? [])];
@@ -133,7 +156,7 @@ export async function searchWikipedia(query: string): Promise<SearchImage | null
     format: "json", formatversion: "2",
   });
   const info = await fetch(`https://commons.wikimedia.org/w/api.php?${infoParams}`, { headers: wikiHeaders, signal: deadline() });
-  if (!info.ok) return null;
+  if (!info.ok) throw new Error("Wikipedia unavailable");
   const file = (await info.json()).query?.pages?.[0]?.imageinfo?.[0];
   const artist = file?.extmetadata?.Artist?.value;
   const license = file?.extmetadata?.LicenseShortName?.value;

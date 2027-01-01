@@ -6,6 +6,7 @@ import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
 import { makeRecipePhoto } from "@/lib/recipePhoto";
+import { deduplicatePhotos } from "@/lib/deduplicatePhotos";
 import type { ImageCredit, Recipe } from "@/types/recipe";
 
 interface ImageOption {
@@ -31,12 +32,14 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
   const [searchImages, setSearchImages] = useState<ImageOption[]>([]);
   const [sourceImage, setSourceImage] = useState<ImageOption | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState<string[]>([]);
   const [fetchError, setFetchError] = useState("");
   const [selected, setSelected] = useState<ImageOption | null>(null);
   const [saving, setSaving] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchSequence = useRef(0);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [devicePhoto, setDevicePhoto] = useState<ImageOption | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -84,7 +87,9 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
 
   function fetchImages(customQuery?: string) {
     const isSearch = !!customQuery;
+    const sequence = ++searchSequence.current;
     setFetchError("");
+    setUnavailable([]);
     if (isSearch) setSearching(true); else setLoading(true);
     fetch("/api/recipes/search-images", {
       method: "POST",
@@ -101,8 +106,11 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
         if (!r.ok) throw new Error("Image search failed");
         return r.json();
       })
-      .then(data => {
-        setSearchImages(data.images ?? []);
+      .then(async data => {
+        const images = await deduplicatePhotos<ImageOption>(data.images ?? []);
+        if (sequence !== searchSequence.current) return;
+        setSearchImages(images);
+        setUnavailable(data.unavailable ?? []);
         if (!isSearch && data.sourceImageUrl) {
           setSourceImage({
             url: data.sourceImageUrl,
@@ -112,12 +120,20 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
           });
         }
         if (data.usedQuery) setSearchInput(data.usedQuery);
-        if (isSearch) setSearching(false); else setLoading(false);
+        setSearching(false);
+        setLoading(false);
       })
-      .catch(() => { setFetchError("Could not load images."); setLoading(false); setSearching(false); });
+      .catch(() => {
+        if (sequence !== searchSequence.current) return;
+        setFetchError("Could not load images."); setLoading(false); setSearching(false);
+      });
   }
 
-  useEffect(() => { fetchImages(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const sequence = searchSequence;
+    fetchImages();
+    return () => { sequence.current++; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Current image always shown first
   const currentOption: ImageOption | null = (currentSrc ?? recipe.heroImageUrl)
@@ -269,7 +285,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && searchInput.trim()) fetchImages(searchInput.trim()); }}
-              placeholder="Search Unsplash…"
+              placeholder="Search photos…"
               className="w-full pl-8 pr-10 py-2 bg-parchment-200 border border-parchment-300 rounded-xl text-sm text-ink-800 placeholder:text-ink-300 focus:outline-none focus:border-saffron-400 focus:ring-1 focus:ring-saffron-400/30"
             />
             <button
@@ -289,10 +305,10 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
                 <div key={i} className="aspect-[4/3] bg-parchment-200 rounded-xl animate-pulse" />
               ))}
             </div>
-          ) : fetchError ? (
-            <p className="text-sm text-ink-400 text-center py-16">{fetchError}</p>
           ) : (
             <>
+              {fetchError && <p className="text-sm text-ink-500 mb-3">{fetchError}</p>}
+              {unavailable.length > 0 && <p className="text-sm text-ink-500 mb-3">Some photo sources are unavailable right now. Try again later.</p>}
               <div className="grid grid-cols-3 gap-2">
                 {allImages.map(img => {
                   const isSelected = selected?.url === img.url;
