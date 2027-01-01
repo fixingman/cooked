@@ -1,82 +1,10 @@
-import { withClaude, type Claude } from "@/lib/claude/server";
-import { buildRecipeFromSchema } from "@/lib/parseJsonLd";
-import { logUsage } from "@/lib/aiUsage";
-import { estimateNutrition, classifyRecipe } from "@/lib/recipeEnrichment";
+import { withClaude } from "@/lib/claude/server";
+import { classifyRecipe } from "@/lib/recipeEnrichment";
+import { extractFromPhoto } from "@/lib/recipeImport";
 
 export const maxDuration = 30;
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-
-async function extractFromPhoto(
-  imageBase64: string,
-  mimeType: string,
-  id: string,
-  claude: Claude,
-) {
-  const prompt = `Extract the recipe from this image and return ONLY a valid JSON object with these exact fields (use null for missing values):
-
-{
-  "name": "recipe title",
-  "description": "1-2 sentence description",
-  "author": null,
-  "prepTime": "ISO 8601 duration e.g. PT15M",
-  "cookTime": "ISO 8601 duration e.g. PT30M",
-  "totalTime": "ISO 8601 duration",
-  "recipeYield": "number of servings as integer",
-  "recipeIngredient": ["ingredient string with quantity and unit", ...],
-  "recipeInstructions": ["step 1 text", "step 2 text", ...],
-  "recipeCuisine": "cuisine type",
-  "recipeCategory": "meal type e.g. Dinner, Breakfast, Dessert",
-  "image": null,
-  "suitableForDiet": []
-}
-
-If the recipe is not in English, translate all text fields to English.
-
-Return ONLY the JSON object, no explanation, no markdown fences.`;
-
-  const res = await claude.ask({
-    model: "claude-sonnet-5-5",
-    thinking: { type: "between_tools" }, // off; this model refuses "disabled"
-    output_config: { effort: "low" },
-    max_tokens: 3000,
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
-              data: imageBase64,
-            },
-          },
-          { type: "text", text: prompt },
-        ],
-      },
-    ],
-  }, AbortSignal.timeout(45_000));
-
-  if (!res.ok) return null;
-
-  const data = await res.json();
-  logUsage("photo", data);
-  const text = data?.content?.[0]?.text as string | undefined;
-  if (!text) return null;
-
-  try {
-    const schema = JSON.parse(text.trim());
-    return buildRecipeFromSchema(schema, "", id);
-  } catch {
-    const jsonMatch = text.match(/\{[\s\S]+\}/);
-    if (!jsonMatch) return null;
-    try {
-      const schema = JSON.parse(jsonMatch[0]);
-      return buildRecipeFromSchema(schema, "", id);
-    } catch { return null; }
-  }
-}
 
 export const POST = withClaude(async (req, claude) => {
   let imageBase64: string;
@@ -96,51 +24,37 @@ export const POST = withClaude(async (req, claude) => {
 
   const id = crypto.randomUUID();
 
-  let recipe;
+  let read;
   try {
-    recipe = await extractFromPhoto(imageBase64, mimeType, id, claude);
+    read = await extractFromPhoto(imageBase64, mimeType, id, claude);
   } catch {
     return Response.json({ error: "AI extraction timed out. Try again." }, { status: 504 });
   }
 
-  if (!recipe) {
+  if (!read) {
     return Response.json(
-      { error: "Could not extract a recipe from this image. Try a clearer photo of the recipe page." },
+      { error: "Could not find a recipe in this picture. It needs at least a list of ingredients that can be read." },
       { status: 422 }
     );
   }
 
-  const recipeWithSource = { ...recipe, sourceType: "image" as const };
-  const needsNutrition = !recipeWithSource.calories && !recipeWithSource.protein;
-
-  // Thermomix steps are generated once, by the client after save (as for link imports).
-  const [nutrition, classification] = await Promise.all([
-    needsNutrition
-      ? estimateNutrition(recipeWithSource as Parameters<typeof estimateNutrition>[0], claude)
-      : Promise.resolve({}),
-    classifyRecipe(recipeWithSource as Parameters<typeof classifyRecipe>[0], claude),
-  ]);
-
-  const nutritionAdded = Object.keys(nutrition).length > 0;
-
-  const mergedTags = Array.from(new Set([...recipeWithSource.tags, ...classification.typeTags]));
-  const mergedDietary = Array.from(new Set([...recipeWithSource.dietaryTags, ...classification.dietaryTags]));
-  const mergedMealTimes = Array.from(new Set([...recipeWithSource.mealTimes, ...(classification.mealTimes ?? [])]));
-
-  const enriched = {
-    ...recipeWithSource,
-    ...nutrition,
-    tags: mergedTags,
-    dietaryTags: mergedDietary,
-    mealTimes: mergedMealTimes,
-    imageSource: "photo-import" as const,
-    imageQuality: "ok" as const,
-    ...(classification.chefNotes ? { chefNotes: classification.chefNotes } : {}),
-  };
+  // Nutrition and Thermomix steps are added by the client after save (as for link imports).
+  const { recipe } = read;
+  const tags = read.tags ?? await classifyRecipe(recipe, claude);
+  const both = <T,>(a: T[], b: T[]) => Array.from(new Set([...a, ...b]));
 
   return Response.json({
-    recipe: enriched,
+    recipe: {
+      ...recipe,
+      sourceType: "image" as const,
+      tags: both(recipe.tags, tags.typeTags),
+      dietaryTags: both(recipe.dietaryTags, tags.dietaryTags),
+      mealTimes: tags.mealTimes.length ? tags.mealTimes : recipe.mealTimes,
+      cuisine: recipe.cuisine === "any" && tags.cuisine ? tags.cuisine : recipe.cuisine,
+      imageSource: "photo-import" as const,
+      imageQuality: "ok" as const,
+    },
     heroImageBase64: `data:${mimeType};base64,${imageBase64}`,
-    enrichments: { nutrition: nutritionAdded, thermomix: false, thermomixSuitable: classification.thermomixSuitable },
+    enrichments: { nutritionSource: "none", thermomix: false, thermomixSuitable: tags.thermomixSuitable },
   });
 });

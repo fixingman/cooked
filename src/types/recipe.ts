@@ -87,6 +87,7 @@ export interface Recipe {
   totalTimeMinutes: number;
   timesEstimated?: boolean;
   servings: number;
+  servingsEstimated?: boolean; // the source gave only an amount, or nothing
   calories?: number;
   protein?: number;
   fat?: number;
@@ -106,6 +107,7 @@ export interface Recipe {
   isFeatured?: boolean;
   ingredients: Ingredient[];
   steps: CookingStep[];
+  methodSuggested?: boolean;   // the steps were written by Cooked: the source had none
   relatedRecipeIds?: string[];
   thermomixAvailable?: boolean;
   sourceType?: RecipeSource;

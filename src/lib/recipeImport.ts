@@ -20,31 +20,28 @@ export interface Extracted {
   tags: RecipeTags | null;
 }
 
-export async function extractWithClaude(
-  pageText: string,
-  sourceUrl: string,
-  id: string,
-  claude: Claude,
-  sourceHint?: string,
-): Promise<Extracted | null> {
-  const prompt = `Extract a recipe from the text below and return ONLY a valid JSON object with these exact fields (use null for missing values).
+const recipePrompt = (from: "text below" | "picture", sourceHint?: string) => `Extract a recipe from the ${from} and return ONLY a valid JSON object with these exact fields (use null for missing values).
 
-The input may be a full recipe page, a structured recipe, or informal cooking notes (e.g. a bullet list of steps). In all cases:
+It may be a full recipe page, a structured recipe, or informal cooking notes (e.g. a bullet list of steps). In all cases:
 - Infer a concise recipe title if none is explicitly given
 - Extract all ingredients, including ones mentioned only within the instructions (e.g. "add 2 onions" → ingredient: "2 onions")
-- Use metric units throughout: g for solids, ml for liquids, L for large volumes. Convert any imperial measures (cups → ml, oz → g, lb → g, tsp → ml, tbsp → ml). Keep "tsp" and "tbsp" as-is for small amounts under 15ml.
-- Write clean step-by-step instructions
-- Translate everything to English if the text is in another language${sourceHint ? `\n- ${sourceHint}` : ""}
+- Use metric units throughout: g for solids, ml for liquids, L for large volumes, cm for lengths, °C. Convert any imperial measures (cups → ml, oz → g, lb → g, tsp → ml, tbsp → ml), also inside brackets. Keep "tsp" and "tbsp" as-is for small amounts under 15ml.
+- End an ingredient that may be left out with "(optional)"
+- Write clean step-by-step instructions, without references to other pages. Never make up a method: if there are no instructions, recipeInstructions is []
+- If there are several separate recipes, extract only the first. Parts of one dish (sauce, batter, filling) belong together
+- If there is no recipe at all, return {}
+- Translate everything to English if it is in another language${sourceHint ? `\n- ${sourceHint}` : ""}
 
 {
   "name": "recipe title",
-  "description": "1-2 sentence description",
+  "description": "1-2 natural sentences: what the dish is, how it tastes and why you'd make it. No page references, no safety remarks, nothing about how the recipe was written",
   "author": "author name or site name",
-  "prepTime": "ISO 8601 duration e.g. PT15M — if the text gives no times at all, your realistic estimate",
+  "prepTime": "ISO 8601 duration e.g. PT15M — if no times are given at all, your realistic estimate",
   "cookTime": "ISO 8601 duration e.g. PT30M — same",
   "totalTime": "ISO 8601 duration",
-  "timesStated": true if the text gives a prep, cook or total time; false if you estimated them,
-  "recipeYield": "number of servings as integer",
+  "timesStated": true if a prep, cook or total time is given; false if you estimated them,
+  "recipeYield": "number of portions as integer — if only an amount is given (e.g. makes 350 ml), or nothing, your realistic estimate for this dish",
+  "servingsStated": true if a number of portions is given; false if you estimated it,
   "recipeIngredient": ["ingredient string with quantity and unit", ...],
   "recipeInstructions": ["step 1 text", "step 2 text", ...],
   "cuisine": "cuisine as one lowercase word or short phrase e.g. italian, middle eastern — infer it from the dish and ingredients; any only if impossible to tell",
@@ -52,46 +49,70 @@ The input may be a full recipe page, a structured recipe, or informal cooking no
   "image": "image URL if found",
   "dietaryTags": ["vegetarian"|"vegan"|"gluten-free"|"dairy-free"|"pescatarian" — only if clearly true of all ingredients],
   "mealTimes": ["breakfast"|"lunch"|"dinner"|"snack"|"dessert" — at least one; a light dish is lunch, a hearty main is dinner],
-  "typeTags": ["soup"|"pasta"|"bake"|"salad"|"freezable" — only tags that clearly apply, freezable only if the text says it freezes well, can be empty array],
+  "typeTags": ["soup"|"pasta"|"bake"|"salad"|"freezable" — only tags that clearly apply, freezable only if it says so, can be empty array],
   "thermomixSuitable": true if a step mixes, blends, chops, cooks, steams or kneads; false for pure assembly or a salad,
-  "chefNotes": "any chef tips, notes, variations or serving suggestions — concise prose, or null"
+  "chefNotes": "every tip it gives beside the steps: making ahead, storing, reheating, variations, serving, warnings, and the amount it makes if that isn't a number of portions. Concise prose in metric units, only what it says itself, or null"
 }
 
-Return ONLY the JSON object, no explanation, no markdown fences.
+Return ONLY the JSON object, no explanation, no markdown fences.`;
 
-Text:
-${pageText.slice(0, 40_000)}`;
-
-  const res = await claude.ask({
-    model: "claude-haiku-5-5",
-    thinking: { type: "disabled" },
-    output_config: { effort: "low" },
-    max_tokens: 2048,
-    messages: [{ role: "user", content: prompt }],
-  }, AbortSignal.timeout(20_000));
-
-  if (!res.ok) return null;
-
-  const data = await res.json();
-  logUsage("extract", data);
-  const text = data?.content?.[0]?.text as string | undefined;
-  if (!text) return null;
-
-  // A model that finds no recipe on the page (JS-rendered content, wrong page) can still return a
-  // titled-but-empty object. That is a failed extraction — never hand the user a blank recipe
-  // (seen live: tasteline.com → "Classic Swedish Pancakes", 0 ingredients, 0 steps).
-  const raw = text.match(/\{[\s\S]+\}/)?.[0];
+/** The recipe in Claude's answer. Null when there is none: an empty recipe is never handed to the cook. */
+function readAnswer(data: { content?: { text?: string }[] }, sourceUrl: string, id: string): Extracted | null {
+  const raw = data?.content?.find((block) => typeof block.text === "string")?.text?.match(/\{[\s\S]+\}/)?.[0];
   if (!raw) return null;
   try {
     const schema = JSON.parse(raw);
     const recipe: Recipe = buildRecipeFromSchema({ ...schema, recipeCuisine: schema.cuisine }, sourceUrl, id);
+    // A model that finds no recipe (JS-rendered page, wrong page) can still return a titled-but-empty object
+    // (seen live: tasteline.com → "Classic Swedish Pancakes", 0 ingredients, 0 steps).
     if (!recipe.ingredients.length && !recipe.steps.length) return null;
     const tags = readTags(schema);
     if (schema.timesStated === false && recipe.prepTimeMinutes + recipe.cookTimeMinutes > 0) recipe.timesEstimated = true;
+    if (schema.servingsStated === false && recipe.servings > 0) recipe.servingsEstimated = true;
     return { recipe, tags: tags.mealTimes.length ? tags : null };
   } catch {
     return null;
   }
+}
+
+export async function extractWithClaude(
+  pageText: string,
+  sourceUrl: string,
+  id: string,
+  claude: Claude,
+  sourceHint?: string,
+): Promise<Extracted | null> {
+  const res = await claude.ask({
+    model: "claude-haiku-5-5",
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
+    max_tokens: 3000,
+    messages: [{ role: "user", content: `${recipePrompt("text below", sourceHint)}\n\nText:\n${pageText.slice(0, 40_000)}` }],
+  }, AbortSignal.timeout(20_000));
+  if (!res.ok) return null;
+  const data = await res.json();
+  logUsage("extract", data);
+  return readAnswer(data, sourceUrl, id);
+}
+
+export async function extractFromPhoto(imageBase64: string, mimeType: string, id: string, claude: Claude): Promise<Extracted | null> {
+  const res = await claude.ask({
+    model: "claude-sonnet-5-5",
+    thinking: { type: "between_tools" }, // off; this model refuses "disabled"
+    output_config: { effort: "low" },
+    max_tokens: 3000,
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image", source: { type: "base64", media_type: mimeType, data: imageBase64 } },
+        { type: "text", text: recipePrompt("picture") },
+      ],
+    }],
+  }, AbortSignal.timeout(26_000));
+  if (!res.ok) return null;
+  const data = await res.json();
+  logUsage("photo", data);
+  return readAnswer(data, "", id);
 }
 
 async function downloadPhoto(url: string | null): Promise<string | null> {

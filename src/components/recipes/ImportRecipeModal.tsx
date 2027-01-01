@@ -5,6 +5,7 @@ import { recipeHref } from "@/lib/recipeLinks";
 import { diffEditedFields, freshFromDraft, mergeEditedFields, planRefresh } from "@/lib/recipeRefresh";
 import { offerUndo } from "@/lib/pendingUndo";
 import { snapshotFields } from "@/lib/nutritionAdjust";
+import { SuggestMethod } from "@/components/recipes/SuggestMethod";
 import { PARSER_VERSION } from "@/lib/parserVersion";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -177,9 +178,10 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
       });
       const data = await res.json();
       if (!res.ok || !data.recipe) {
-        if (orText) return offerText();
+        const claudeRefused = res.status === 402; // it would refuse the page's text just the same
+        if (orText && !claudeRefused) return offerText();
         setError(data.error ?? "Could not extract a recipe from this page.");
-        setErrorNeedsText(true);
+        setErrorNeedsText(!claudeRefused);
         setStage("error");
         return;
       }
@@ -740,7 +742,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                   <span className="text-parchment-300">·</span>
                   <span className="flex items-center gap-1">
                     <Users size={12} className="text-ink-400" />
-                    {draft.servings} serving{draft.servings !== 1 ? "s" : ""}
+                    {draft.servingsEstimated ? "~" : ""}{draft.servings} serving{draft.servings !== 1 ? "s" : ""}
                   </span>
                   <span className="text-parchment-300">·</span>
                   <span>{draft.ingredients.length} ingredients · {draft.steps.length} steps</span>
@@ -804,6 +806,22 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     </div>
                   );
                 })()}
+
+                {!isEditMode && !duplicateOf && (draft.steps.length === 0 || draft.methodSuggested) && (
+                  <div>
+                    <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-2">Method</p>
+                    {draft.steps.length === 0
+                      ? <SuggestMethod recipe={draft} onSuggested={(patch) => setDraft((d) => d && { ...d, ...patch })} />
+                      : (
+                        <div className="rounded-xl bg-parchment-200 p-4 text-sm text-ink-700">
+                          <p className="text-ink-600">Suggested by Cooked, not from the original recipe.</p>
+                          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                            {draft.steps.map((step) => <li key={step.id}>{step.instruction}</li>)}
+                          </ol>
+                        </div>
+                      )}
+                  </div>
+                )}
 
                 {/* Title */}
                 <div>

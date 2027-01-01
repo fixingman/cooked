@@ -50,6 +50,7 @@ export async function aiFetch(url: string, init: RequestInit, { background = fal
     if (!ticket) refusedWithoutLink = problem;
     else if (loadLink().ticket === ticket) saveLink({ ticket, active: false });
   }
-  if (problem?.code && !background) window.dispatchEvent(new CustomEvent(PROBLEM_EVENT, { detail: problem }));
+  const fixable = problem?.code === "claude_link" || problem?.code === "claude_billing" || problem?.code === "claude_limit";
+  if (fixable && !background) window.dispatchEvent(new CustomEvent(PROBLEM_EVENT, { detail: problem }));
   return res;
 }

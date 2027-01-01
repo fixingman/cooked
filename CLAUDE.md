@@ -63,6 +63,7 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 **Committing and pushing are human-gated.** Run the checklist and prepare the commit, but wait for the user to say so before `git commit` or `git push`. Exception: if the user explicitly says "commit and push" or equivalent, proceed.
 
 **Version history:**
+- `0.55.0` feat: better photo imports. (1) `recipePrompt` in `lib/recipeImport` serves text and photos; the photo prompt had never asked for tips, so the book's were lost, and `classifyRecipe` wrote `chefNotes` without seeing the page. `extractFromPhoto` returns `{ recipe, tags }` like `extractWithClaude`; nutrition is estimated after saving, so a photo is one AI request (was three). `servingsEstimated` shows as "~8" (a page saying "makes 1½ cups" became 1 serving with the whole batch's kcal). "(optional)" marks the ingredient (`PARSER_VERSION` 4). (2) No method in the source: `steps` stay empty and `SuggestMethod` (review and recipe page) asks `/api/recipes/suggest-method` when tapped; `methodSuggested` travels with shares and is cleared when `planRefresh` brings the real steps. (3) `linkedClaude` names every refusal: an organization over its own spend limit gets a plain 400 without a code, which looked like an unreadable photo; `claude_busy` and `claude_failed` are new and don't open `ClaudeNotice`. The log has Anthropic's message. In the import form a 402 means Claude refused, any other `code` comes from the site. (4) Pasted text no longer needs the word "ingredients".
 - `0.54.5` fix: Sonnet 5.6 (0.54.3, never on `main`) always thinks and answers 400 to `thinking: disabled`, so photo import, new recipes and Thermomix steps failed. They use Sonnet 5.5 with `thinking: between_tools`, its way to turn thinking off, `effort: low` and `max_tokens` 3000 (the same text is about 30% more tokens than on 4.6). `claudeModels.test.ts` checks the pair in every `claude.ask`. Not yet tried with a real request.
 - `0.54.4` feat: Extension 0.3.1 opens YouTube watch-page descriptions and available captions in the Cooked import form. Verified in Dia on the chocolate cake video. Smoke covers delayed caption loading and description-only fallback.
 - `0.54.3` fix: Shopping shows low-stock labels within grocery categories. Haiku 5.5 handles saved recipe matching, concepts, standalone translation and pantry categorization. Sonnet 5.6 handles full recipe generation, photo imports and Thermomix adaptation.
@@ -72,7 +73,6 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 - `0.53.1` fix: photos slow on opening, nutrition boxes. `HomeHighlight` waited for five 1200 px photos and its picks change daily, so it often started with none on the device; other photos were only fetched when scrolled near. `usePhotoLibrary` (was `usePhotoCleanup`) now fetches the missing 750 px photos with `keepPhotos`, one at a time, 4 s after opening, each once per device, not where the browser reports mobile data. `useDropboxImage(path, 1200)` starts with the 750 copy if only that is kept and swaps in the sharper one; the highlight passes `upgrade: false`, because a new photo rebuilds its textures. `next-image` is `CacheFirst` (was downloading every photo again each time it was shown). `NutritionPanel`: the warning sign sits in the corner, the details are three across on phones, "kcal" is the label.
 - `0.53.0` feat: F-21 capture from the cook's own browser. `extensions/cooked-capture` (unpacked Chrome extension, app icon in four sizes) opens `/#capture?url=&text=` on the live site; `CaptureHandler` on Home takes the fragment out of the address and opens the import form with `reviewSharedText`, so nothing is sent until the cook submits. Older bookmarklet links (`#bm?`) still import at once. `/share` uses `lib/sharedImport`: selected text goes the same way, a bare link still imports by itself. The extension needs a Cooked build with `#capture`; on an older one the home page just opens. `smoke-flows` runs the extension's real `capture.js` with a pretend `chrome`. Also: `useDropboxImage` falls back to the card-size copy on the device when the full-size photo can't load (offline, recipe never opened).
 - `0.52.1` style: the desktop PWA opts into Window Controls Overlay. The root layout paints the app background behind native controls and limits dragging to the browser-reported title bar rectangle. Cooking controls and side sheets clear that rectangle.
-- `0.52.0` feat: Shopping groups pantry items marked low by normalized ingredient name, with three rows initially and a disclosure for the rest. The photo picker saves a bounded JPEG with the recipe. Shared snapshots can carry a JPEG copy of the displayed photo, and the guest Method section builds the standard and Thermomix timelines locally from the snapshot.
 
 Older releases: **`VERSION_HISTORY.md`** (not loaded automatically; search it).
 
@@ -214,9 +214,9 @@ Some sites (e.g. coop.se) output protocol-relative URLs in JSON-LD. These fail N
 
 ```
 1. Receive { imageBase64, mimeType }
-2. Send image to Claude vision (claude-sonnet-5-5) with same JSON schema prompt
-3. buildRecipeFromSchema() normalises output; sets imageSource: "photo-import", imageQuality: "ok"
-4. Same finalise() parallel enrichment as URL import (no image resolution needed)
+2. extractFromPhoto (lib/recipeImport): Claude vision (claude-sonnet-5-5) with the same recipePrompt as text
+3. Tags, cuisine, times and the page's tips (chefNotes) come in that answer; classifyRecipe only if tags are missing
+4. Nutrition and Thermomix steps are added after save. No steps in the picture → steps: [], SuggestMethod offers one
 ```
 
 ### Thermomix step generation — `generateThermomixSteps(steps, apiKey)`

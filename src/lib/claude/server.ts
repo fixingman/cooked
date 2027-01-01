@@ -22,7 +22,9 @@ const PROBLEMS = {
   link: { code: "claude_link", error: "Link your Claude account in Settings to use the AI." },
   ended: { code: "claude_link", error: "Your Claude account is no longer linked. Link it again in Settings." },
   billing: { code: "claude_billing", error: "Your Claude account can't pay for this yet. Add credit in the Claude Console." },
-  limit: { code: "claude_limit", error: "Claude refused to bill this. Your monthly limit for Cooked or your Claude credit may be used up." },
+  limit: { code: "claude_limit", error: "Your monthly Claude limit or credit is used up. Raise the limit in the Claude Console, or wait until next month." },
+  busy: { code: "claude_busy", error: "Claude is busy right now. Try again in a minute." },
+  failed: { code: "claude_failed", error: "Claude couldn't answer, so nothing was read. It isn't your recipe; try again later." },
 } satisfies Record<string, ClaudeProblem>;
 
 export const linkingReady = () =>
@@ -119,22 +121,27 @@ function linkedClaude(ticket: Ticket): Claude {
         body: JSON.stringify({ ...body, billing_policy: { type: "billing_policy", bill_to: "user_profile" } }),
         signal,
       });
-      const refusal = async (res: Response): Promise<string | undefined> =>
-        (await res.clone().json().catch(() => null))?.error?.details?.error_code;
+      const refusal = async (res: Response): Promise<{ message?: string; details?: { error_code?: string } } | undefined> =>
+        (await res.clone().json().catch(() => null))?.error;
 
       let res = await send();
-      if (res.status === 403 && Date.now() - ticket.at < NEW_LINK_MS && (await refusal(res)) === "user_profile_billing_not_authorized") {
+      if (res.status === 403 && Date.now() - ticket.at < NEW_LINK_MS && (await refusal(res))?.details?.error_code === "user_profile_billing_not_authorized") {
         await new Promise((r) => setTimeout(r, 5_000)); // a new link takes up to 10 s to work
         res = await send();
       }
+      if (res.ok) return res;
       if (res.status === 401) access = undefined;
-      if (res.status === 402) claude.problem ??= PROBLEMS.limit;
-      if (res.status === 403) {
-        const code = await refusal(res);
-        if (code === "user_profile_billing_not_authorized") claude.problem ??= PROBLEMS.ended;
-        if (code === "user_profile_not_billable") claude.problem ??= PROBLEMS.billing;
-      }
-      if (!res.ok) console.error(`[ai] linked call refused: ${res.status} ${(await refusal(res)) ?? ""} ${res.headers.get("request-id") ?? ""}`);
+      const error = await refusal(res);
+      const code = error?.details?.error_code;
+      // The organization's own spend limit comes back as a plain 400 without a code (seen live, Dec 2026).
+      const overLimit = res.status === 400 && /usage limit|spend limit|credit balance/i.test(error?.message ?? "");
+      claude.problem ??=
+        res.status === 402 || overLimit ? PROBLEMS.limit
+        : code === "user_profile_billing_not_authorized" ? PROBLEMS.ended
+        : code === "user_profile_not_billable" ? PROBLEMS.billing
+        : res.status === 401 || res.status === 429 || res.status >= 500 ? PROBLEMS.busy
+        : PROBLEMS.failed;
+      console.error(`[ai] linked call refused: ${res.status} ${code ?? ""} ${res.headers.get("request-id") ?? ""} ${error?.message?.slice(0, 300) ?? ""}`);
       return res;
     },
   };

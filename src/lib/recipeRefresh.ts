@@ -11,6 +11,7 @@ export interface FreshRecipeData {
   ingredients: Ingredient[];
   steps: CookingStep[];
   servings: number;
+  servingsEstimated?: boolean;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   totalTimeMinutes: number;
@@ -129,6 +130,7 @@ export function freshFromDraft(draft: Recipe, translationFailed = false): FreshR
     ingredients: draft.ingredients,
     steps: draft.steps,
     servings: draft.servings,
+    servingsEstimated: draft.servingsEstimated,
     prepTimeMinutes: draft.prepTimeMinutes,
     cookTimeMinutes: draft.cookTimeMinutes,
     totalTimeMinutes: draft.totalTimeMinutes,
@@ -180,6 +182,7 @@ export function planRefresh(recipe: Recipe, fresh: FreshRecipeData): RefreshOutc
       );
     }
     patch.steps = steps;
+    if (recipe.methodSuggested) patch.methodSuggested = false; // the real method replaces the suggestion
     summary.push(countChange("Steps", recipe.steps.length, fresh.steps.length));
   }
 
@@ -187,6 +190,7 @@ export function planRefresh(recipe: Recipe, fresh: FreshRecipeData): RefreshOutc
   if (edited.has("servings")) kept.push("servings (edited by you)");
   else if (!edited.has("ingredients") && fresh.servings > 0 && fresh.servings !== recipe.servings) {
     patch.servings = fresh.servings;
+    if (recipe.servingsEstimated || fresh.servingsEstimated) patch.servingsEstimated = !!fresh.servingsEstimated;
     summary.push(`Servings ${recipe.servings} → ${fresh.servings}`);
   }
 

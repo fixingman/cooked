@@ -1,6 +1,6 @@
 import { withClaude } from "@/lib/claude/server";
 import { decodeEntities } from "@/lib/htmlEntities";
-import { extractWithClaude, buildImportResponse, RECIPE_SIGNAL_WORDS } from "@/lib/recipeImport";
+import { extractWithClaude, buildImportResponse } from "@/lib/recipeImport";
 
 export const maxDuration = 30;
 
@@ -58,12 +58,6 @@ export const POST = withClaude(async (req, claude) => {
     return Response.json({ error: "Paste more text — it seems too short to contain a recipe." }, { status: 400 });
   }
 
-  const lower = text.toLowerCase();
-  const hasNonAscii = /[^\x00-\x7F]/.test(text);
-  if (!hasNonAscii && !RECIPE_SIGNAL_WORDS.some(w => lower.includes(w))) {
-    return Response.json({ error: "This text doesn't appear to contain a recipe." }, { status: 422 });
-  }
-
   const id = crypto.randomUUID();
   const sourceUrl = url ?? "";
 
@@ -95,7 +89,7 @@ export const POST = withClaude(async (req, claude) => {
     ]);
 
     if (!read) {
-      return Response.json({ error: "Could not extract a recipe from the pasted text." }, { status: 422 });
+      return Response.json({ error: "Could not find a recipe in this text. It needs at least a list of ingredients." }, { status: 422 });
     }
 
     // Use supplementary image if Claude didn't find one (text rarely contains image URLs)

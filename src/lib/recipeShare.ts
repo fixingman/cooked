@@ -7,7 +7,7 @@ export const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroImageUrl" | "sourceUrl" |
   "authorName" | "servings" | "prepTimeMinutes" | "cookTimeMinutes" | "timesEstimated" | "difficulty" |
-  "cuisine" | "ingredients" | "steps" | "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" |
+  "cuisine" | "ingredients" | "steps" | "methodSuggested" | "servingsEstimated" | "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" |
   "sodium" | "saturatedFat" | "cholesterol" | "transFat">;
 
 /** `timings`: the cooking times already worked out, so whoever saves it doesn't pay for the AI call again. */
@@ -80,6 +80,8 @@ export function recipeForSharing(value: unknown): SharedRecipe | null {
     difficulty: recipe.difficulty === "easy" || recipe.difficulty === "hard" ? recipe.difficulty : "medium",
     prepTimeMinutes: number(recipe.prepTimeMinutes) ?? 0, cookTimeMinutes: number(recipe.cookTimeMinutes) ?? 0,
     timesEstimated: recipe.timesEstimated === true,
+    servingsEstimated: recipe.servingsEstimated === true || undefined,
+    methodSuggested: recipe.methodSuggested === true || undefined,
     calories: number(recipe.calories), protein: number(recipe.protein), fat: number(recipe.fat),
     carbs: number(recipe.carbs), fiber: number(recipe.fiber), sugar: number(recipe.sugar),
     sodium: number(recipe.sodium), saturatedFat: number(recipe.saturatedFat),

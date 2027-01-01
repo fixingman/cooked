@@ -232,6 +232,10 @@ export function CookingShell({ recipe: rawRecipe, thermomixMode = false, scale =
         )}
       </AnimatePresence>
 
+      {recipe.methodSuggested && stepIndex === 0 && (
+        <p className="shrink-0 px-5 pt-3 text-center text-sm text-ink-600">Method suggested by Cooked, not from the original recipe.</p>
+      )}
+
       {/* What you told yourself last time — shown before anything is added or measured */}
       {note && stepIndex === 0 && (
         <div className="shrink-0 px-5 pt-3">

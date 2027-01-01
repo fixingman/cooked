@@ -238,9 +238,13 @@ function parseIngredients(strs: string[]): Ingredient[] {
     const lead = name.match(/^\(([^)]*)\)\s+(.+)$/);
     if (lead) name = `${lead[2]} (${lead[1]})`;
 
+    const required = name.replace(/\s*\(optional\)|,\s*optional$/gi, "").trim();
+    const optional = !!required && required !== name.trim() ? { optional: true } : {};
+    if (optional.optional) name = required;
+
     // "1-1/2 cups" and other descending pairs are not ranges: keep the first number only.
     const range = quantity > 0 && quantityMax > quantity ? { quantityMax } : {};
-    return { id: `ing-${i}`, name: name.trim() || s, quantity, ...range, unit };
+    return { id: `ing-${i}`, name: name.trim() || s, quantity, ...range, unit, ...optional };
   });
 }
 

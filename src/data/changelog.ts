@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.55.0",
+    date: "2027-01-01",
+    notes: [
+      "Importing from a photo keeps the page's own tips, such as how to store or reheat the dish, and gives better descriptions, portions and times.",
+      "When a recipe has no method, Cooked can suggest one from its ingredients. It is always marked as a suggestion.",
+      "If Claude can't answer, for example because your monthly limit is used up, you now see that instead of a message about your photo.",
+      "Short notes can be pasted without the word \"ingredients\" in them.",
+    ],
+  },
+  {
     version: "0.54.5",
     date: "2027-01-01",
     notes: [

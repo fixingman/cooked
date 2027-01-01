@@ -21,6 +21,7 @@ import { StartCookingButton } from "@/components/recipe-detail/StartCookingButto
 import { NutritionPanel } from "@/components/recipe-detail/NutritionPanel";
 import { CookedStatus } from "@/components/recipe-detail/CookedStatus";
 import { ImportRecipeModal } from "@/components/recipes/ImportRecipeModal";
+import { SuggestMethod } from "@/components/recipes/SuggestMethod";
 import { Badge } from "@/components/ui/Badge";
 import { Divider } from "@/components/ui/Divider";
 import { useServingsScale } from "@/hooks/useServingsScale";
@@ -310,7 +311,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
           </div>
           <div className="flex items-center gap-1.5 text-sm text-ink-600">
             <Users size={14} className="text-ink-400" />
-            <span>Serves {recipe.servings}</span>
+            <span>Serves {recipe.servingsEstimated ? "~" : ""}{recipe.servings}</span>
           </div>
           <div className="flex items-center gap-1.5 text-sm text-ink-600">
             <BarChart2 size={14} className="text-ink-400" />
@@ -461,8 +462,14 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
 
         <Divider className="mb-1" />
         {/* Method */}
-        <MethodSection
+        {isUserRecipe && recipe.steps.length === 0 ? (
+          <div className="py-5">
+            <h2 className="mb-4 font-serif text-lg font-semibold text-ink-900">Method</h2>
+            <SuggestMethod recipe={recipe} onSuggested={(patch) => changeRecipe(patch, "Method added")} />
+          </div>
+        ) : <MethodSection
           steps={recipe.steps}
+          suggested={recipe.methodSuggested}
           units={settings.units}
           pair={pair}
           faster={faster}
@@ -471,7 +478,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
           onThermomix={setTmView}
           corrected={plan.fixed}
           onCorrect={() => { if (!pair.faster) setFaster(false); setTimingOpen(true); }} // a fix may make a faster order possible: offer it, don't jump to it
-        />
+        />}
 
         {/* Thermomix enrichment pending */}
         {enriching && !recipe.thermomixAvailable && recipe.steps.length > 0 && (

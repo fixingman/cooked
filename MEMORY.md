@@ -36,7 +36,8 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 | `/api/claude/start`, `finish`, `unlink` | Route | Link the cook's Claude account (Linked billing); page `/auth/claude/callback` |
 | `/api/recipes/import` | Route | Fetch URL → JSON-LD parse → Claude fallback → returns recipe + heroImageBase64 |
 | `/api/recipes/import-text` | Route | Paste-text import — Claude extraction on user-pasted HTML/text |
-| `/api/recipes/import-photo` | Route | Photo import — Claude vision |
+| `/api/recipes/import-photo` | Route | Photo import — Claude vision, one request (`extractFromPhoto`) |
+| `/api/recipes/suggest-method` | Route | Steps for a recipe whose source had none; only when tapped (`SuggestMethod`, `methodSuggested`) |
 | `/api/recipes/enrich-thermomix` | Route | Post-save Thermomix step generation |
 | `/api/recipes/estimate-nutrition` | Route | Deferred macro estimation (Haiku) |
 | `/api/recipes/estimate-times` | Route | Deferred prep/cook time split (Haiku) |

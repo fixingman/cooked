@@ -8,6 +8,8 @@
 
 | # | What | Status |
 |---|------|--------|
+| F-27 | Several pictures for one recipe | 🔴 Next |
+| F-28 | Better image search | 🔴 Needs two free keys |
 | F-21 | Recipe capture for sites that block Cooked | 🟡 Nearly done |
 | F-15 | Offline on a real iPhone | 🟡 Needs a phone test |
 | F-24 | Stop sharing a recipe link | 🔴 |
@@ -17,6 +19,12 @@
 | F-16 | Apple home hub app | ⏸ Until the device is here |
 | F-6, F-7 | Accounts and database | ⏸ Dropbox covers it |
 | — | "Eat at 19:00" | ⏸ Not needed now |
+
+### 🔴 F-27 — Several pictures for one recipe
+Pick two or more screenshots and Cooked reads them together; "add another picture" when the method is missing. Say so when one picture holds two separate recipes (today only the first is imported).
+
+### 🔴 F-28 — Better image search
+Openverse and Pexels beside Unsplash, titles that name the dish first, shorter search words instead of "food dish", photographer credited. No AI. Keys: the user signs up and adds them in Netlify.
 
 ### 🟡 F-21 — Recipe capture for blocked sites
 Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0; since 0.54.0 it uses the link when the page has recipe data (faster, no AI to read it) and the text otherwise. Left:
@@ -171,6 +179,7 @@ Explicit rejections — recorded so we don't relitigate them. Reopen only with a
 | F-25 Link Claude: each person pays for their own AI use | 0.51.0–0.51.2 |
 | F-21 Recipe capture: Chrome extension + shared text (remaining work above) | 0.53.0 |
 | Recipe photos fetched ahead; nutrition values fit on phones | 0.53.1 |
+| Photo imports keep the page's tips; suggested method; real reason when Claude refuses | 0.55.0 |
 | Extension prefers the link; see-through desktop title bar; imports without flashes, text imports with one AI request | 0.54.0 |
 
 ## AI cost: cheaper-model trial

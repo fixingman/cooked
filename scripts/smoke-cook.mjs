@@ -329,6 +329,39 @@ async function pasteUpdate(page, base) {
   if ((await saved())[0].steps.length !== 1) return "Undo didn't bring the old steps back";
 }
 
+/** A picture or note without its method: the real reason when Claude refuses, then a suggestion, marked everywhere. */
+async function suggestedMethod(page, base) {
+  const carrots = { ...pastedSoup, id: "carrots", slug: "user-carrots", title: "Harissa carrots", sourceUrl: undefined, steps: [], prepTimeMinutes: 0, cookTimeMinutes: 0 };
+  let refuse = true;
+  let asked = 0;
+  await pretendApi(page, {
+    "/import-text": () => refuse ? [402, { code: "claude_limit", error: "Your monthly Claude limit is used up." }] : [200, { recipe: carrots, enrichments: { thermomix: false } }],
+    "/suggest-method": () => { asked++; return [200, { steps: [{ id: "a", order: 1, shortLabel: "", instruction: "Roast the carrots for 25 minutes." }, { id: "b", order: 2, shortLabel: "", instruction: "Serve on the goat cheese." }], prepTimeMinutes: 10, cookTimeMinutes: 25 }]; },
+  });
+  await page.setViewport({ width: 360, height: 740 });
+  await start(page, base, { aiEnabled: true });
+  await page.goto(`${base}/#capture?${new URLSearchParams({ url: "https://example.com/carrots", text: "Harissa carrots\n1 bunch carrots\n100 g goat cheese\n1 tbsp harissa\nSalt" })}`, { waitUntil: "load" });
+  await press(page, "Import from text");
+  await see(page, "Your monthly Claude limit is used up.");
+  refuse = false;
+  await press(page, "Try again");
+  await press(page, "Import from text");
+  await see(page, "The source had no method.");
+  if (asked) return "a method was asked for without a tap";
+  await press(page, "Save Recipe");
+  const saved = async () => (await read(page, "cooked-user-recipes")).find((r) => r.id === "carrots");
+  await page.waitForFunction(() => location.pathname === "/recipe" && /Suggest a method/.test(document.body.innerText), { timeout: 8000 });
+  await press(page, "Suggest a method");
+  await see(page, "Method suggested by Cooked");
+  await see(page, "Serve on the goat cheese.");
+  const problems = await screenProblems(page);
+  if (problems.length) return problems.join("; ");
+  const recipe = await saved();
+  if (!recipe.methodSuggested || recipe.steps.length !== 2 || recipe.cookTimeMinutes !== 25) return "the suggestion wasn't saved with its mark and times";
+  await page.goto(`${base}/recipe/cook?slug=user-carrots`, { waitUntil: "load" });
+  await see(page, "Method suggested by Cooked");
+}
+
 async function timingFix(page, base) {
   const facts = [[10, 30, []], [2, 12, [0]], [13, 0, []], [20, 0, [2]], [6, 0, [1, 3]], [2, 0, [4]]]
     .map(([on, off, needs], i) => ({ on, off, needs, label: `Job ${i + 1}`, wait: "it cooks" }));
@@ -388,5 +421,6 @@ export const COOK_CHECKS = {
   "tapping anywhere on a card opens the recipe": cardTaps,
   "timers survive a reload, finishing logs one cook": timersAndFinishing,
   "pasting text updates a saved recipe, with Undo": pasteUpdate,
+  "a recipe without a method can get a suggested one, and refusals say why": suggestedMethod,
   "a corrected timing stays, is logged and can be taken back": timingFix,
 };

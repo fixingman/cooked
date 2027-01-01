@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as finish } from "@/app/api/claude/finish/route";
 import { POST as start } from "@/app/api/claude/start/route";
 import { POST as cookPlan } from "@/app/api/recipes/cook-plan/route";
+import { POST as photo } from "@/app/api/recipes/import-photo/route";
 import { POST as substitutes } from "@/app/api/recipes/ingredient-substitutes/route";
 import { assertion, publicJwk, seal, unseal } from "@/lib/claude/identity";
 
@@ -64,6 +65,17 @@ describe("who pays for the AI", () => {
     expect((await res.json()).code).toBe(code);
     expect(asked()).toHaveLength(1);
     expect(asked()[0].headers.get("x-api-key")).toBeNull();
+  });
+
+  it.each([
+    [400, "You have reached your specified API usage limits.", "claude_limit"],
+    [400, "thinking: not supported for this model", "claude_failed"],
+    [429, "Rate limited", "claude_busy"],
+    [529, "Overloaded", "claude_busy"],
+  ])("says what was wrong instead of blaming the picture (%i %s)", async (status, message, code) => {
+    anthropic(() => Response.json({ error: { type: "x", message } }, { status }));
+    const res = await ask(photo, { imageBase64: "aGk=", mimeType: "image/png" }, link());
+    expect([res.status, (await res.json()).code]).toEqual([402, code]);
   });
 
   it("refuses a changed or foreign link instead of using the owner's key", async () => {

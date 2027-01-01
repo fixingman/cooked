@@ -10,6 +10,8 @@ import type { CookingStep } from "@/types/recipe";
 
 interface Props {
   steps: CookingStep[];
+  /** Written by Cooked, because the source had no method. */
+  suggested?: boolean;
   units: UnitSystem;
   pair: PlanPair;
   faster: boolean;
@@ -31,7 +33,7 @@ function Stat({ value, label, saved }: { value: string; label: string; saved?: b
   );
 }
 
-export function MethodSection({ steps, units, pair, faster, onFaster, thermomix, onThermomix, corrected, onCorrect }: Props) {
+export function MethodSection({ steps, suggested, units, pair, faster, onFaster, thermomix, onThermomix, corrected, onCorrect }: Props) {
   const view = faster && pair.faster ? pair.faster : pair.original;
   const blocks = useMemo(() => segments(view), [view]);
   // A picked block belongs to one version of the strip: another version starts with none.
@@ -90,6 +92,11 @@ export function MethodSection({ steps, units, pair, faster, onFaster, thermomix,
           )}
         </div>
       </div>
+
+      {steps.length === 0 && <p className="text-sm text-ink-500">This recipe has no method.</p>}
+      {suggested && steps.length > 0 && (
+        <p className="-mt-2 mb-4 text-sm text-ink-600">Method suggested by Cooked, not from the original recipe.</p>
+      )}
 
       {steps.length > 1 && (
         <div className="mb-5">

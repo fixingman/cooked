@@ -61,7 +61,7 @@ function Recipe({ recipe }: { recipe: SharedRecipe }) {
           {recipe.authorName && <span>{decodeEntities(recipe.authorName)}</span>}
           <span>Prep {recipe.timesEstimated && recipe.prepTimeMinutes > 0 ? "~" : ""}{formatMinutes(recipe.prepTimeMinutes)}</span>
           <span>Cook {recipe.timesEstimated && recipe.cookTimeMinutes > 0 ? "~" : ""}{formatMinutes(recipe.cookTimeMinutes)}</span>
-          {recipe.servings > 0 && <span>Serves {recipe.servings}</span>}
+          {recipe.servings > 0 && <span>Serves {recipe.servingsEstimated ? "~" : ""}{recipe.servings}</span>}
           <Badge label={recipe.difficulty} variant="difficulty" />
         </div>
         {recipe.description && <p className="py-5 font-serif text-ink-700 leading-relaxed">{decodeEntities(recipe.description)}</p>}
@@ -76,6 +76,7 @@ function Recipe({ recipe }: { recipe: SharedRecipe }) {
         <MethodSection
           steps={recipe.steps}
           units="metric"
+          suggested={recipe.methodSuggested}
           pair={pair}
           faster={faster}
           onFaster={setFaster}

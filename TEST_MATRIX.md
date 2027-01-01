@@ -12,7 +12,8 @@
 | URL import (JSON-LD fast path) | manual | ⚠️ | Parser unit-tested; full route manual |
 | URL import (Claude fallback, no JSON-LD) | manual | ⚠️ | |
 | Paste-text import | manual | ⚠️ | Auth-gated sites (Cookidoo, NYT) |
-| Photo import (Claude vision) | manual | ⚠️ | |
+| Photo import (Claude vision) | unit (`photoImport`) + manual | ⚠️ real answers by hand | v0.55.0 |
+| No method → suggested method, marked; Claude's refusals named | unit + browser smoke | ✅ (v0.55.0) | `photoImport.test.ts`, `claudeLink.test.ts`, `scripts/smoke-cook.mjs` |
 | YouTube import | unit (`isYouTubeUrl`, `extractVideoId`) | ✅ | Route itself manual |
 | Cook mode — step nav, timer, swipe | unit + browser | ✅ (v0.33.0) | `src/__tests__/cookMode.test.ts` + headless Chromium script (resume after reload, timer persisted with absolute end time, other-step timer strip + alert, finish clears session). Swipe + audible chime/vibration still manual. |
 | Cook mode — ingredient matching / units / groups / optional | unit + browser | ✅ (v0.33.0) | Ambiguous "oil" → no chip; imperial 454 g → 1 lb; All-ingredients sheet |

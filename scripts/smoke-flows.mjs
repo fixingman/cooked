@@ -463,7 +463,8 @@ CHECKS["the Chrome extension uses the link when the page has recipe data, its te
     const path = new URL(req.url()).pathname;
     if (!path.startsWith("/api/")) return req.continue();
     asked.push(`${path} ${req.postData() ?? ""}`);
-    const [status, body] = refuse ? [422, { error: "Blocked", code: "blocked" }] : [200, { recipe, enrichments: { nutritionSource: "json-ld", thermomix: false } }];
+    const [status, body] = refuse === "claude" ? [402, { error: "Claude limit used up", code: "claude_limit" }]
+      : refuse ? [422, { error: "Blocked", code: "blocked" }] : [200, { recipe, enrichments: { nutritionSource: "json-ld", thermomix: false } }];
     return req.respond({ status, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto(`${base}/settings`, { waitUntil: "load" });
@@ -483,6 +484,11 @@ CHECKS["the Chrome extension uses the link when the page has recipe data, its te
   await page.waitForFunction((t) => [...document.querySelectorAll("textarea")].some((e) => e.value.includes(t)) && document.body.innerText.includes("here is the text from your browser"), { timeout: 8000 }, text)
     .catch(() => { throw new Error("the page's text wasn't offered when the site refused"); });
   if (asked.some((a) => a.includes("import-text"))) return "the text was sent before the cook looked at it";
+
+  refuse = "claude";
+  await open();
+  await page.waitForFunction(() => document.body.innerText.includes("Claude limit used up"), { timeout: 8000 })
+    .catch(() => { throw new Error("the site was blamed when Claude refused"); });
 };
 
 CHECKS["desktop app: the page runs up to the top edge, behind the window buttons"] = async (page, base) => {
