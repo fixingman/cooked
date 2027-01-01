@@ -483,6 +483,7 @@ export async function suggestAdjustments(
     direction: "more" | "less";
     dietaryPreferences?: string[];
     goal?: string;
+    previousIdeas?: { title: string; changes: string[] }[];
   },
   claude: Claude,
 ): Promise<unknown[] | null> {
@@ -497,6 +498,7 @@ ${input.steps.map((s, n) => `${n + 1}. ${s}`).join("\n")}
 Nutrition per serving: ${JSON.stringify(input.nutrition)}
 
 Suggest 2-3 alternative ways to get ${input.direction} ${input.target} per serving while the dish stays itself.${dietary}${goalPromptLine(input.goal)}
+${input.previousIdeas?.length ? `Avoid repeating these existing ideas or their ingredient changes: ${JSON.stringify(input.previousIdeas)}. If no distinct useful idea remains, return an empty suggestions array.` : ""}
 Each suggestion is used on its own. "changes" use the ingredient numbers above:
 {"op":"update","index":2,"name":"...","quantity":100,"unit":"g"} to replace or re-measure,
 {"op":"add","name":"...","quantity":150,"unit":"g"}, or {"op":"remove","index":3}.

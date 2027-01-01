@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.56.3",
+    date: "2027-01-02",
+    notes: [
+      "Get more nutrition adjustment ideas without leaving the sidebar",
+    ],
+  },
+  {
     version: "0.56.2",
     date: "2027-01-02",
     notes: [

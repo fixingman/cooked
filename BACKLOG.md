@@ -6,6 +6,8 @@
 
 Home recipe card hover feedback shipped in 0.56.2.
 
+Nutrition adjustment offers more ideas without reopening the sheet (0.56.3).
+
 ## Open
 
 | # | What | Status |

@@ -16,6 +16,7 @@ export const POST = withClaude(async (req, claude) => {
     direction?: string;
     dietaryPreferences?: string[];
     goal?: string;
+    previousIdeas?: unknown;
   };
   try {
     body = await req.json();
@@ -53,6 +54,12 @@ export const POST = withClaude(async (req, claude) => {
       target,
       direction,
       goal: body.goal,
+      previousIdeas: Array.isArray(body.previousIdeas)
+        ? body.previousIdeas.slice(-20).map(idea => ({
+          title: typeof idea?.title === "string" ? idea.title.slice(0, 140) : "",
+          changes: Array.isArray(idea?.changes) ? idea.changes.slice(0, 8).map((change: unknown) => JSON.stringify(change).slice(0, 200)) : [],
+        })).filter(idea => idea.title)
+        : [],
       dietaryPreferences: Array.isArray(body.dietaryPreferences) ? body.dietaryPreferences.slice(0, 6).map(String) : [],
     },
     claude,

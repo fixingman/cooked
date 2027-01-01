@@ -411,12 +411,51 @@ async function timingFix(page, base) {
   if (!(await plan()).fixed) return "a late AI answer replaced the correction";
 }
 
+async function moreNutritionIdeas(page, base) {
+  const requests = [];
+  const idea = (title, index) => ({ title, note: "", changes: [{ op: "remove", index }], steps: [], delta: { protein: 3 } });
+  await pretendApi(page, {
+    "/adjust-nutrition": async req => {
+      const body = JSON.parse(req.postData());
+      requests.push(body);
+      if (body.direction === "less") return [200, { suggestions: [idea("Less protein", 3)] }];
+      const count = requests.filter(r => r.direction === "more").length;
+      if (count === 1) return [200, { suggestions: [idea("Add beans", 1)] }];
+      if (count === 3) return [503, {}];
+      return [200, { suggestions: [idea("Add beans", 1), idea("Add lentils", 2)] }];
+    },
+  });
+  await start(page, base, { aiEnabled: true });
+  const recipes = await read(page, "cooked-user-recipes");
+  const recipe = recipes.find(r => r.slug === TIKKA);
+  recipe.protein = 20;
+  await write(page, "cooked-user-recipes", recipes);
+  await page.goto(`${base}/recipe?slug=${TIKKA}`, { waitUntil: "load" });
+  await page.waitForSelector('button[aria-label^="Protein "][aria-label$=", adjust"]');
+  await page.click('button[aria-label^="Protein "][aria-label$=", adjust"]');
+  await see(page, "Add beans");
+  await press(page, "More ideas");
+  await see(page, "Add lentils");
+  const titles = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] li button > span:first-child')].map(e => e.textContent));
+  if (titles.join(",") !== "Add beans,Add lentils") return `unexpected ideas: ${titles}`;
+  if (requests[1]?.previousIdeas?.[0]?.title !== "Add beans") return "the second request didn't include the existing idea";
+  await press(page, "More ideas");
+  await see(page, "Couldn’t get more ideas. Try again.");
+  await see(page, "Add lentils");
+  await press(page, "Less");
+  await see(page, "Less protein");
+  await press(page, "More");
+  await see(page, "Add lentils");
+  if (requests.length !== 4) return `switching directions made ${requests.length} requests`;
+}
+
 export const COOK_CHECKS = {
   "every recipe cooks through on a phone": cookEverything(390, 664, false),
   "every recipe cooks through on a small phone with Thermomix": cookEverything(320, 640, true),
   "every recipe cooks through on a desktop with Thermomix": cookEverything(1280, 800, true),
   "recipe cards fit on a phone": cardsFit,
   "nutrition values fit on a phone": nutritionFits,
+  "more nutrition ideas stay in the sidebar": moreNutritionIdeas,
   "saving an import goes straight to the recipe": savingDoesNotFlash,
   "tapping anywhere on a card opens the recipe": cardTaps,
   "timers survive a reload, finishing logs one cook": timersAndFinishing,

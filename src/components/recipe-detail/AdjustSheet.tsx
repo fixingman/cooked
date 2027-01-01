@@ -38,41 +38,90 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply,
   // Flipping More / Less and back must not pay for the same question twice.
   const answers = useRef<Partial<Record<Direction, Adjustment[]>>>({});
 
+  const [moreStatus, setMoreStatus] = useState<"idle" | "loading" | "error" | "empty">("idle");
+  const moreRequest = useRef<AbortController | null>(null);
+
+  async function getIdeas(forDirection: Direction, previous: Adjustment[], signal: AbortSignal): Promise<Adjustment[]> {
+    const res = await aiFetch("/api/recipes/adjust-nutrition", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        recipeTitle: recipe.title,
+        servings: recipe.servings,
+        ingredients: recipe.ingredients.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
+        steps: recipe.steps.map((s) => s.instruction),
+        nutrition: Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, recipe[k]])),
+        target,
+        direction: forDirection,
+        dietaryPreferences,
+        goal,
+        previousIdeas: previous.slice(-20).map(({ title, changes }) => ({ title, changes })),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error("Could not get ideas");
+    return Array.isArray(data.suggestions) ? data.suggestions : [];
+  }
+
   useEffect(() => {
     setConfirming(null);
+    setMoreStatus("idle");
+    const controller = new AbortController();
     const known = answers.current[direction];
-    if (known) { setState({ phase: "results", list: known }); return; }
-    let cancelled = false;
-    setState({ phase: "loading" });
-    (async () => {
-      try {
-        const res = await aiFetch("/api/recipes/adjust-nutrition", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            recipeTitle: recipe.title,
-            servings: recipe.servings,
-            ingredients: recipe.ingredients.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
-            steps: recipe.steps.map((s) => s.instruction),
-            nutrition: Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, recipe[k]])),
-            target,
-            direction,
-            dietaryPreferences,
-            goal,
-          }),
-        });
-        const data = await res.json();
-        if (cancelled) return;
-        if (!res.ok) { setState({ phase: "error" }); return; }
-        const list: Adjustment[] = data.suggestions ?? [];
+    if (known) {
+      setState({ phase: "results", list: known });
+    } else {
+      setState({ phase: "loading" });
+      getIdeas(direction, [], controller.signal).then(list => {
+        if (controller.signal.aborted) return;
         answers.current[direction] = list;
         setState({ phase: "results", list });
-      } catch {
-        if (!cancelled) setState({ phase: "error" });
-      }
-    })();
-    return () => { cancelled = true; };
+      }).catch(() => {
+        if (!controller.signal.aborted) setState({ phase: "error" });
+      });
+    }
+    return () => {
+      controller.abort();
+      moreRequest.current?.abort();
+      moreRequest.current = null;
+    };
+  // The recipe and preferences belong to the open sheet and changing them starts a new request.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [direction, recipe, target, dietaryPreferences, goal]);
+
+  async function moreIdeas() {
+    if (moreRequest.current || state.phase !== "results") return;
+    const previous = state.list;
+    const controller = new AbortController();
+    moreRequest.current = controller;
+    setMoreStatus("loading");
+    setConfirming(null);
+    try {
+      const suggestions = await getIdeas(direction, previous, controller.signal);
+      if (controller.signal.aborted) return;
+      const titleKey = (idea: Adjustment) => idea.title.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+      const changeKey = (idea: Adjustment) => JSON.stringify(idea.changes.map(change => JSON.stringify(change)).sort());
+      const titles = new Set(previous.map(titleKey));
+      const changes = new Set(previous.map(changeKey));
+      const fresh = suggestions.filter(idea => {
+        const title = titleKey(idea);
+        const change = changeKey(idea);
+        if (titles.has(title) || changes.has(change)) return false;
+        titles.add(title);
+        changes.add(change);
+        return true;
+      });
+      const list = [...previous, ...fresh];
+      answers.current[direction] = list;
+      setState({ phase: "results", list });
+      setMoreStatus(fresh.length ? "idle" : "empty");
+    } catch {
+      if (!controller.signal.aborted) setMoreStatus("error");
+    } finally {
+      if (moreRequest.current === controller) moreRequest.current = null;
+    }
+  }
 
   // "Protein 18 → 24 g"; the asked-for value first.
   function effects(a: Adjustment): string {
@@ -134,6 +183,17 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply,
               </button>
             ))}
           </div>
+          {state.phase === "results" && (
+            <>
+              <button type="button" onClick={moreIdeas} disabled={moreStatus === "loading"}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-parchment-300 px-4 py-2.5 text-sm font-medium text-ink-700 hover:bg-parchment-200 disabled:opacity-50">
+                {moreStatus === "loading" && <Loader2 size={15} className="animate-spin" />}
+                {moreStatus === "loading" ? "Finding more ideas…" : "More ideas"}
+              </button>
+              {moreStatus === "error" && <p role="status" className="text-sm text-ink-500 mt-2">Couldn’t get more ideas. Try again.</p>}
+              {moreStatus === "empty" && <p role="status" className="text-sm text-ink-500 mt-2">No different ideas found. Try again for more.</p>}
+            </>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto min-h-0 px-5 pb-8">
@@ -150,35 +210,37 @@ export function AdjustSheet({ recipe, target, dietaryPreferences, goal, onApply,
             <p className="text-sm text-ink-500 py-6 text-center">No good way to do that without changing the dish.</p>
           )}
           {state.phase === "results" && (
-            <ul className="space-y-2.5">
-              {state.list.map((a, i) => (
-                <li key={i} className={`bg-parchment-200 border rounded-xl ${confirming === i ? "border-saffron-400" : "border-parchment-300"}`}>
-                  <button onClick={() => setConfirming(i)} className="w-full text-left px-4 py-3">
-                    <span className="block text-sm font-medium text-ink-900">{a.title}</span>
-                    <span className="block text-xs text-ink-700 mt-1 tabular-nums">{effects(a)}</span>
-                    {a.note && <span className="block text-xs text-ink-500 mt-1 leading-relaxed">{a.note}</span>}
-                  </button>
-                  {confirming === i && (
-                    <div className="px-4 pb-3">
-                      <p className="text-sm text-ink-700">
-                        Change this recipe?{a.steps.length > 0 && ` ${a.steps.length} step${a.steps.length > 1 ? "s" : ""} will be reworded.`}
-                      </p>
-                      <div className="flex gap-2 mt-2.5">
-                        <button
-                          onClick={() => onApply(a)}
-                          className="flex-1 bg-saffron-500 hover:bg-saffron-600 text-white text-sm font-medium rounded-lg py-2 transition-colors"
-                        >
-                          Apply
-                        </button>
-                        <button onClick={() => setConfirming(null)} className="px-4 text-sm text-ink-500 hover:text-ink-900 rounded-lg">
-                          Cancel
-                        </button>
+            <>
+              <ul className="space-y-2.5">
+                {state.list.map((a, i) => (
+                  <li key={i} className={`bg-parchment-200 border rounded-xl ${confirming === i ? "border-saffron-400" : "border-parchment-300"}`}>
+                    <button onClick={() => setConfirming(i)} className="w-full text-left px-4 py-3">
+                      <span className="block text-sm font-medium text-ink-900">{a.title}</span>
+                      <span className="block text-xs text-ink-700 mt-1 tabular-nums">{effects(a)}</span>
+                      {a.note && <span className="block text-xs text-ink-500 mt-1 leading-relaxed">{a.note}</span>}
+                    </button>
+                    {confirming === i && (
+                      <div className="px-4 pb-3">
+                        <p className="text-sm text-ink-700">
+                          Change this recipe?{a.steps.length > 0 && ` ${a.steps.length} step${a.steps.length > 1 ? "s" : ""} will be reworded.`}
+                        </p>
+                        <div className="flex gap-2 mt-2.5">
+                          <button
+                            onClick={() => onApply(a)}
+                            className="flex-1 bg-saffron-500 hover:bg-saffron-600 text-white text-sm font-medium rounded-lg py-2 transition-colors"
+                          >
+                            Apply
+                          </button>
+                          <button onClick={() => setConfirming(null)} className="px-4 text-sm text-ink-500 hover:text-ink-900 rounded-lg">
+                            Cancel
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </motion.div>
