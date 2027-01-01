@@ -36,10 +36,10 @@ If the recipe is not in English, translate all text fields to English.
 Return ONLY the JSON object, no explanation, no markdown fences.`;
 
   const res = await claude.ask({
-    model: "claude-sonnet-5-6",
-    thinking: { type: "disabled" },
+    model: "claude-sonnet-5-5",
+    thinking: { type: "between_tools" }, // off; this model refuses "disabled"
     output_config: { effort: "low" },
-    max_tokens: 2048,
+    max_tokens: 3000,
     messages: [
       {
         role: "user",

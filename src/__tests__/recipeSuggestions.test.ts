@@ -49,7 +49,7 @@ it.each([true, false])("uses Sonnet for generation (forced: %s)", async forceGen
   } }));
   expect(await (await submit({ forceGenerate })).json()).toMatchObject({ mode: "generate" });
   expect(ask.mock.calls.map(([body]) => body.model)).toEqual(
-    forceGenerate ? ["claude-sonnet-5-6"] : ["claude-haiku-5-5", "claude-sonnet-5-6"],
+    forceGenerate ? ["claude-sonnet-5-5"] : ["claude-haiku-5-5", "claude-sonnet-5-5"],
   );
   expect(ask.mock.calls.at(-1)?.[0].messages[0].content).not.toContain(recipe.title);
 });

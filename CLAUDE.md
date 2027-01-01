@@ -63,6 +63,7 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 **Committing and pushing are human-gated.** Run the checklist and prepare the commit, but wait for the user to say so before `git commit` or `git push`. Exception: if the user explicitly says "commit and push" or equivalent, proceed.
 
 **Version history:**
+- `0.54.5` fix: Sonnet 5.6 (0.54.3, never on `main`) always thinks and answers 400 to `thinking: disabled`, so photo import, new recipes and Thermomix steps failed. They use Sonnet 5.5 with `thinking: between_tools`, its way to turn thinking off, `effort: low` and `max_tokens` 3000 (the same text is about 30% more tokens than on 4.6). `claudeModels.test.ts` checks the pair in every `claude.ask`. Not yet tried with a real request.
 - `0.54.4` feat: Extension 0.3.1 opens YouTube watch-page descriptions and available captions in the Cooked import form. Verified in Dia on the chocolate cake video. Smoke covers delayed caption loading and description-only fallback.
 - `0.54.3` fix: Shopping shows low-stock labels within grocery categories. Haiku 5.5 handles saved recipe matching, concepts, standalone translation and pantry categorization. Sonnet 5.6 handles full recipe generation, photo imports and Thermomix adaptation.
 - `0.54.2` perf: `extractWithClaude` uses Haiku 5.5 with low effort and extended thinking disabled for recipe text. Live extraction quality remains to be verified.
@@ -72,7 +73,6 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 - `0.53.0` feat: F-21 capture from the cook's own browser. `extensions/cooked-capture` (unpacked Chrome extension, app icon in four sizes) opens `/#capture?url=&text=` on the live site; `CaptureHandler` on Home takes the fragment out of the address and opens the import form with `reviewSharedText`, so nothing is sent until the cook submits. Older bookmarklet links (`#bm?`) still import at once. `/share` uses `lib/sharedImport`: selected text goes the same way, a bare link still imports by itself. The extension needs a Cooked build with `#capture`; on an older one the home page just opens. `smoke-flows` runs the extension's real `capture.js` with a pretend `chrome`. Also: `useDropboxImage` falls back to the card-size copy on the device when the full-size photo can't load (offline, recipe never opened).
 - `0.52.1` style: the desktop PWA opts into Window Controls Overlay. The root layout paints the app background behind native controls and limits dragging to the browser-reported title bar rectangle. Cooking controls and side sheets clear that rectangle.
 - `0.52.0` feat: Shopping groups pantry items marked low by normalized ingredient name, with three rows initially and a disclosure for the rest. The photo picker saves a bounded JPEG with the recipe. Shared snapshots can carry a JPEG copy of the displayed photo, and the guest Method section builds the standard and Thermomix timelines locally from the snapshot.
-- `0.51.2` fix: AI requests without a link were still accepted after `ANTHROPIC_API_KEY` was deleted from Netlify and redeployed. Netlify's AI Gateway sets `ANTHROPIC_API_KEY` itself in functions when the owner hasn't, so "is it set" says nothing. `withClaude` now ignores it whenever linking is set up; it only serves installs without linking.
 
 Older releases: **`VERSION_HISTORY.md`** (not loaded automatically; search it).
 
@@ -80,7 +80,7 @@ Older releases: **`VERSION_HISTORY.md`** (not loaded automatically; search it).
 - Netlify sends a Content-Security-Policy that allows scripts only from `/_next/`. A new external `<script>` must be added in `next.config.mjs`; if the deployed app is blank, look there first (0.32.5).
 - UI that shows saved data (localStorage) needs `useMounted`, or the server's HTML won't match (BUG-014, 017, 021).
 - `runtimeCaching` belongs inside `workboxOptions`, with narrow matchers (0.32.9). Font files are cached forever: rename one if it changes (0.38.3).
-- Haiku 5.5 calls need `thinking: disabled` and `effort: low`; changing only the model name lets thinking eat the token limit (0.43.6).
+- Haiku 5.5 calls need `thinking: disabled` and `effort: low`, Sonnet 5.5 `between_tools`; Sonnet 5.6 can't turn thinking off (0.54.5); changing only the model name lets thinking eat the token limit (0.43.6).
 - Keep tip ids when rewording `data/tips.ts`; seen tips are stored by id (0.45.0).
 - Changed sync data shapes: reload every device after deploying, old builds can't read them.
 
@@ -214,7 +214,7 @@ Some sites (e.g. coop.se) output protocol-relative URLs in JSON-LD. These fail N
 
 ```
 1. Receive { imageBase64, mimeType }
-2. Send image to Claude vision (claude-sonnet-4-6) with same JSON schema prompt
+2. Send image to Claude vision (claude-sonnet-5-5) with same JSON schema prompt
 3. buildRecipeFromSchema() normalises output; sets imageSource: "photo-import", imageQuality: "ok"
 4. Same finalise() parallel enrichment as URL import (no image resolution needed)
 ```

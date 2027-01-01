@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.54.5",
+    date: "2027-01-01",
+    notes: [
+      "Importing a recipe from a photo, creating a new recipe and Thermomix steps work again after a model change, and cost a little less.",
+    ],
+  },
+  {
     version: "0.54.4",
     date: "2027-01-01",
     notes: [

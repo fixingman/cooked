@@ -150,10 +150,10 @@ Return ONLY valid JSON:
 {"mode":"generate","recipe":{"name":"...","description":"...","prepTime":"PT15M","cookTime":"PT30M","totalTime":"PT45M","recipeYield":4,"recipeIngredient":["200g pasta","..."],"recipeInstructions":["Step 1 text","Step 2 text"],"recipeCuisine":"italian","recipeCategory":"Dinner","image":null,"suitableForDiet":[],"typeTags":[],"chefNotes":"any tips or null"}}`;
 
     const res = await claude.ask({
-      model: "claude-sonnet-5-6",
-      thinking: { type: "disabled" },
+      model: "claude-sonnet-5-5",
+      thinking: { type: "between_tools" }, // off; this model refuses "disabled"
       output_config: { effort: "low" },
-      max_tokens: 2048,
+      max_tokens: 3000,
       messages: [{ role: "user", content: claudePrompt }],
     }, AbortSignal.timeout(20_000));
 

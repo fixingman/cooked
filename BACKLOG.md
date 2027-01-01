@@ -174,4 +174,4 @@ Explicit rejections — recorded so we don't relitigate them. Reopen only with a
 | Extension prefers the link; see-through desktop title bar; imports without flashes, text imports with one AI request | 0.54.0 |
 
 ## AI cost: cheaper-model trial
-Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Recipe text extraction switches to Haiku 5.5 in v0.54.2. Live accuracy still needs a check. From v0.54.3, pantry categorization, standalone translation, quick ideas and saved recipe suggestions use Haiku 5.5. Photo imports, full recipe creation and Thermomix adaptation use Sonnet 5.6.
+Done Dec 2026: tagging is on Haiku 5.5 (v0.43.6). Nutrition and time estimates stay on Haiku 4.5. Recipe text extraction switches to Haiku 5.5 in v0.54.2. Live accuracy still needs a check. From v0.54.3, pantry categorization, standalone translation, quick ideas and saved recipe suggestions use Haiku 5.5. Photo imports, full recipe creation and Thermomix adaptation use Sonnet 5.5 (v0.54.5; 5.6 can't turn thinking off).

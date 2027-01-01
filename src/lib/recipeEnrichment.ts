@@ -251,10 +251,10 @@ timeSeconds: extract from text (e.g. "5 sec" → 5, "2 min" → 120). Use 30 if 
 Return [] only if truly no steps involve the Thermomix.`;
 
   const res = await claude.ask({
-    model: "claude-sonnet-5-6",
-    thinking: { type: "disabled" },
+    model: "claude-sonnet-5-5",
+    thinking: { type: "between_tools" }, // off; this model refuses "disabled"
     output_config: { effort: "low" },
-    max_tokens: 2048,
+    max_tokens: 3000,
     messages: [{ role: "user", content: prompt }],
   }, AbortSignal.timeout(timeoutMs));
   if (!res.ok) throw new Error(`Claude API error ${res.status}`);
