@@ -6,12 +6,13 @@ import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
 import { makeRecipePhoto } from "@/lib/recipePhoto";
-import type { Recipe } from "@/types/recipe";
+import type { ImageCredit, Recipe } from "@/types/recipe";
 
 interface ImageOption {
   url: string;
   thumb: string;
   alt: string;
+  credit?: ImageCredit;
   badge?: string; // "Current" | "From source"
   isCurrent?: boolean;
   fromDevice?: boolean;
@@ -27,7 +28,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
   const { updateRecipe } = useUserRecipes();
   const { status: dropboxStatus, getValidAccessToken } = useDropboxAuth();
 
-  const [unsplashImages, setUnsplashImages] = useState<ImageOption[]>([]);
+  const [searchImages, setSearchImages] = useState<ImageOption[]>([]);
   const [sourceImage, setSourceImage] = useState<ImageOption | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
@@ -83,6 +84,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
 
   function fetchImages(customQuery?: string) {
     const isSearch = !!customQuery;
+    setFetchError("");
     if (isSearch) setSearching(true); else setLoading(true);
     fetch("/api/recipes/search-images", {
       method: "POST",
@@ -95,9 +97,12 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
         query: customQuery,
       }),
     })
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error("Image search failed");
+        return r.json();
+      })
       .then(data => {
-        setUnsplashImages(data.images ?? []);
+        setSearchImages(data.images ?? []);
         if (!isSearch && data.sourceImageUrl) {
           setSourceImage({
             url: data.sourceImageUrl,
@@ -116,15 +121,15 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
 
   // Current image always shown first
   const currentOption: ImageOption | null = (currentSrc ?? recipe.heroImageUrl)
-    ? { url: recipe.heroImageUrl ?? currentSrc!, thumb: currentSrc ?? recipe.heroImageUrl!, alt: recipe.title, badge: "Current", isCurrent: true }
+    ? { url: recipe.heroImageUrl ?? currentSrc!, thumb: currentSrc ?? recipe.heroImageUrl!, alt: recipe.title, badge: "Current", isCurrent: true, credit: recipe.heroImageCredit }
     : null;
 
-  // Order: Current → From source (if different from current) → Unsplash
+  // Order: Current → From source (if different from current) → search results
   const sourceIsDifferentFromCurrent = sourceImage && sourceImage.url !== (recipe.heroImageUrl ?? currentSrc);
   const allImages: ImageOption[] = [
     ...(currentOption ? [currentOption] : []),
     ...(sourceImage && sourceIsDifferentFromCurrent ? [sourceImage] : []),
-    ...unsplashImages,
+    ...searchImages,
   ];
 
   async function handleSave() {
@@ -134,6 +139,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
     if (selected.fromDevice) {
       updateRecipe(recipe.id, {
         heroImageUrl: selected.url,
+        heroImageCredit: selected.credit,
         heroImageDropboxPath: undefined,
         imageSource: "device-photo",
         imageQuality: "ok",
@@ -163,6 +169,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
             await uploadBinary(token, imagePath, dataUrl);
             updateRecipe(recipe.id, {
               heroImageUrl: selected.url,
+              heroImageCredit: selected.credit,
               heroImageDropboxPath: imagePath,
               imageSource: "ai-found",
               imageQuality: "ok",
@@ -176,6 +183,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
 
     updateRecipe(recipe.id, {
       heroImageUrl: selected.url,
+      heroImageCredit: selected.credit,
       heroImageDropboxPath: undefined,
       imageSource: "ai-found",
       imageQuality: "ok",
@@ -286,40 +294,48 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2">
-                {allImages.map((img, i) => {
+                {allImages.map(img => {
                   const isSelected = selected?.url === img.url;
                   return (
-                    <button
-                      key={i}
-                      onClick={() => setSelected(img)}
-                      className="relative aspect-[4/3] rounded-xl overflow-hidden focus:outline-none group"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={img.thumb}
-                        alt={img.alt}
-                        className="w-full h-full object-cover"
-                        onError={e => { (e.target as HTMLImageElement).closest("button")!.style.display = "none"; }}
-                      />
-                      {img.badge && (
-                        <div className="absolute bottom-1.5 left-1.5 bg-ink-900/70 backdrop-blur-sm text-parchment-100 text-[10px] font-medium px-1.5 py-0.5 rounded-md leading-tight">
-                          {img.badge}
+                    <div key={`${img.badge ?? "search"}:${img.url}`} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(img)}
+                        className="relative w-full aspect-[4/3] rounded-xl overflow-hidden focus:outline-none group"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.thumb}
+                          alt={img.alt}
+                          className="w-full h-full object-cover"
+                          onError={e => { (e.target as HTMLImageElement).closest("button")!.style.display = "none"; }}
+                        />
+                        {img.badge && (
+                          <div className="absolute bottom-1.5 left-1.5 bg-ink-900/70 backdrop-blur-sm text-parchment-100 text-[10px] font-medium px-1.5 py-0.5 rounded-md leading-tight">
+                            {img.badge}
+                          </div>
+                        )}
+                        <div className={[
+                          "absolute inset-0 rounded-xl transition-all duration-150 ring-inset",
+                          isSelected ? "ring-2 ring-saffron-500" : "group-hover:ring-2 group-hover:ring-parchment-400",
+                        ].join(" ")} />
+                        {isSelected && (
+                          <div className="absolute top-1.5 right-1.5 w-5 h-5 bg-saffron-500 rounded-full flex items-center justify-center shadow-sm">
+                            <Check size={11} className="text-white" strokeWidth={2.5} />
+                          </div>
+                        )}
+                      </button>
+                      {img.credit && (
+                        <div className="text-[10px] leading-tight text-ink-500 break-words">
+                          <a href={img.credit.url} target="_blank" rel="noreferrer" className="underline">{img.credit.text}</a>
+                          {img.credit.licenseUrl && <> · <a href={img.credit.licenseUrl} target="_blank" rel="noreferrer" className="underline">License</a></>}
                         </div>
                       )}
-                      <div className={[
-                        "absolute inset-0 rounded-xl transition-all duration-150 ring-inset",
-                        isSelected ? "ring-2 ring-saffron-500" : "group-hover:ring-2 group-hover:ring-parchment-400",
-                      ].join(" ")} />
-                      {isSelected && (
-                        <div className="absolute top-1.5 right-1.5 w-5 h-5 bg-saffron-500 rounded-full flex items-center justify-center shadow-sm">
-                          <Check size={11} className="text-white" strokeWidth={2.5} />
-                        </div>
-                      )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
-              <p className="text-xs text-ink-300 mt-4 text-center">Unsplash · tap to select</p>
+              {!allImages.length && <p className="text-sm text-ink-500 py-8 text-center">No matching images. Try another search or choose a photo.</p>}
             </>
           )}
         </div>

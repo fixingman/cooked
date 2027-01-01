@@ -1,4 +1,5 @@
 "use client";
+import { PhotoCredit } from "@/components/ui/PhotoCredit";
 import { use, useEffect, useMemo, useState } from "react";
 import { Flame } from "lucide-react";
 import Image from "next/image";
@@ -57,6 +58,7 @@ function Recipe({ recipe }: { recipe: SharedRecipe }) {
         </header>
       </div>
       <div className="mx-auto max-w-2xl px-4 pb-10 md:px-6">
+        {recipe.heroImageUrl && <PhotoCredit credit={recipe.heroImageCredit} />}
         <div className="flex flex-wrap items-center gap-4 border-b border-parchment-300 py-4 text-sm text-ink-600">
           {recipe.authorName && <span>{decodeEntities(recipe.authorName)}</span>}
           <span>Prep {recipe.timesEstimated && recipe.prepTimeMinutes > 0 ? "~" : ""}{formatMinutes(recipe.prepTimeMinutes)}</span>

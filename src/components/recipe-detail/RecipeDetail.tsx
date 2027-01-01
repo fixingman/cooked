@@ -1,4 +1,5 @@
 "use client";
+import { PhotoCredit } from "@/components/ui/PhotoCredit";
 import { Tick } from "@/components/ui/Tick";
 import { formatQuantityRange } from "@/lib/ingredientDisplay";
 import React from "react";
@@ -303,6 +304,7 @@ function RecipeDetailClient({ recipe: initialRecipe, isUserRecipe }: { recipe: R
       {/* Content */}
       <div className="px-4 md:px-6 pb-6 max-w-2xl mx-auto">
         {isUserRecipe && <SavedNotice recipeId={recipe.id} />}
+        {recipe.heroImageUrl && <PhotoCredit credit={recipe.heroImageCredit} />}
         <AttributionRow recipe={recipe} />
         {/* Meta bar */}
         <div className="flex flex-wrap items-center gap-4 py-4 border-b border-parchment-300">

@@ -5,7 +5,7 @@ import type { CookingStep, Ingredient, Recipe, ThermomixStep } from "@/types/rec
 export const MAX_SHARE_BYTES = 376_000;
 export const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroImageUrl" | "sourceUrl" |
+type SharedFields = Pick<Recipe, "title" | "description" | "subtitle" | "heroImageUrl" | "heroImageCredit" | "sourceUrl" |
   "authorName" | "servings" | "prepTimeMinutes" | "cookTimeMinutes" | "timesEstimated" | "difficulty" |
   "cuisine" | "ingredients" | "steps" | "methodSuggested" | "servingsEstimated" | "calories" | "protein" | "fat" | "carbs" | "fiber" | "sugar" |
   "sodium" | "saturatedFat" | "cholesterol" | "transFat">;
@@ -70,7 +70,11 @@ export function recipeForSharing(value: unknown): SharedRecipe | null {
   const ingredients = recipe.ingredients.map(ingredient);
   const steps = recipe.steps.map(step);
   if (ingredients.includes(null) || steps.includes(null)) return null;
+  const credit = record(recipe.heroImageCredit);
+  const creditText = text(credit.text)?.trim().slice(0, 500);
+  const creditUrl = webUrl(credit.url);
   return {
+    heroImageCredit: creditText && creditUrl ? { text: creditText, url: creditUrl, licenseUrl: webUrl(credit.licenseUrl) } : undefined,
     timings: checkFacts(recipe.timings, steps.length) ?? undefined,
     title, ingredients: ingredients as Ingredient[], steps: steps as CookingStep[],
     description: text(recipe.description) ?? "", subtitle: text(recipe.subtitle),

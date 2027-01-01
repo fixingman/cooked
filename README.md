@@ -47,6 +47,8 @@ npm run dev
 | Variable | Required | Description |
 |---|---|---|
 | `NEXT_PUBLIC_DROPBOX_APP_KEY` | No | Enables Dropbox sync. Create an app at [developer.dropbox.com](https://developer.dropbox.com) (App folder type). |
+| `PEXAFY_API_KEY` | No | Enables Pexels results via Pexafy in Change image. Set this secret in Netlify for the Functions scope and redeploy. |
+| `UNSPLASH_ACCESS_KEY` | No | Enables Unsplash results. Wikipedia article photos require no key. |
 | `ANTHROPIC_API_KEY` | No | The owner's key: AI for everyone, at the owner's cost. Ignored once linking (below) is set up. |
 | `NEXT_PUBLIC_CLAUDE_CLIENT_ID`, `CLAUDE_SIGNING_KEY`, `CLAUDE_FEDERATION_RULE_ID`, `CLAUDE_ORGANIZATION_ID` | No | All four together: people link their own Claude account. See below. |
 

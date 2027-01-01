@@ -3,6 +3,8 @@ export const maxDuration = 15;
 import { decodeEntities } from "@/lib/htmlEntities";
 import { buildImageQuery, tryFullResUrl } from "@/lib/imageUtils";
 
+import { searchStock, searchWikipedia } from "@/lib/pickerImageSearch";
+
 const DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
 async function fetchSourceImageUrl(url: string): Promise<string | null> {
@@ -35,9 +37,6 @@ async function fetchSourceImageUrl(url: string): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
-  const unsplashKey = process.env.UNSPLASH_ACCESS_KEY;
-  if (!unsplashKey) return Response.json({ error: "Unsplash not configured" }, { status: 503 });
-
   let body: { title: string; cuisine?: string; sourceUrl?: string; sourceImageUrl?: string; query?: string };
   try {
     body = await req.json();
@@ -45,53 +44,22 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { title, cuisine, sourceUrl, sourceImageUrl: knownSourceImageUrl } = body;
-  if (!title) return Response.json({ error: "title is required" }, { status: 400 });
-
-  const query = body.query?.trim() || buildImageQuery(title, cuisine);
-
-  async function unsplashSearch(q: string) {
-    const res = await fetch(
-      `https://api.unsplash.com/search/photos?${new URLSearchParams({
-        query: q, per_page: "9", orientation: "landscape", content_filter: "high",
-      })}`,
-      { headers: { Authorization: `Client-ID ${unsplashKey!}` }, signal: AbortSignal.timeout(8_000) }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.results ?? [];
+  if (typeof body?.title !== "string" || !body.title.trim()) {
+    return Response.json({ error: "title is required" }, { status: 400 });
   }
 
-  const [unsplashRes, sourceImage] = await Promise.allSettled([
-    unsplashSearch(query),
-    knownSourceImageUrl
-      ? Promise.resolve(knownSourceImageUrl)
-      : sourceUrl ? fetchSourceImageUrl(sourceUrl) : Promise.resolve(null),
+  const title = body.title.trim().slice(0, 160);
+  const query = (typeof body.query === "string" && body.query.trim().slice(0, 160)) || title;
+  const shorter = buildImageQuery(query);
+  const [stock, wikipedia, sourceImage] = await Promise.all([
+    searchStock(query, shorter, title),
+    searchWikipedia(query).catch(() => null),
+    typeof body.sourceImageUrl === "string" && body.sourceImageUrl
+      ? Promise.resolve(body.sourceImageUrl)
+      : typeof body.sourceUrl === "string" && body.sourceUrl ? fetchSourceImageUrl(body.sourceUrl) : Promise.resolve(null),
   ]);
-
-  if (unsplashRes.status === "rejected" || unsplashRes.value === null) {
-    return Response.json({ error: "Failed to fetch images" }, { status: 502 });
-  }
-
-  // Zero-results fallback: try cuisine + "food" or just "food dish"
-  let results = unsplashRes.value as typeof unsplashRes.value;
-  if (results.length === 0) {
-    const fallbackQuery = cuisine && cuisine !== "any" ? `${cuisine} food` : "food dish";
-    results = (await unsplashSearch(fallbackQuery)) ?? [];
-  }
-
-  const images = (results).map((r: {
-    urls: { regular: string; small: string };
-    alt_description: string;
-    user: { name: string };
-  }) => ({
-    url: r.urls.regular,
-    thumb: r.urls.small,
-    alt: r.alt_description ?? title,
-  }));
-
-  const found = sourceImage.status === "fulfilled" ? sourceImage.value : null;
-  const sourceImageUrl = found ? tryFullResUrl(found) : null;
+  const images = wikipedia ? [wikipedia, ...stock] : stock;
+  const sourceImageUrl = sourceImage ? tryFullResUrl(sourceImage) : null;
 
   return Response.json({ images, sourceImageUrl, usedQuery: query });
 }

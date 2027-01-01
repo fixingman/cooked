@@ -69,6 +69,12 @@ export type NutrientKey =
   | "calories" | "protein" | "carbs" | "fat" | "fiber"
   | "sugar" | "sodium" | "saturatedFat" | "cholesterol" | "transFat";
 
+export interface ImageCredit {
+  text: string;
+  url: string;
+  licenseUrl?: string;
+}
+
 export interface Recipe {
   beforeAdjust?: OriginalVersion; // set while the recipe is nutrition-adjusted (lib/nutritionAdjust)
   id: string;
@@ -78,6 +84,7 @@ export interface Recipe {
   title: string;
   subtitle?: string;
   heroImageUrl: string;
+  heroImageCredit?: ImageCredit;
   authorName: string;
   cuisine: Cuisine;
   mealTimes: MealTime[];

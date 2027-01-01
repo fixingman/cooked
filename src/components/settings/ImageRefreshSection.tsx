@@ -78,7 +78,7 @@ export function ImageRefreshSection() {
 
         let updatedRecipe: Recipe = { ...recipe, imageSource: data.imageSource, imageQuality: data.imageQuality };
         // The old Dropbox copy would be shown instead of the new photo, so let go of it.
-        if (urlChanged) updatedRecipe = { ...updatedRecipe, heroImageUrl: data.imageUrl!, heroImageDropboxPath: undefined };
+        if (urlChanged) updatedRecipe = { ...updatedRecipe, heroImageUrl: data.imageUrl!, heroImageCredit: undefined, heroImageDropboxPath: undefined };
 
         if (data.heroImageBase64 && dropboxStatus === "connected") {
           try {

@@ -9,7 +9,7 @@
 | # | What | Status |
 |---|------|--------|
 | F-27 | Several pictures for one recipe | 🔴 Next |
-| F-28 | Better image search | 🔴 Needs two free keys |
+| F-28 | Better image search | 🟡 Pexafy live check pending |
 | F-21 | Recipe capture for sites that block Cooked | 🟡 Nearly done |
 | F-15 | Offline on a real iPhone | 🟡 Needs a phone test |
 | F-24 | Stop sharing a recipe link | 🔴 |
@@ -23,8 +23,8 @@
 ### 🔴 F-27 — Several pictures for one recipe
 Pick two or more screenshots and Cooked reads them together; "add another picture" when the method is missing. Say so when one picture holds two separate recipes (today only the first is imported).
 
-### 🔴 F-28 — Better image search
-Openverse and Pexels beside Unsplash, titles that name the dish first, shorter search words instead of "food dish", photographer credited. No AI. Keys: the user signs up and adds them in Netlify.
+### 🟡 F-28 — Better image search
+The picker uses matching Wikipedia articles, Pexels through Pexafy, and Unsplash. Credits stay with selected photos and shared recipes. Netlify needs the Functions secret `PEXAFY_API_KEY` before the Pexels results can be checked live.
 
 ### 🟡 F-21 — Recipe capture for blocked sites
 Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0; since 0.54.0 it uses the link when the page has recipe data (faster, no AI to read it) and the text otherwise. Left:
