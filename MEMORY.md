@@ -40,7 +40,7 @@ Shopping lists sort within each category. Pantry and shopping match a conservati
 | `/api/claude/start`, `finish`, `unlink` | Route | Link the cook's Claude account (Linked billing); page `/auth/claude/callback` |
 | `/api/recipes/import` | Route | Fetch URL → JSON-LD parse → Claude fallback → returns recipe + heroImageBase64 |
 | `/api/recipes/import-text` | Route | Paste-text import — Claude extraction on user-pasted HTML/text |
-| `/api/recipes/import-photo` | Route | Photo import — Claude vision, one request (`extractFromPhoto`) |
+| `/api/recipes/import-photo` | Route | Photo import, 1 to 5 photos of one recipe — Claude vision, one request (`extractFromPhotos`); `only` reads another recipe in them by name |
 | `/api/recipes/suggest-method` | Route | Steps for a recipe whose source had none; only when tapped (`SuggestMethod`, `methodSuggested`) |
 | `/api/recipes/enrich-thermomix` | Route | Post-save Thermomix step generation |
 | `/api/recipes/estimate-nutrition` | Route | Deferred macro estimation (Haiku) |

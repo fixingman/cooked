@@ -362,6 +362,79 @@ async function suggestedMethod(page, base) {
   await see(page, "Method suggested by Cooked");
 }
 
+/** Several photos are one recipe; a forgotten page can be added; a second recipe is read only when asked for. */
+async function severalPhotos(page, base) {
+  const recipe = (id, title, steps) => ({ ...pastedSoup, id, slug: `user-${id}`, title, sourceUrl: undefined, steps, sourceType: "image" });
+  const step = { id: "a", order: 1, shortLabel: "", instruction: "Roast the carrots." };
+  const asked = [];
+  let answer;
+  await pretendApi(page, { "/import-photo": (req) => { asked.push(JSON.parse(req.postData())); return answer; } });
+  await page.setViewport({ width: 360, height: 740 });
+  await start(page, base, { aiEnabled: true });
+  await page.goto(`${base}/recipes`, { waitUntil: "load" });
+  await page.waitForSelector("main a[href^='/recipe?']");
+  const pick = (colors) => page.evaluate(async (colors) => {
+    const transfer = new DataTransfer();
+    for (const color of colors) {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 60, height: 80 });
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 60, 80);
+      transfer.items.add(new File([await new Promise((r) => canvas.toBlob(r))], `${color}.png`, { type: "image/png" }));
+    }
+    const input = document.querySelector("input[aria-label='Photos of the recipe']");
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, colors);
+  const field = () => page.$eval(".fixed input[type=text]", (el) => el.value);
+  const noOverflow = () => page.evaluate(() => [...document.querySelectorAll(".fixed.z-50")].every((el) => el.scrollWidth <= el.clientWidth));
+  const saved = async (id) => (await read(page, "cooked-user-recipes")).find((r) => r.id === id);
+
+  await press(page, "Import");
+  await page.waitForSelector(".fixed textarea");
+  await pick(["red", "green", "blue", "navy", "teal", "pink"]);
+  await see(page, "A recipe can have up to 5 photos.");
+  if (asked.length) return "too many photos were sent";
+
+  answer = [200, { recipe: recipe("one", "Harissa carrots", []), otherRecipes: ["Green tahini"], dishPicture: 1, enrichments: { thermomixSuitable: false } }];
+  await pick(["red", "green"]);
+  await see(page, "There is no method in your photos.");
+  await see(page, "There is another recipe in your photos.");
+  if (asked.length !== 1 || asked[0].images.length !== 2) return "two photos weren't read in one request";
+  const coverAt = () => page.$$eval("[aria-label='Cover photo'] [aria-pressed]", (els) => els.findIndex((el) => el.getAttribute("aria-pressed") === "true"));
+  if (await coverAt() !== 1) return "the photo of the dish isn't the cover";
+  if (!await noOverflow()) return "the review is wider than the phone";
+
+  await page.$eval(".fixed input[type=text]", (el) => { el.focus(); el.select(); });
+  await page.keyboard.type("My carrots");
+  await press(page, "Add a photo of it");
+  answer = [503, { error: "Claude is busy." }];
+  await pick(["blue"]);
+  await see(page, "The new photo wasn't added. Claude is busy.");
+  if (await field() !== "My carrots") return `a failed photo lost the cook's title: ${await field()}`;
+  await press(page, "Add a photo of it");
+  answer = [200, { recipe: recipe("one", "Harissa carrots", [step]), otherRecipes: ["Green tahini"], dishPicture: 1, enrichments: { thermomixSuitable: false } }];
+  await pick(["blue"]);
+  await page.waitForFunction(() => document.querySelectorAll("[aria-label='Cover photo'] [aria-pressed]").length === 3 && !document.body.innerText.includes("There is no method"), { timeout: 5000 })
+    .catch(() => { throw new Error("the added page wasn't read"); });
+  if (asked.at(-1).images.length !== 3) return "the added page was read without the others";
+  if (await field() !== "My carrots") return "adding a photo undid the cook's own title";
+
+  await page.click(".fixed input[type=checkbox]");
+  const before = asked.length;
+  answer = [200, { recipe: recipe("two", "Green tahini", [step]), otherRecipes: [], dishPicture: null, enrichments: { thermomixSuitable: false } }];
+  await press(page, "Save and read the next");
+  await page.waitForFunction(() => document.querySelector(".fixed input[type=text]")?.value === "Green tahini", { timeout: 8000 })
+    .catch(() => { throw new Error("the second recipe wasn't read"); });
+  if (asked.length !== before + 1 || asked.at(-1).only !== "Green tahini") return "the second recipe wasn't asked for by name";
+  if ((await saved("one"))?.title !== "My carrots") return "the first recipe wasn't saved";
+  if (await saved("two")) return "the second recipe was saved without review";
+  await press(page, "Save Recipe");
+  await page.waitForFunction(() => location.pathname === "/recipe" && document.querySelector("main h1")?.textContent.includes("Green tahini"), { timeout: 8000 })
+    .catch(() => { throw new Error("saving the last recipe didn't open it"); });
+  if (!(await saved("one")) || !(await saved("two"))) return "both recipes should be saved";
+}
+
 async function timingFix(page, base) {
   const facts = [[10, 30, []], [2, 12, [0]], [13, 0, []], [20, 0, [2]], [6, 0, [1, 3]], [2, 0, [4]]]
     .map(([on, off, needs], i) => ({ on, off, needs, label: `Job ${i + 1}`, wait: "it cooks" }));
@@ -461,5 +534,6 @@ export const COOK_CHECKS = {
   "timers survive a reload, finishing logs one cook": timersAndFinishing,
   "pasting text updates a saved recipe, with Undo": pasteUpdate,
   "a recipe without a method can get a suggested one, and refusals say why": suggestedMethod,
+  "several photos make one recipe, and a second one is read only when asked": severalPhotos,
   "a corrected timing stays, is logged and can be taken back": timingFix,
 };

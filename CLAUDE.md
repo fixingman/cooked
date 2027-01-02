@@ -63,6 +63,7 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 **Committing and pushing are human-gated.** Run the checklist and prepare the commit, but wait for the user to say so before `git commit` or `git push`. Exception: if the user explicitly says "commit and push" or equivalent, proceed.
 
 **Version history:**
+- `0.57.0` feat: F-27 several photos for one recipe. `import-photo` takes `{ images: [{ data, mimeType }], only? }` (1 to 5; the old one-photo body still works for apps opened before) and makes one request with all of them (`extractFromPhotos`). Only the photo prompt asks for `otherRecipes` and `dishPicture` (answered as a 0-based index, used as the cover). In `ImportRecipeModal` a photo added in the review re-reads all of them together; edits by hand stay and a failure keeps the recipe read so far. A second recipe is read (`only`, one more request) only when ticked, after saving the first, in the same window; `roundRef` keeps the saved one's background results off the next review. Photos are prepared in `lib/importPhotos`, one at a time, under 5.5 MB together. Not yet tried with real Claude answers.
 - `0.56.5` fix: Shopping sorts names within categories; matching pantry items on the list are marked low. Ingredient matching folds a conservative set of food plurals, including during Dropbox duplicate reconciliation. Sync listeners catch local writes made before they subscribe, so the low label updates at startup.
 - `0.56.4` style: photo credits shortened when shown (`lib/photoCredit`, so saved and shared ones too): "Rachel Claire · Pexels", "E4024 · CC BY-SA 4.0" with both links; the Pexels link goes to the photo's page. `fetchSourceImageUrl` reads 300 KB of the page (was 60; ica.se names its photo at 89 KB). Removed `imageSearchQuota` (0.56.1): on dev it didn't limit (18 requests in 7 s, its cap was 15 a minute), cost two Blobs round trips per search and hid all stock photos if Blobs failed. Pexafy's free plan refuses by itself past 5 a minute / 5,000 a month, without cost; the picker then says Pexels is unavailable.
 - `0.56.3` fix: AdjustSheet offers more nutrition ideas below More / Less. Each request includes previous ideas, keeps the existing list on failure, and filters repeats. Direction changes cancel pending work and preserve each list for the open sheet.
@@ -72,7 +73,6 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 - `0.55.1` fix: deleting a recipe waited 5 s on its page, and leaving within that time cancelled the delete without a word. `handleDelete` now removes recipe, history, state and cook plan at once and replaces the page with `/recipes` (Back can't land on the deleted recipe; offline or stuck it uses a page load). `lib/deletedRecipe` holds what was removed in memory and sessionStorage; `DeletedNotice` in `AppShell` shows the Undo for 6 s and puts all of it back, the recipe in its old place. The confirm window stays up until the recipes page is there, so the emptied page doesn't flash. `AppShell` loads `DeletedNotice` with `next/dynamic`: importing `useUserRecipes` there would seed starter recipes for guests of a shared link.
 - `0.55.0` feat: better photo imports. (1) `recipePrompt` in `lib/recipeImport` serves text and photos; the photo prompt had never asked for tips, so the book's were lost, and `classifyRecipe` wrote `chefNotes` without seeing the page. `extractFromPhoto` returns `{ recipe, tags }` like `extractWithClaude`; nutrition is estimated after saving, so a photo is one AI request (was three). `servingsEstimated` shows as "~8" (a page saying "makes 1½ cups" became 1 serving with the whole batch's kcal). "(optional)" marks the ingredient (`PARSER_VERSION` 4). (2) No method in the source: `steps` stay empty and `SuggestMethod` (review and recipe page) asks `/api/recipes/suggest-method` when tapped; `methodSuggested` travels with shares and is cleared when `planRefresh` brings the real steps. (3) `linkedClaude` names every refusal: an organization over its own spend limit gets a plain 400 without a code, which looked like an unreadable photo; `claude_busy` and `claude_failed` are new and don't open `ClaudeNotice`. The log has Anthropic's message. In the import form a 402 means Claude refused, any other `code` comes from the site. (4) Pasted text no longer needs the word "ingredients".
 - `0.54.5` fix: Sonnet 5.6 (0.54.3, never on `main`) always thinks and answers 400 to `thinking: disabled`, so photo import, new recipes and Thermomix steps failed. They use Sonnet 5.5 with `thinking: between_tools`, its way to turn thinking off, `effort: low` and `max_tokens` 3000 (the same text is about 30% more tokens than on 4.6). `claudeModels.test.ts` checks the pair in every `claude.ask`. Not yet tried with a real request.
-- `0.54.4` feat: Extension 0.3.1 opens YouTube watch-page descriptions and available captions in the Cooked import form. Verified in Dia on the chocolate cake video. Smoke covers delayed caption loading and description-only fallback.
 
 Older releases: **`VERSION_HISTORY.md`** (not loaded automatically; search it).
 
@@ -133,7 +133,7 @@ After merging, if the result differs from remote, the merged value is pushed bac
 - `useUserRecipes.addRecipe` is an upsert (filter by `id`, then prepend)
 - Edit/delete: three-dot menu in `RecipeHero`, only for `user-*` slugs
 - `ImportRecipeModal`: import (default) and edit (`initialDraft` prop) modes; on save calls `onSave?.(recipe)`
-- Photo import: `/api/recipes/import-photo` — POST `{ imageBase64, mimeType }`, returns `{ recipe, heroImageBase64 }`; photo becomes hero image; sets `sourceType: "image"`
+- Photo import: `/api/recipes/import-photo` — POST `{ images: [{ data, mimeType }], only? }`, returns `{ recipe, otherRecipes, dishPicture }`; the chosen cover photo becomes hero image; sets `sourceType: "image"`
 - URL import: `/api/recipes/import` — calls Claude Sonnet for nutrition estimation (fiber included)
 
 ---
@@ -213,8 +213,8 @@ Some sites (e.g. coop.se) output protocol-relative URLs in JSON-LD. These fail N
 ### Photo import — `POST /api/recipes/import-photo`
 
 ```
-1. Receive { imageBase64, mimeType }
-2. extractFromPhoto (lib/recipeImport): Claude vision (claude-sonnet-5-5) with the same recipePrompt as text
+1. Receive { images: [{ data, mimeType }], only? }, 1 to 5 photos of one recipe
+2. extractFromPhotos (lib/recipeImport): Claude vision (claude-sonnet-5-5) with the same recipePrompt as text
 3. Tags, cuisine, times and the page's tips (chefNotes) come in that answer; classifyRecipe only if tags are missing
 4. Nutrition and Thermomix steps are added after save. No steps in the picture → steps: [], SuggestMethod offers one
 ```

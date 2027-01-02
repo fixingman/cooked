@@ -20,7 +20,28 @@ export interface Extracted {
   tags: RecipeTags | null;
 }
 
-const recipePrompt = (from: "text below" | "picture", sourceHint?: string) => `Extract a recipe from the ${from} and return ONLY a valid JSON object with these exact fields (use null for missing values).
+export interface ExtractedFromPhotos extends Extracted {
+  /** Other recipes in the same pictures, by name. */
+  others: string[];
+  /** Index of the picture that shows the dish. */
+  dishPicture: number | null;
+}
+
+export const MAX_NAME = 120;
+export interface Picture { mimeType: string; data: string }
+
+/** What only pictures need: pages that belong together, and recipes that don't. */
+const pictureRules = (count: number, only?: string) => [
+  ...(count > 1 ? ["- The pictures are parts of one recipe (pages, screenshots, the dish), in any order and maybe overlapping. Combine them in cooking order, without repeating anything"] : []),
+  only
+    ? `- Extract only the recipe called ${JSON.stringify(only)}`
+    : "- Name every other separate recipe whose ingredients can be read in otherRecipes. Never a part of the extracted dish, and not one that is only mentioned",
+].join("\n");
+const pictureFields = `,
+  "otherRecipes": ["English name of each other separate recipe", ...] or [],
+  "dishPicture": number of the picture that shows the finished dish best (the first is 1), or null if none does`;
+
+const recipePrompt = (from: "text below" | "picture" | "pictures", sourceHint?: string, rules?: string) => `Extract a recipe from the ${from} and return ONLY a valid JSON object with these exact fields (use null for missing values).
 
 It may be a full recipe page, a structured recipe, or informal cooking notes (e.g. a bullet list of steps). In all cases:
 - Infer a concise recipe title if none is explicitly given
@@ -30,7 +51,7 @@ It may be a full recipe page, a structured recipe, or informal cooking notes (e.
 - Write clean step-by-step instructions, without references to other pages. Never make up a method: if there are no instructions, recipeInstructions is []
 - If there are several separate recipes, extract only the first. Parts of one dish (sauce, batter, filling) belong together
 - If there is no recipe at all, return {}
-- Translate everything to English if it is in another language${sourceHint ? `\n- ${sourceHint}` : ""}
+- Translate everything to English if it is in another language${sourceHint ? `\n- ${sourceHint}` : ""}${rules ? `\n${rules}` : ""}
 
 {
   "name": "recipe title",
@@ -51,17 +72,22 @@ It may be a full recipe page, a structured recipe, or informal cooking notes (e.
   "mealTimes": ["breakfast"|"lunch"|"dinner"|"snack"|"dessert" — at least one; a light dish is lunch, a hearty main is dinner],
   "typeTags": ["soup"|"pasta"|"bake"|"salad"|"freezable" — only tags that clearly apply, freezable only if it says so, can be empty array],
   "thermomixSuitable": true if a step mixes, blends, chops, cooks, steams or kneads; false for pure assembly or a salad,
-  "chefNotes": "every tip it gives beside the steps: making ahead, storing, reheating, variations, serving, warnings, and the amount it makes if that isn't a number of portions. Concise prose in metric units, only what it says itself, or null"
+  "chefNotes": "every tip it gives beside the steps: making ahead, storing, reheating, variations, serving, warnings, and the amount it makes if that isn't a number of portions. Concise prose in metric units, only what it says itself, or null"${rules ? pictureFields : ""}
 }
 
 Return ONLY the JSON object, no explanation, no markdown fences.`;
 
-/** The recipe in Claude's answer. Null when there is none: an empty recipe is never handed to the cook. */
-function readAnswer(data: { content?: { text?: string }[] }, sourceUrl: string, id: string): Extracted | null {
+type Answer = { content?: { text?: string }[] };
+function answerJson(data: Answer): Record<string, unknown> | null {
   const raw = data?.content?.find((block) => typeof block.text === "string")?.text?.match(/\{[\s\S]+\}/)?.[0];
-  if (!raw) return null;
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+/** The recipe in Claude's answer. Null when there is none: an empty recipe is never handed to the cook. */
+function readAnswer(data: Answer, sourceUrl: string, id: string): Extracted | null {
+  const schema = answerJson(data);
+  if (!schema) return null;
   try {
-    const schema = JSON.parse(raw);
     const recipe: Recipe = buildRecipeFromSchema({ ...schema, recipeCuisine: schema.cuisine }, sourceUrl, id);
     // A model that finds no recipe (JS-rendered page, wrong page) can still return a titled-but-empty object
     // (seen live: tasteline.com → "Classic Swedish Pancakes", 0 ingredients, 0 steps).
@@ -95,7 +121,8 @@ export async function extractWithClaude(
   return readAnswer(data, sourceUrl, id);
 }
 
-export async function extractFromPhoto(imageBase64: string, mimeType: string, id: string, claude: Claude): Promise<Extracted | null> {
+/** One request, however many pictures. `only`: the recipe to read when the pictures hold several. */
+export async function extractFromPhotos(pictures: Picture[], id: string, claude: Claude, only?: string): Promise<ExtractedFromPhotos | null> {
   const res = await claude.ask({
     model: "claude-sonnet-5-5",
     thinking: { type: "between_tools" }, // off; this model refuses "disabled"
@@ -104,15 +131,24 @@ export async function extractFromPhoto(imageBase64: string, mimeType: string, id
     messages: [{
       role: "user",
       content: [
-        { type: "image", source: { type: "base64", media_type: mimeType, data: imageBase64 } },
-        { type: "text", text: recipePrompt("picture") },
+        ...pictures.map(({ mimeType, data }) => ({ type: "image", source: { type: "base64", media_type: mimeType, data } })),
+        { type: "text", text: recipePrompt(pictures.length > 1 ? "pictures" : "picture", undefined, pictureRules(pictures.length, only)) },
       ],
     }],
   }, AbortSignal.timeout(26_000));
   if (!res.ok) return null;
   const data = await res.json();
   logUsage("photo", data);
-  return readAnswer(data, "", id);
+  const read = readAnswer(data, "", id);
+  if (!read) return null;
+  const { otherRecipes, dishPicture } = answerJson(data)!;
+  const own = read.recipe.title.toLowerCase();
+  const others = !only && Array.isArray(otherRecipes)
+    ? [...new Set(otherRecipes.filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim().slice(0, MAX_NAME)))]
+      .filter((n) => n.toLowerCase() !== own).slice(0, 4)
+    : [];
+  const shown = typeof dishPicture === "number" && pictures[dishPicture - 1] ? dishPicture - 1 : null;
+  return { ...read, others, dishPicture: shown };
 }
 
 async function downloadPhoto(url: string | null): Promise<string | null> {

@@ -14,7 +14,7 @@ Shopping category sorting and pantry matching shipped in 0.56.5.
 
 | # | What | Status |
 |---|------|--------|
-| F-27 | Several pictures for one recipe | 🔴 Next |
+| F-27 | Several pictures for one recipe | 🟡 Built, try with real photos |
 | F-28 | Better image search | 🟡 Reliability live check pending |
 | F-21 | Recipe capture for sites that block Cooked | 🟡 Nearly done |
 | F-15 | Offline on a real iPhone | 🟡 Needs a phone test |
@@ -26,8 +26,8 @@ Shopping category sorting and pantry matching shipped in 0.56.5.
 | F-6, F-7 | Accounts and database | ⏸ Dropbox covers it |
 | — | "Eat at 19:00" | ⏸ Not needed now |
 
-### 🔴 F-27 — Several pictures for one recipe
-Pick two or more screenshots and Cooked reads them together; "add another picture" when the method is missing. Say so when one picture holds two separate recipes (today only the first is imported).
+### 🟡 F-27 — Several pictures for one recipe
+Built in 0.57.0: up to five photos read together, cover choice, a missed page added in the review, a second recipe read on request. Left: try it with real book pages and screenshots (two pages, a page without its method, a page with two recipes).
 
 ### 🟡 F-28 — Better image search
 The picker uses matching Wikipedia articles, Pexels through Pexafy, and Unsplash. Credits stay with selected photos and shared recipes. Pexels search passed a live check on dev. Source lookup and credits checked on dev (0.56.4). Duplicate-photo handling still to check on dev.

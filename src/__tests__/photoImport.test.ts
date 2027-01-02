@@ -60,6 +60,43 @@ describe("importing a picture", () => {
   });
 });
 
+describe("several pictures", () => {
+  const two = { images: [{ data: "aGk=", mimeType: "image/jpeg" }, { data: "aG8=", mimeType: "image/png" }] };
+  const sent = (ask: ReturnType<typeof claude>) => JSON.parse(ask.mock.calls[0][1].body as string).messages[0].content;
+
+  it("are read together in one request, naming the other recipe and the picture of the dish", async () => {
+    const ask = claude({ ...dulce, otherRecipes: ["Alfajores", "dulce de leche", "Alfajores", " "], dishPicture: 2 });
+    const answer = await (await post(importPhoto, two)).json();
+    expect(ask).toHaveBeenCalledTimes(1);
+    const content = sent(ask);
+    expect(content.map((c: { type: string }) => c.type)).toEqual(["image", "image", "text"]);
+    expect(content[1].source).toEqual({ type: "base64", media_type: "image/png", data: "aG8=" });
+    expect(content[2].text).toContain("parts of one recipe");
+    expect(answer).toMatchObject({ otherRecipes: ["Alfajores"], dishPicture: 1 });
+    expect(answer.heroImageBase64).toBeUndefined(); // the app has the photos already
+  });
+
+  it("can read one recipe by name, and a picture number that doesn't exist is ignored", async () => {
+    const ask = claude({ ...dulce, otherRecipes: ["Flan"], dishPicture: 7 });
+    const answer = await (await post(importPhoto, { ...two, only: "Alfajores" })).json();
+    expect(sent(ask)[2].text).toContain('Extract only the recipe called "Alfajores"');
+    expect(answer).toMatchObject({ otherRecipes: [], dishPicture: null });
+  });
+
+  it("are refused when there are none, too many, or the wrong kind", async () => {
+    const ask = claude(dulce);
+    for (const images of [[], Array(6).fill(two.images[0]), [{ data: "aGk=", mimeType: "image/heic" }], [null]]) {
+      expect((await post(importPhoto, { images })).status).toBe(400);
+    }
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("an app from before still gets its one photo back", async () => {
+    claude(dulce);
+    expect((await (await post(importPhoto, photo)).json()).heroImageBase64).toBe("data:image/jpeg;base64,aGk=");
+  });
+});
+
 it("plain notes without the word ingredients are read", async () => {
   claude({ ...dulce, name: "Tahini sauce" });
   const res = await post(importText, { text: "Tahini sauce: Tahini 300g, Lemon juice 3, Olive oil 20ml, Salt, 3 ice cubes. Speed 6" });

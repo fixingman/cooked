@@ -1,5 +1,6 @@
 # Version history (older releases)
 
+- `0.54.4` feat: Extension 0.3.1 opens YouTube watch-page descriptions and available captions in the Cooked import form. Verified in Dia on the chocolate cake video. Smoke covers delayed caption loading and description-only fallback.
 - `0.54.3` fix: Shopping shows low-stock labels within grocery categories. Haiku 5.5 handles saved recipe matching, concepts, standalone translation and pantry categorization. Sonnet 5.6 handles full recipe generation, photo imports and Thermomix adaptation.
 
 - `0.54.2` perf: `extractWithClaude` uses Haiku 5.5 with low effort and extended thinking disabled for recipe text. Live extraction quality remains to be verified.

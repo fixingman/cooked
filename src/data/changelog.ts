@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.57.0",
+    date: "2027-01-02",
+    notes: [
+      "Import several photos as one recipe: pick up to five pages or screenshots, choose the cover, and add a page you missed. If there is another recipe in your photos, Cooked offers to read it next.",
+    ],
+  },
+  {
     version: "0.56.5",
     date: "2027-01-02",
     notes: [

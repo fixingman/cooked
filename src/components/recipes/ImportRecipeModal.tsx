@@ -7,12 +7,13 @@ import { offerUndo } from "@/lib/pendingUndo";
 import { snapshotFields } from "@/lib/nutritionAdjust";
 import { SuggestMethod } from "@/components/recipes/SuggestMethod";
 import { PARSER_VERSION } from "@/lib/parserVersion";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Link2, Loader2, Check, AlertCircle, AlertTriangle, ChefHat, Clock, Users, Globe, ArrowLeft, Camera, } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { detectImport, parseLink, unfetchableReason } from "@/lib/detectImport";
-import { shrinkImage } from "@/lib/shrinkImage";
+import { forUpload, MAX_PHOTOS, preparePhotos, tooLarge } from "@/lib/importPhotos";
+import { OtherRecipes, ReadingPhotos, ReviewPhotos } from "@/components/recipes/ImportPhotos";
 import { useUserRecipes } from "@/hooks/useUserRecipes";
 import { findDuplicate, findSameTitle } from "@/lib/recipeIdentity";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
@@ -31,10 +32,6 @@ const MEAL_TIMES: { value: MealTime; label: string }[] = [
 type Stage = "input" | "loading" | "review" | "error";
 /** What is being read, for the loading and error wording. */
 type ImportMode = "url" | "photo" | "text";
-
-const SERVER_PHOTO_TYPES = /^data:image\/(jpeg|png|webp|gif);/;
-/** A function request tops out around 6 MB. */
-const MAX_UPLOAD_CHARS = 5_500_000;
 
 interface ImportRecipeModalProps {
   onClose: () => void;
@@ -81,7 +78,18 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   const [chosenId, setChosenId] = useState<string | null>(null); // same-named recipe picked to be updated
   const [heroImageBase64, setHeroImageBase64] = useState<string | null>(null);
   const [enrichments, setEnrichments] = useState<{ nutritionSource?: "ai" | "json-ld" | "none"; thermomix: boolean; thermomixSuitable?: boolean; translationFailed?: boolean } | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]); // what the recipe is read from, as data URLs
+  const [loadingCount, setLoadingCount] = useState(1); // known before the photos are prepared
+  const [cover, setCover] = useState(0);
+  const [coverChosen, setCoverChosen] = useState(false);
+  const [readingName, setReadingName] = useState<string>(); // one of several recipes in the photos
+  const [others, setOthers] = useState<string[]>([]);
+  const [queued, setQueued] = useState<string[]>([]);
+  const [savedTitle, setSavedTitle] = useState("");
+  const [addError, setAddError] = useState("");
+  const [canRetryPhotos, setCanRetryPhotos] = useState(false);
+  const addingRef = useRef(false);
+  const roundRef = useRef(0); // one window can save several recipes, one after the other
   const [isDragging, setIsDragging] = useState(false);
   const [tmEnrichState, setTmEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
   const [nutritionEnrichState, setNutritionEnrichState] = useState<"idle" | "pending" | "done" | "failed">("idle");
@@ -229,54 +237,117 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
     }
   }
 
-  const handlePhotoImport = useCallback(async (file: File) => {
-    setImportMode("photo");
-    if (!file.type.startsWith("image/")) { setInputError("That file isn't a photo."); return; }
-    setInputError("");
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const original = e.target?.result as string;
-      setPhotoPreview(original);
-      setStage("loading");
-      setError("");
-      // Phone photos are too big to send as they are, and the reader doesn't need the extra pixels.
-      const dataUrl = await shrinkImage(original, { convert: !SERVER_PHOTO_TYPES.test(original) });
+  function choosePhotos(adding: boolean) {
+    addingRef.current = adding;
+    fileInputRef.current?.click();
+  }
 
-      const [, mimeType, base64] = dataUrl.match(/^data:([^;]+);base64,(.+)$/) ?? [];
-      if (!base64 || !SERVER_PHOTO_TYPES.test(dataUrl) || dataUrl.length > MAX_UPLOAD_CHARS) {
-        setError("This photo couldn't be prepared. Try a JPEG or PNG, or a screenshot of it.");
-        setStage("error");
+  /** New photos: on their own, or added to the ones this recipe was read from. */
+  async function handlePhotos(files: File[], adding = false) {
+    const say = adding ? setAddError : setInputError;
+    const images = files.filter(f => f.type.startsWith("image/"));
+    say("");
+    if (!images.length) return say("That file isn't a photo.");
+    const before = adding ? photos : [];
+    if (before.length + images.length > MAX_PHOTOS) return say(`A recipe can have up to ${MAX_PHOTOS} photos.`);
+    setImportMode("photo");
+    setLoadingCount(before.length + images.length);
+    setStage("loading");
+    try {
+      const all = [...before, ...await preparePhotos(images)];
+      if (tooLarge(all)) throw new Error("too large");
+      await readPhotos(all, { adding, only: adding ? readingName : undefined });
+    } catch {
+      const problem = images.length > 1 || adding
+        ? "These photos couldn't be prepared. Try fewer, or use JPEG or PNG."
+        : "This photo couldn't be prepared. Try a JPEG or PNG, or a screenshot of it.";
+      if (adding) { setAddError(problem); setStage("review"); return; }
+      setPhotos([]);
+      setError(problem);
+      setStage("error");
+    }
+  }
+
+  /** `only`: one of the other recipes found in these photos. */
+  async function readPhotos(all: string[], { adding = false, only }: { adding?: boolean; only?: string } = {}) {
+    const before = photos;
+    setImportMode("photo");
+    setPhotos(all);
+    setLoadingCount(all.length);
+    setReadingName(only);
+    setStage("loading");
+    setError("");
+    const fail = (message: string, retry: boolean) => {
+      if (adding) { // the recipe read so far is still good
+        setPhotos(before);
+        setAddError(`The new photo wasn't added. ${message}`);
+        setStage("review");
         return;
       }
-
-      setStage("loading");
-      setError("");
-      try {
-        const res = await aiFetch("/api/recipes/import-photo", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64: base64, mimeType }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.recipe) {
-          setError(data.error ?? "Could not extract a recipe from this image.");
-          setStage("error");
-          return;
-        }
-        setDraft(data.recipe);
-        setEditTitle(data.recipe.title);
-        setEditDesc(data.recipe.description);
-        setEditMealTimes(data.recipe.mealTimes);
-        if (data.heroImageBase64) setHeroImageBase64(data.heroImageBase64);
-        if (data.enrichments) setEnrichments(data.enrichments);
-          setStage("review");
-      } catch {
-        setError("Network error — check your connection and try again.");
-        setStage("error");
-      }
+      setError(message);
+      setCanRetryPhotos(retry);
+      setStage("error");
     };
-    reader.readAsDataURL(file);
-  }, []);
+    try {
+      const res = await aiFetch("/api/recipes/import-photo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images: all.map(forUpload), only }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.recipe) return fail(data.error ?? "Could not extract a recipe from this image.", res.status !== 422);
+      const read = data.recipe as Recipe;
+      const kept = adding ? draft : null;
+      // Still no method on the added page: a suggestion made before stays.
+      setDraft(kept?.methodSuggested && !read.steps.length ? { ...read, steps: kept.steps, methodSuggested: true } : read);
+      // What the cook already changed by hand in the review stays.
+      if (!kept || editTitle === kept.title) setEditTitle(read.title);
+      if (!kept || editDesc === kept.description) setEditDesc(read.description);
+      if (!kept || editMealTimes.join() === kept.mealTimes.join()) setEditMealTimes(read.mealTimes);
+      const shown = adding && coverChosen ? cover : data.dishPicture ?? 0;
+      setCover(shown);
+      setHeroImageBase64(all[shown]);
+      if (data.enrichments) setEnrichments(data.enrichments);
+      if (!only) {
+        const names: string[] = data.otherRecipes ?? [];
+        setOthers(names);
+        setQueued(q => q.filter(n => names.includes(n)));
+      }
+      setStage("review");
+    } catch {
+      fail("Network error — check your connection and try again.", true);
+    }
+  }
+
+  /** On to another recipe in the same photos, in the same window. */
+  function readOther(name: string, saved?: string) {
+    roundRef.current++;
+    setSavedTitle(saved ?? "");
+    setOthers(names => names.filter(n => n !== name));
+    setQueued(names => names.filter(n => n !== name));
+    setDraft(null);
+    setChosenId(null);
+    setSaving(false);
+    setCoverChosen(false);
+    setAddError("");
+    setEnrichments(null);
+    setTmEnrichState("idle");
+    setNutritionEnrichState("idle");
+    setTimesEnrichState("idle");
+    void readPhotos(photos, { only: name });
+  }
+
+  function forgetPhotos() {
+    setPhotos([]);
+    setOthers([]);
+    setQueued([]);
+    setReadingName(undefined);
+    setSavedTitle("");
+    setCoverChosen(false);
+    setCanRetryPhotos(false);
+    setAddError("");
+    setHeroImageBase64(null);
+  }
 
   function toggleMealTime(mt: MealTime) {
     setEditMealTimes(prev =>
@@ -297,6 +368,8 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
   async function handleSave() {
     if (!draft || duplicateOf) return;
     setSaving(true);
+    const round = roundRef.current;
+    const ifShown = (update: () => void) => { if (round === roundRef.current) update(); };
     let finalRecipe: Recipe = {
       ...draft,
       title: editTitle.trim() || draft.title,
@@ -349,12 +422,12 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
         .then(data => {
           if (data.steps) {
             updateRecipe(recipeId, { steps: data.steps, thermomixAvailable: true });
-            setTmEnrichState("done");
+            ifShown(() => setTmEnrichState("done"));
           } else {
-            setTmEnrichState("failed");
+            ifShown(() => setTmEnrichState("failed"));
           }
         })
-        .catch(() => setTmEnrichState("failed"));
+        .catch(() => ifShown(() => setTmEnrichState("failed")));
     }
 
     // Fire time estimation in the background after save — only when all times are missing.
@@ -375,12 +448,12 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
         .then(data => {
           if (data.times) {
             updateRecipe(recipeId, { ...data.times, timesEstimated: true });
-            setTimesEnrichState("done");
+            ifShown(() => setTimesEnrichState("done"));
           } else {
-            setTimesEnrichState("failed");
+            ifShown(() => setTimesEnrichState("failed"));
           }
         })
-        .catch(() => setTimesEnrichState("failed"));
+        .catch(() => ifShown(() => setTimesEnrichState("failed")));
     }
 
     // Fire nutrition estimation in the background after save — deferred to keep import fast.
@@ -401,13 +474,16 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           if (data.nutrition) {
             const patch = { ...data.nutrition, ...(data.servings ? { servings: data.servings } : {}) };
             updateRecipe(recipeId, patch);
-            setNutritionEnrichState("done");
+            ifShown(() => setNutritionEnrichState("done"));
           } else {
-            setNutritionEnrichState("failed");
+            ifShown(() => setNutritionEnrichState("failed"));
           }
         })
-        .catch(() => setNutritionEnrichState("failed"));
+        .catch(() => ifShown(() => setNutritionEnrichState("failed")));
     }
+
+    const next = others.find(n => queued.includes(n));
+    if (next && !isEditMode && !onSave) return readOther(next, finalRecipe.title);
 
     onSave?.(finalRecipe);
     // Callers that provide onSave are responsible for navigation (avoids double push).
@@ -470,7 +546,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           if (stage !== "input" || !e.dataTransfer.files.length) return;
           e.preventDefault();
           setIsDragging(false);
-          handlePhotoImport(e.dataTransfer.files[0]);
+          handlePhotos(Array.from(e.dataTransfer.files));
         }}
       >
         {/* Mobile drag handle */}
@@ -483,7 +559,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           <div className="flex items-center gap-2">
             {stage === "review" && !isEditMode && (
               <button
-                onClick={() => { setStage("input"); setDraft(null); setPhotoPreview(null); setChosenId(null); }}
+                onClick={() => { setStage("input"); setDraft(null); forgetPhotos(); setChosenId(null); }}
                 className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-parchment-200 transition-colors -ml-1"
               >
                 <ArrowLeft size={17} className="text-ink-500" />
@@ -549,10 +625,11 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
           {/* Hero banner (review only) — full-width, part of scroll */}
           {stage === "review" && draft && (
             <div className="relative w-full h-48 bg-parchment-200 shrink-0">
-              {draft.heroImageUrl ? (
+              {draft.heroImageUrl || photos[cover] ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={draft.heroImageUrl}
+                  key={draft.heroImageUrl || cover}
+                  src={draft.heroImageUrl || photos[cover]}
                   alt={draft.title}
                   className="w-full h-full object-cover"
                   onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = "none"; }}
@@ -570,6 +647,20 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
               )}
             </div>
           )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            aria-label="Photos of the recipe"
+            className="hidden"
+            onChange={e => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = ""; // so the same photo can be picked again
+              if (files.length) handlePhotos(files, addingRef.current);
+            }}
+          />
 
           <div className="p-5 space-y-5">
 
@@ -603,10 +694,10 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     }}
                     onPaste={e => {
                       // An image on the clipboard with no text is a photo or screenshot.
-                      const image = Array.from(e.clipboardData.files).find(f => f.type.startsWith("image/"));
-                      if (image && !e.clipboardData.getData("text/plain")) {
+                      const images = Array.from(e.clipboardData.files).filter(f => f.type.startsWith("image/"));
+                      if (images.length && !e.clipboardData.getData("text/plain")) {
                         e.preventDefault();
-                        handlePhotoImport(image);
+                        handlePhotos(images);
                       }
                     }}
                     placeholder={sourceEdit ? "Paste the recipe text…" : "Paste a link or a recipe…"}
@@ -617,26 +708,14 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                   <div className="px-2 pb-2">
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => choosePhotos(false)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-parchment-100 text-xs font-medium text-ink-700 shadow-sm hover:bg-parchment-300 transition-colors"
                     >
                       <Camera size={14} />
-                      Photo
+                      Photos
                     </button>
                   </div>
                 </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    e.target.value = ""; // so the same photo can be picked again
-                    if (file) handlePhotoImport(file);
-                  }}
-                />
-
                 {inputError && (
                   <div role="alert" className="text-xs text-red-500 space-y-2">
                     <p>{inputError}</p>
@@ -680,7 +759,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     ? "A bit more text is needed to find a recipe."
                     : asText
                       ? "All pasted content is private for you."
-                      : "Recipe sites, copied text, or a photo of a page. Any language."}
+                      : `Recipe sites, copied text, or up to ${MAX_PHOTOS} photos of one recipe. Any language.`}
                 </p>
               </>
             )}
@@ -688,18 +767,16 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
             {/* Loading */}
             {stage === "loading" && (
               <div className="flex flex-col items-center gap-4 py-20 text-center">
-                <div className="relative w-14 h-14 bg-parchment-200 rounded-full overflow-hidden flex items-center justify-center">
-                  {importMode === "photo" && photoPreview && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photoPreview} alt="" className="absolute inset-0 w-full h-full object-cover opacity-40" />
-                  )}
-                  <Loader2 size={24} className="relative text-saffron-500 animate-spin" />
-                </div>
-                <div>
+                {importMode === "photo" && photos.length > 0 ? <ReadingPhotos photos={photos} /> : (
+                  <div className="w-14 h-14 bg-parchment-200 rounded-full flex items-center justify-center">
+                    <Loader2 size={24} className="text-saffron-500 animate-spin" />
+                  </div>
+                )}
+                <div role="status">
                   <p className="font-serif text-ink-900">
-                    {importMode === "photo" ? "Reading photo…" : importMode === "text" ? "Reading recipe text…" : "Fetching recipe…"}
+                    {importMode === "photo" ? (readingName ? <>Reading &ldquo;{readingName}&rdquo;…</> : loadingCount > 1 ? `Reading ${loadingCount} photos as one recipe…` : "Reading photo…") : importMode === "text" ? "Reading recipe text…" : "Fetching recipe…"}
                   </p>
-                  <p className="text-sm text-ink-400 mt-1">Extracting ingredients and steps</p>
+                  <p className="text-sm text-ink-400 mt-1">{savedTitle ? <>&ldquo;{savedTitle}&rdquo; is saved</> : "Extracting ingredients and steps"}</p>
                 </div>
               </div>
             )}
@@ -720,12 +797,21 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     Paste the recipe text instead
                   </motion.button>
                 )}
+                {importMode === "photo" && canRetryPhotos && photos.length > 0 && (
+                  <motion.button
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => readPhotos(photos, { only: readingName })}
+                    className="w-full py-2.5 bg-saffron-500 text-white rounded-xl text-sm font-medium hover:bg-saffron-600 transition-colors"
+                  >
+                    Try again
+                  </motion.button>
+                )}
                 <motion.button
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => { setErrorNeedsText(false); setStage("input"); setPhotoPreview(null); }}
+                  onClick={() => { setErrorNeedsText(false); setStage("input"); forgetPhotos(); }}
                   className="w-full py-2.5 bg-parchment-200 text-ink-700 rounded-xl text-sm font-medium hover:bg-parchment-300 transition-colors"
                 >
-                  {importMode === "photo" ? "Try a different photo" : importMode === "text" ? "Try again" : "Try a different link"}
+                  {importMode === "photo" ? "Choose other photos" : importMode === "text" ? "Try again" : "Try a different link"}
                 </motion.button>
               </>
             )}
@@ -733,6 +819,26 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
             {/* Review */}
             {stage === "review" && draft && (
               <>
+                {photos.length > 0 && (
+                  <div className="space-y-3">
+                    <ReviewPhotos
+                      photos={photos}
+                      cover={cover}
+                      onCover={i => { setCover(i); setCoverChosen(true); setHeroImageBase64(photos[i]); }}
+                      onAdd={() => choosePhotos(true)}
+                    />
+                    {addError && <p role="alert" className="text-sm text-red-700">{addError}</p>}
+                    {others.length > 0 && !updateOf && (
+                      <OtherRecipes
+                        names={others}
+                        queued={queued}
+                        onToggle={name => setQueued(q => q.includes(name) ? q.filter(n => n !== name) : [...q, name])}
+                        onReadNow={duplicateOf ? name => readOther(name) : undefined}
+                      />
+                    )}
+                  </div>
+                )}
+
                 {/* Stats */}
                 <div className="flex items-center gap-3 text-xs text-ink-500 flex-wrap py-0.5">
                   <span className="flex items-center gap-1">
@@ -747,6 +853,22 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                   <span className="text-parchment-300">·</span>
                   <span>{draft.ingredients.length} ingredients · {draft.steps.length} steps</span>
                 </div>
+
+                {!isEditMode && !duplicateOf && (draft.steps.length === 0 || draft.methodSuggested) && (
+                  <div>
+                    <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-2">Method</p>
+                    {draft.steps.length === 0
+                      ? <SuggestMethod recipe={draft} onAddPhoto={photos.length > 0 && photos.length < MAX_PHOTOS ? () => choosePhotos(true) : undefined} onSuggested={(patch) => setDraft((d) => d && { ...d, ...patch })} />
+                      : (
+                        <div className="rounded-xl bg-parchment-200 p-4 text-sm text-ink-700">
+                          <p className="text-ink-600">Suggested by Cooked, not from the original recipe.</p>
+                          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                            {draft.steps.map((step) => <li key={step.id}>{step.instruction}</li>)}
+                          </ol>
+                        </div>
+                      )}
+                  </div>
+                )}
 
                 {/* Metadata section */}
                 {enrichments && !duplicateOf && (() => {
@@ -806,22 +928,6 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     </div>
                   );
                 })()}
-
-                {!isEditMode && !duplicateOf && (draft.steps.length === 0 || draft.methodSuggested) && (
-                  <div>
-                    <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-2">Method</p>
-                    {draft.steps.length === 0
-                      ? <SuggestMethod recipe={draft} onSuggested={(patch) => setDraft((d) => d && { ...d, ...patch })} />
-                      : (
-                        <div className="rounded-xl bg-parchment-200 p-4 text-sm text-ink-700">
-                          <p className="text-ink-600">Suggested by Cooked, not from the original recipe.</p>
-                          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-                            {draft.steps.map((step) => <li key={step.id}>{step.instruction}</li>)}
-                          </ol>
-                        </div>
-                      )}
-                  </div>
-                )}
 
                 {/* Title */}
                 <div>
@@ -915,7 +1021,7 @@ export function ImportRecipeModal({ onClose, initialDraft, generatedDraft, onSav
                     {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
                     {saving
                       ? (heroImageBase64 && dropboxStatus === "connected" ? "Saving image…" : "Saving…")
-                      : isEditMode ? "Save Changes" : "Save Recipe"}
+                      : isEditMode ? "Save Changes" : others.some(n => queued.includes(n)) ? "Save and read the next" : "Save Recipe"}
                   </motion.button>
                 )}
               </div>

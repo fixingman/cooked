@@ -45,6 +45,7 @@
 | Share recipe with a guest and reopen the same link | API test + browser smoke | ✅ | Separate browser profiles, real share routes and Netlify SDK, local Blob endpoint. Live Netlify verification pending. |
 | Recipe cards with long names and times, 320 and 390 px | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |
 | Recipe card: tap anywhere opens it (touch); cart button with a mouse | script | ✅ (v0.48.5) | `scripts/smoke-cook.mjs` |
+| Several photos as one recipe: limit, cover, added page (also failing), second recipe after saving | unit + script (AI made up) | ✅ (v0.57.0) | `photoImport.test.ts`, `scripts/smoke-cook.mjs`; real Claude answers not tried |
 | Paste update with Undo; timing correction, log, late AI answer | script (AI made up) | ✅ (v0.48.3) | `scripts/smoke-cook.mjs` |
 | Dropbox photos — one download, no swap, no placeholder on return, shown without Dropbox | script + unit (`photoStore`) | ✅ (v0.48.1) | Pretend Dropbox; iPhone storage limits not tried |
 | Refresh — opt-in translate (confirm, one call/recipe, failure leaves recipe unchanged) | unit + browser (translate endpoint intercepted) | ⚠️ (v0.34.0) | Live Claude translation not exercised — check on deployed dev |

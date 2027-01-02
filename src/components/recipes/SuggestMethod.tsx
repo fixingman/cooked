@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Loader2, WandSparkles } from "lucide-react";
+import { Camera, Loader2, WandSparkles } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
 import { aiFetch } from "@/lib/claude/client";
 import type { Recipe } from "@/types/recipe";
 
-/** Shown where a recipe has no method. Asks the AI only when tapped. */
-export function SuggestMethod({ recipe, onSuggested }: { recipe: Recipe; onSuggested: (patch: Partial<Recipe>) => void }) {
+/** Shown where a recipe has no method. Asks the AI only when tapped. `onAddPhoto`: the original may be on another page. */
+export function SuggestMethod({ recipe, onSuggested, onAddPhoto }: { recipe: Recipe; onSuggested: (patch: Partial<Recipe>) => void; onAddPhoto?: () => void }) {
   const { settings } = useSettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,15 +44,29 @@ export function SuggestMethod({ recipe, onSuggested }: { recipe: Recipe; onSugge
 
   return (
     <div className="rounded-xl bg-parchment-200 p-4 text-sm text-ink-700">
-      <p>{settings.aiEnabled
+      <p>{onAddPhoto
+        ? "There is no method in your photos. Is it on another page? Cooked can also suggest one from the ingredients, which won't be the original."
+        : settings.aiEnabled
         ? "The source had no method. Cooked can suggest one from the ingredients: a sensible way to cook it, not the original."
         : "The source had no method."}</p>
+      {onAddPhoto && (
+        <button
+          type="button"
+          onClick={onAddPhoto}
+          disabled={busy}
+          className="mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-ink-900 px-4 text-sm font-medium text-parchment-100 hover:bg-ink-800 disabled:opacity-60 transition-colors"
+        >
+          <Camera size={15} />
+          Add a photo of it
+        </button>
+      )}
       {settings.aiEnabled && (
         <button
           type="button"
           onClick={suggest}
           disabled={busy}
-          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-ink-900 px-4 text-sm font-medium text-parchment-100 hover:bg-ink-800 disabled:opacity-60 transition-colors"
+          className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium disabled:opacity-60 transition-colors ${
+            onAddPhoto ? "bg-parchment-300 text-ink-800 hover:bg-parchment-400" : "bg-ink-900 text-parchment-100 hover:bg-ink-800"}`}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <WandSparkles size={15} />}
           {busy ? "Writing the method…" : "Suggest a method"}

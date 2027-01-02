@@ -1,39 +1,43 @@
 import { withClaude } from "@/lib/claude/server";
 import { classifyRecipe } from "@/lib/recipeEnrichment";
-import { extractFromPhoto } from "@/lib/recipeImport";
+import { MAX_PHOTOS } from "@/lib/importPhotos";
+import { extractFromPhotos, MAX_NAME, type Picture } from "@/lib/recipeImport";
 
 export const maxDuration = 30;
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export const POST = withClaude(async (req, claude) => {
-  let imageBase64: string;
-  let mimeType: string;
+  let body: { images?: { data?: unknown; mimeType?: unknown }[]; only?: unknown; imageBase64?: unknown; mimeType?: unknown };
   try {
-    ({ imageBase64, mimeType } = await req.json());
+    body = await req.json();
   } catch {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
   }
-
-  if (!imageBase64 || typeof imageBase64 !== "string") {
-    return Response.json({ error: "imageBase64 is required" }, { status: 400 });
+  // An app opened before several photos were possible sends one, and expects it back as the cover.
+  const older = typeof body?.imageBase64 === "string";
+  const images = older ? [{ data: body.imageBase64, mimeType: body.mimeType }] : body?.images;
+  if (!Array.isArray(images) || !images.length || images.length > MAX_PHOTOS || images.some((i) => typeof i?.data !== "string" || !i.data)) {
+    return Response.json({ error: `Send 1 to ${MAX_PHOTOS} photos.` }, { status: 400 });
   }
-  if (typeof mimeType !== "string" || !ALLOWED_MIME.includes(mimeType)) {
+  if (images.some((i) => typeof i.mimeType !== "string" || !ALLOWED_MIME.includes(i.mimeType))) {
     return Response.json({ error: "Unsupported image format. Use JPEG, PNG, or WebP." }, { status: 400 });
   }
+  const pictures = images as Picture[];
+  const only = typeof body.only === "string" && body.only.trim() ? body.only.trim().slice(0, MAX_NAME) : undefined;
 
   const id = crypto.randomUUID();
 
   let read;
   try {
-    read = await extractFromPhoto(imageBase64, mimeType, id, claude);
+    read = await extractFromPhotos(pictures, id, claude, only);
   } catch {
     return Response.json({ error: "AI extraction timed out. Try again." }, { status: 504 });
   }
 
   if (!read) {
     return Response.json(
-      { error: "Could not find a recipe in this picture. It needs at least a list of ingredients that can be read." },
+      { error: `Could not find a recipe in ${pictures.length > 1 ? "these photos. They need" : "this photo. It needs"} at least a list of ingredients that can be read.` },
       { status: 422 }
     );
   }
@@ -54,7 +58,9 @@ export const POST = withClaude(async (req, claude) => {
       imageSource: "photo-import" as const,
       imageQuality: "ok" as const,
     },
-    heroImageBase64: `data:${mimeType};base64,${imageBase64}`,
+    otherRecipes: read.others,
+    dishPicture: read.dishPicture,
+    ...(older ? { heroImageBase64: `data:${pictures[0].mimeType};base64,${pictures[0].data}` } : {}),
     enrichments: { nutritionSource: "none", thermomix: false, thermomixSuitable: tags.thermomixSuitable },
   });
 });
