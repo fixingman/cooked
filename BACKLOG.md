@@ -28,7 +28,7 @@ Nutrition adjustment offers more ideas without reopening the sheet (0.56.3).
 Pick two or more screenshots and Cooked reads them together; "add another picture" when the method is missing. Say so when one picture holds two separate recipes (today only the first is imported).
 
 ### 🟡 F-28 — Better image search
-The picker uses matching Wikipedia articles, Pexels through Pexafy, and Unsplash. Credits stay with selected photos and shared recipes. Pexels search passed a live check on dev. Verify the shared search quota, safe source lookup and duplicate-photo handling on dev.
+The picker uses matching Wikipedia articles, Pexels through Pexafy, and Unsplash. Credits stay with selected photos and shared recipes. Pexels search passed a live check on dev. Source lookup and credits checked on dev (0.56.4). Duplicate-photo handling still to check on dev.
 
 ### 🟡 F-21 — Recipe capture for blocked sites
 Food Network (403) and Dotdash (402) refuse Netlify's servers. Getting around that is out of scope; the cook's own browser sends the text instead. The extension (`extensions/cooked-capture`), shared text and the review step shipped in 0.53.0; since 0.54.0 it uses the link when the page has recipe data (faster, no AI to read it) and the text otherwise. Left:

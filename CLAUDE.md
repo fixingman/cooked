@@ -63,6 +63,7 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 **Committing and pushing are human-gated.** Run the checklist and prepare the commit, but wait for the user to say so before `git commit` or `git push`. Exception: if the user explicitly says "commit and push" or equivalent, proceed.
 
 **Version history:**
+- `0.56.4` style: photo credits shortened when shown (`lib/photoCredit`, so saved and shared ones too): "Rachel Claire · Pexels", "E4024 · CC BY-SA 4.0" with both links; the Pexels link goes to the photo's page. `fetchSourceImageUrl` reads 300 KB of the page (was 60; ica.se names its photo at 89 KB). Removed `imageSearchQuota` (0.56.1): on dev it didn't limit (18 requests in 7 s, its cap was 15 a minute), cost two Blobs round trips per search and hid all stock photos if Blobs failed. Pexafy's free plan refuses by itself past 5 a minute / 5,000 a month, without cost; the picker then says Pexels is unavailable.
 - `0.56.3` fix: AdjustSheet offers more nutrition ideas below More / Less. Each request includes previous ideas, keeps the existing list on failure, and filters repeats. Direction changes cancel pending work and preserve each list for the open sheet.
 - `0.56.2` fix: Home recipe rails and Continue Cooking use the recipe card hover shadow on fine pointers; rail overlays also avoid sticky touch hover.
 - `0.56.1` fix: Image search protects stock-provider quotas with a shared Netlify Blobs counter and a short per-instance cache. The picker reports unavailable sources, retries Wikipedia after generic adjectives, and compares small image samples in the browser to remove close duplicates without AI. Source-page image discovery pins public IPv4 addresses and checks redirects. The shared counter and source lookup still need a live dev check.
@@ -72,7 +73,6 @@ Trigger phrases are **shortcuts to invoke a routine on demand** — not precondi
 - `0.54.5` fix: Sonnet 5.6 (0.54.3, never on `main`) always thinks and answers 400 to `thinking: disabled`, so photo import, new recipes and Thermomix steps failed. They use Sonnet 5.5 with `thinking: between_tools`, its way to turn thinking off, `effort: low` and `max_tokens` 3000 (the same text is about 30% more tokens than on 4.6). `claudeModels.test.ts` checks the pair in every `claude.ask`. Not yet tried with a real request.
 - `0.54.4` feat: Extension 0.3.1 opens YouTube watch-page descriptions and available captions in the Cooked import form. Verified in Dia on the chocolate cake video. Smoke covers delayed caption loading and description-only fallback.
 - `0.54.3` fix: Shopping shows low-stock labels within grocery categories. Haiku 5.5 handles saved recipe matching, concepts, standalone translation and pantry categorization. Sonnet 5.6 handles full recipe generation, photo imports and Thermomix adaptation.
-- `0.54.2` perf: `extractWithClaude` uses Haiku 5.5 with low effort and extended thinking disabled for recipe text. Live extraction quality remains to be verified.
 
 Older releases: **`VERSION_HISTORY.md`** (not loaded automatically; search it).
 

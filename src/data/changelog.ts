@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.56.4",
+    date: "2027-01-02",
+    notes: [
+      "Photo credits are much shorter, and Change image finds the original photo on more recipe sites.",
+    ],
+  },
+  {
     version: "0.56.3",
     date: "2027-01-02",
     notes: [

@@ -47,7 +47,7 @@ async function readPage(address: string, signal: AbortSignal, redirects = 0): Pr
       response.setEncoding("utf8");
       response.on("data", chunk => {
         html += chunk;
-        if (html.length > 60_000) response.destroy();
+        if (html.length > 300_000) response.destroy(); // ica.se names its photo 89 KB in
       });
       response.on("end", () => resolve(html));
       response.on("close", () => resolve(html));

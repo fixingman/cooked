@@ -142,6 +142,6 @@ Every model call logs token counts via `lib/aiUsage.logUsage` (`[ai]` lines in f
 
 Import window: one box (link or text, `lib/detectImport`) plus Photo; photos are shrunk before upload.
 
-Image search uses a strongly consistent `image-search-quota` Netlify Blob counter, per-instance stock cache, and browser-side photo comparison. Source-page image discovery connects only to validated public IPv4 addresses and revalidates redirects.
+Image search uses a per-instance stock cache and browser-side photo comparison; Pexafy and Unsplash enforce their own limits. Credits are shortened when shown (`lib/photoCredit`). Source-page image discovery connects only to validated public IPv4 addresses and revalidates redirects.
 
 AdjustSheet keeps nutrition ideas per direction while open. More ideas makes a paid Haiku request and passes earlier ideas to avoid repeats.

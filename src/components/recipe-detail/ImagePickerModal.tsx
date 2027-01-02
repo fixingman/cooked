@@ -7,6 +7,7 @@ import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { uploadBinary } from "@/lib/dropbox/client";
 import { makeRecipePhoto } from "@/lib/recipePhoto";
 import { deduplicatePhotos } from "@/lib/deduplicatePhotos";
+import { PhotoCredit } from "@/components/ui/PhotoCredit";
 import type { ImageCredit, Recipe } from "@/types/recipe";
 
 interface ImageOption {
@@ -341,12 +342,7 @@ export function ImagePickerModal({ recipe, currentSrc, onClose }: ImagePickerMod
                           </div>
                         )}
                       </button>
-                      {img.credit && (
-                        <div className="text-[10px] leading-tight text-ink-500 break-words">
-                          <a href={img.credit.url} target="_blank" rel="noreferrer" className="underline">{img.credit.text}</a>
-                          {img.credit.licenseUrl && <> · <a href={img.credit.licenseUrl} target="_blank" rel="noreferrer" className="underline">License</a></>}
-                        </div>
-                      )}
+                      <PhotoCredit credit={img.credit} className="text-[10px] leading-tight text-ink-500 break-words" />
                     </div>
                   );
                 })}

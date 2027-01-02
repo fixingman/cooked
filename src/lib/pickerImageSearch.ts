@@ -1,5 +1,4 @@
 import { decodeEntities } from "@/lib/htmlEntities";
-import { reserveImageSearch } from "@/lib/imageSearchQuota";
 import type { ImageCredit } from "@/types/recipe";
 
 export interface SearchImage {
@@ -44,7 +43,6 @@ async function searchStockSources(query: string, shorter: string, title: string)
 
   async function searchPexafy(q: string): Promise<SearchImage[]> {
     if (!pexafy) return [];
-    if (!await reserveImageSearch()) throw new Error("Image search limit reached");
     const params = new URLSearchParams({ q: `A photo of the prepared dish ${q}`, source: "Pexels", orientation: "landscape", per_page: "9" });
     const res = await fetch(`https://api.pexafy.com/api/v1/search/photos?${params}`, {
       headers: { "x-api-key": pexafy }, signal: deadline(),
@@ -59,14 +57,13 @@ async function searchStockSources(query: string, shorter: string, title: string)
       if (!url || !thumb || photo.source !== "Pexels" || typeof credit !== "string" || !credit.trim()) return [];
       return [{
         url, thumb, alt: photo.alt_description || photo.description || title,
-        credit: { text: credit, url: "https://pexafy.com/legal/licenses/#pexels" },
+        credit: { text: credit, url: httpsUrl(photo.source_image_url) ?? "https://pexafy.com/legal/licenses/#pexels" },
       }];
     });
   }
 
   async function searchUnsplash(q: string): Promise<SearchImage[]> {
     if (!unsplash) return [];
-    if (!await reserveImageSearch()) throw new Error("Image search limit reached");
     const params = new URLSearchParams({ query: q, per_page: "9", orientation: "landscape", content_filter: "high" });
     const res = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
       headers: { Authorization: `Client-ID ${unsplash}` }, signal: deadline(),
