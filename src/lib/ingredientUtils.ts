@@ -35,16 +35,38 @@ function stripLeadingUnit(s: string): string {
   return s.replace(LEADING_UNIT, "").replace(BARE_UNIT, "");
 }
 
+// Only fold known food plurals. Generic stemming would conflate words such as
+// "molasses", "hummus", and "couscous" with unrelated names.
+const FOOD_PLURALS: Record<string, string> = {
+  apples: "apple", pears: "pear", bananas: "banana", oranges: "orange",
+  mandarins: "mandarin", clementines: "clementine", lemons: "lemon", limes: "lime",
+  berries: "berry", strawberries: "strawberry", blueberries: "blueberry",
+  raspberries: "raspberry", blackberries: "blackberry", cherries: "cherry",
+  grapes: "grape", mangoes: "mango", peaches: "peach", plums: "plum",
+  apricots: "apricot", figs: "fig", onions: "onion", shallots: "shallot",
+  leeks: "leek", carrots: "carrot", potatoes: "potato", parsnips: "parsnip",
+  turnips: "turnip", radishes: "radish", tomatoes: "tomato", peppers: "pepper",
+  chillies: "chilli", chilies: "chili", courgettes: "courgette", zucchinis: "zucchini",
+  aubergines: "aubergine", eggplants: "eggplant", cucumbers: "cucumber",
+  avocados: "avocado", peas: "pea", beans: "bean", mushrooms: "mushroom",
+  leaves: "leaf", almonds: "almond", hazelnuts: "hazelnut", walnuts: "walnut",
+  cashews: "cashew", pistachios: "pistachio", eggs: "egg", lentils: "lentil",
+};
+
+function foldFoodPlural(name: string): string {
+  return name.replace(/\b[a-z]+$/, word => Object.hasOwn(FOOD_PLURALS, word) ? FOOD_PLURALS[word] : word);
+}
+
 /** Normalise an ingredient name for pantry comparison (lowercase, no prep context). */
 export function normalizeForMatch(name: string): string {
-  return stripLeadingUnit(
+  return foldFoodPlural(stripLeadingUnit(
     stripPrep(name.replace(/\(.*?\)/g, "").split(",")[0])
       .replace(/\s+/g, " ")
       .trim()
   )
     .toLowerCase()
     // "minced beef" and "ground beef" are the same thing
-    .replace(new RegExp(`\\bminced (?=(?:${MEAT})\\b)`, "g"), "ground ");
+    .replace(new RegExp(`\\bminced (?=(?:${MEAT})\\b)`, "g"), "ground "));
 }
 
 /** Clean an ingredient name for storing in pantry: strip prep context, preserve sentence case. */

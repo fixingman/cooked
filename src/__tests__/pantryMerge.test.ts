@@ -38,6 +38,13 @@ describe("pantry duplicate reconciliation", () => {
     expect(liveOnly(merge([], [legacy, onion, beef, groundBeef]))).toEqual([onion, beef, groundBeef]);
   });
 
+  it("reconciles singular and plural duplicates while preserving different ingredients", () => {
+    const lime = item("a", "Lime", 2, true);
+    const limes = item("b", "Limes", 3);
+    const juice = item("c", "Lime juice", 3);
+    expect(liveOnly(merge([lime], [limes, juice]))).toEqual([limes, juice]);
+  });
+
   it("picks the same entry in either merge order when stock times tie", () => {
     const a = item("a", "Onion", 2);
     const b = item("b", "Chopped onion", 2, true);

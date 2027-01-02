@@ -17,6 +17,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.56.5",
+    date: "2027-01-02",
+    notes: [
+      "Shopping sorts ingredients by name and keeps matching pantry items in step, even when one name is plural.",
+    ],
+  },
+  {
     version: "0.56.4",
     date: "2027-01-02",
     notes: [

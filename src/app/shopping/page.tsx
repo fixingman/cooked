@@ -141,7 +141,7 @@ export default function ShoppingPage() {
     }
     const groups = CATEGORY_ORDER.flatMap(category => {
       const items = byCategory.get(category);
-      return items ? [{ category, label: CATEGORY_LABELS[category], items }] : [];
+      return items ? [{ category, label: CATEGORY_LABELS[category], items: items.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })) }] : [];
     });
     return { lowNames, groups };
   }, [list, pantryItems]);

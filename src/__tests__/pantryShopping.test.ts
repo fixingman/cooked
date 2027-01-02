@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useShoppingList } from "@/hooks/useShoppingList";
+import { stockedShoppingNames, useShoppingList } from "@/hooks/useShoppingList";
 import { usePantry } from "@/hooks/usePantry";
 import type { PantryItem } from "@/types/pantry";
 import type { ShoppingItem } from "@/types/shoppingList";
@@ -32,6 +32,33 @@ beforeEach(() => {
 });
 
 describe("pantry and shopping stock changes", () => {
+  it("pairs singular and plural shopping and pantry names without duplicating them", () => {
+    usePantry().addItem("Lime");
+    const pantryId = stores["/pantry.json"][0].id;
+    useShoppingList().addManual("Limes");
+    useShoppingList().addManual("lime");
+    expect(stores["/shopping-list.json"]).toHaveLength(1);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryId, name: "Lime", low: true }]);
+    useShoppingList().toggleChecked(stores["/shopping-list.json"][0].id);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryId, low: false }]);
+  });
+
+  it("repairs an existing stocked match without creating duplicates, and checkoff stocks it", () => {
+    usePantry().addItem("Lime");
+    const pantryId = stores["/pantry.json"][0].id;
+    useShoppingList().addManual("lime");
+    usePantry().addItem("Lime"); // An older or out-of-sync pantry entry.
+    const list = stores["/shopping-list.json"];
+    expect(stockedShoppingNames(list, stores["/pantry.json"])).toEqual(["Lime"]);
+    const pantry = usePantry();
+    for (const name of stockedShoppingNames(list, stores["/pantry.json"])) pantry.addItemLow(name);
+    expect(stockedShoppingNames(list, stores["/pantry.json"])).toEqual([]);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryId, low: true }]);
+    useShoppingList().toggleChecked(list[0].id);
+    expect(stores["/pantry.json"]).toMatchObject([{ id: pantryId, low: false }]);
+    expect(stores["/shopping-list.json"]).toEqual([]);
+  });
+
   it("adds a missing pantry item as low and stocks it on checkoff", () => {
     useShoppingList().addManual("Onion");
     const [pantryItem] = stores["/pantry.json"];

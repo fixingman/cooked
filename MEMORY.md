@@ -20,6 +20,8 @@ Next.js 16 App Router · TypeScript · Tailwind CSS · Framer Motion · Lucide R
 
 Home recipe rails and Continue Cooking use the recipe card hover shadow on fine pointers; reduced-motion settings shorten transitions.
 
+Shopping lists sort within each category. Pantry and shopping match a conservative set of singular and plural food names; listed pantry items are marked low.
+
 ## Routes
 | Route | Type | Notes |
 |-------|------|-------|

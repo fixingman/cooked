@@ -1,11 +1,12 @@
 "use client";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useDropboxAuth } from "@/hooks/useDropboxAuth";
 import { useSyncedCollection } from "@/hooks/useSyncedCollection";
 import { usePantry } from "@/hooks/usePantry";
 import { normalizeForMatch, cleanForPantry } from "@/lib/ingredientUtils";
 import type { ShoppingItem, ShoppingSource } from "@/types/shoppingList";
 import type { Ingredient } from "@/types/recipe";
+import type { PantryItem } from "@/types/pantry";
 
 // After the id-level last-write-wins merge, collapse lines for the same ingredient added on two
 // devices (two UUIDs). The survivor combines sources/flags; the loser is tombstoned so it can't
@@ -47,6 +48,19 @@ export function dedupeShoppingItems(merged: ShoppingItem[]): ShoppingItem[] {
   return out;
 }
 
+export function stockedShoppingNames(list: ShoppingItem[], pantry: PantryItem[]): string[] {
+  const stock = new Map(pantry.map(item => [normalizeForMatch(item.name), Boolean(item.low)]));
+  const names: string[] = [];
+  for (const item of list) {
+    const key = normalizeForMatch(item.name);
+    if (key && stock.get(key) === false) {
+      names.push(item.name);
+      stock.set(key, true);
+    }
+  }
+  return names;
+}
+
 export function useShoppingList() {
   const { getValidAccessToken } = useDropboxAuth();
   const { items: pantryItems, addItem: addToPantry, addItemLow: addToPantryLow, restoreStock } = usePantry();
@@ -56,6 +70,11 @@ export function useShoppingList() {
     getValidAccessToken,
     postMerge:       dedupeShoppingItems,
   });
+
+  // Repair older lists where an existing matching pantry item was left stocked.
+  useEffect(() => {
+    for (const name of stockedShoppingNames(list, pantryItems)) addToPantryLow(name);
+  }, [list, pantryItems, addToPantryLow]);
 
   // Add a single item by hand (no recipe source).
   const addManual = useCallback((name: string) => {

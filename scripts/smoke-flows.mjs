@@ -84,6 +84,25 @@ const SHARE_CHECK = "a shared recipe opens for a recipient with no library";
 const LINK_CHECK = "linking and unlinking a Claude account changes nothing else";
 const NEEDS_OWN_SERVER = [SHARE_CHECK, LINK_CHECK];
 const CHECKS = {
+  "shopping matches pantry plurals and sorts each category": async (page, base) => {
+    await page.goto(`${base}/shopping`, { waitUntil: "load" });
+    await page.evaluate(() => {
+      const now = new Date().toISOString();
+      localStorage.setItem("cooked-pantry", JSON.stringify([{ id: "p-lime", name: "Lime", low: false, category: "fruit", addedAt: now }]));
+      localStorage.setItem("cooked-shopping-list", JSON.stringify([
+        { id: "s-lime", name: "Limes", sources: [], checked: false, addedAt: now },
+        { id: "s-apple", name: "Apples", sources: [], checked: false, addedAt: now },
+      ]));
+    });
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => [...document.querySelectorAll('main [role="checkbox"]')].some(b => b.textContent.includes("Limes") && b.textContent.includes("Running low")));
+    const names = await page.evaluate(() => [...document.querySelectorAll('main [role="checkbox"]')].map(b => b.querySelector("p")?.textContent));
+    if (names.join(",") !== "Apples,Limes") return `unexpected order: ${names}`;
+    await page.evaluate(() => [...document.querySelectorAll('main [role="checkbox"]')].find(b => b.textContent.includes("Limes")).click());
+    await page.waitForFunction(() => ![...document.querySelectorAll('main [role="checkbox"]')].some(b => b.textContent.includes("Limes")));
+    const pantry = await page.evaluate(() => JSON.parse(localStorage.getItem("cooked-pantry")).filter(i => !i.deletedAt));
+    if (pantry.length !== 1 || pantry[0].name !== "Lime" || pantry[0].low) return `unexpected pantry: ${JSON.stringify(pantry)}`;
+  },
   [LINK_CHECK]: async (page, base) => {
     const box = await pretendDropbox(page);
     await page.goto(`${base}/settings`, { waitUntil: "load" });

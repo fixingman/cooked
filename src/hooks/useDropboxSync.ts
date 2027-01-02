@@ -174,6 +174,16 @@ export function useDropboxSync<T>({
       setValueState(next);
     };
     window.addEventListener(eventName, handleExternalWrite);
+    // Another hook instance may have written after this instance rendered but
+    // before its listener was installed. Catch up without broadcasting again.
+    try {
+      const current = localStorage.getItem(localStorageKey);
+      if (current && current !== JSON.stringify(valueRef.current)) {
+        const next = JSON.parse(current) as T;
+        valueRef.current = next;
+        setValueState(next);
+      }
+    } catch {}
     return () => window.removeEventListener(eventName, handleExternalWrite);
   }, [localStorageKey]);
 
